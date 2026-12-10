@@ -1,0 +1,20 @@
+{
+  "name": "tidaltolabs-agent-kit",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "TidaltoLabs Agent 控制平面、多协议模型路由与运行时生态协同总仓",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "status": "node scripts/status.mjs",
+    "sync": "node scripts/sync.mjs",
+    "sync:remote": "node scripts/sync.mjs --remote",
+    "check": "node scripts/check.mjs",
+    "check:fast": "node scripts/check.mjs --fast",
+    "contract": "node scripts/contract-check.mjs",
+    "matrix": "node scripts/version-matrix.mjs",
+    "matrix:strict": "node scripts/version-matrix.mjs --strict"
+  }
+}

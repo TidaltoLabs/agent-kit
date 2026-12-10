@@ -1,0 +1,131 @@
+{
+  "schemaVersion": "1.0.0",
+  "description": "agent-protocol v1 SSE 事件帧跨语言黄金契约用例（覆盖合法帧与异常拦截帧）",
+  "cases": [
+    {
+      "id": "valid-run-started",
+      "description": "合法的 run_started 帧，携带 seq 与会话运行标识",
+      "expectValid": true,
+      "frame": "id: 1\nevent: run_started\ndata: {\"seq\": 1, \"runId\": \"run_01\", \"conversationUid\": \"conv_01\", \"mode\": \"default\"}\n\n",
+      "expectedEvent": "run_started",
+      "expectedSeq": 1
+    },
+    {
+      "id": "valid-thinking-delta",
+      "description": "合法的 thinking_delta 思考流增量帧",
+      "expectValid": true,
+      "frame": "id: 2\nevent: thinking_delta\ndata: {\"seq\": 2, \"delta\": \"正在核对授权能力清单...\"}\n\n",
+      "expectedEvent": "thinking_delta",
+      "expectedSeq": 2
+    },
+    {
+      "id": "valid-content-delta",
+      "description": "合法的 content_delta 正文流增量帧",
+      "expectValid": true,
+      "frame": "id: 3\nevent: content_delta\ndata: {\"seq\": 3, \"delta\": \"已完成第一阶段核查。\"}\n\n",
+      "expectedEvent": "content_delta",
+      "expectedSeq": 3
+    },
+    {
+      "id": "valid-step-start",
+      "description": "合法的 step_start 工具步骤开始帧",
+      "expectValid": true,
+      "frame": "id: 4\nevent: step_start\ndata: {\"seq\": 4, \"stepId\": \"step_1\", \"toolName\": \"search_knowledge\", \"title\": \"检索知识库\", \"stage\": \"discover_context\"}\n\n",
+      "expectedEvent": "step_start",
+      "expectedSeq": 4
+    },
+    {
+      "id": "valid-step-end",
+      "description": "合法的 step_end 工具步骤完成帧",
+      "expectValid": true,
+      "frame": "id: 5\nevent: step_end\ndata: {\"seq\": 5, \"stepId\": \"step_1\", \"status\": \"ok\", \"latencyMs\": 182, \"summary\": \"命中 3 份参考资料\"}\n\n",
+      "expectedEvent": "step_end",
+      "expectedSeq": 5
+    },
+    {
+      "id": "valid-subagent-step",
+      "description": "合法的嵌套 Subagent 步骤透传帧（携带 parentStepId 与 subagentId）",
+      "expectValid": true,
+      "frame": "id: 6\nevent: subagent_step\ndata: {\"seq\": 6, \"parentStepId\": \"step_2\", \"subagentId\": \"sub_a\", \"subagentTitle\": \"并行专项取证\", \"stepId\": \"sub_step_1\", \"status\": \"ok\", \"title\": \"读取指标汇总\"}\n\n",
+      "expectedEvent": "subagent_step",
+      "expectedSeq": 6
+    },
+    {
+      "id": "valid-chart-artifact",
+      "description": "合法的 chart 证据帧，与正文 [[chart:ch_1]] 占位符配对",
+      "expectValid": true,
+      "frame": "id: 7\nevent: chart\ndata: {\"seq\": 7, \"chartId\": \"ch_1\", \"chartType\": \"bar\", \"title\": \"近7日趋势对比\", \"option\": {\"xAxis\": {\"type\": \"category\", \"data\": [\"A\", \"B\"]}, \"yAxis\": {\"type\": \"value\"}, \"series\": [{\"type\": \"bar\", \"data\": [10, 20]}]}}\n\n",
+      "expectedEvent": "chart",
+      "expectedSeq": 7
+    },
+    {
+      "id": "valid-evidence-table",
+      "description": "合法的 evidence_table 结构化表格证据帧",
+      "expectValid": true,
+      "frame": "id: 8\nevent: evidence_table\ndata: {\"seq\": 8, \"tableId\": \"tbl_1\", \"title\": \"汇总明细\", \"columns\": [\"部门\", \"数值\"], \"rows\": [[\"研发\", 42]], \"totalRows\": 1, \"truncated\": false}\n\n",
+      "expectedEvent": "evidence_table",
+      "expectedSeq": 8
+    },
+    {
+      "id": "valid-hitl-request",
+      "description": "合法的 hitl_request 交互确认/审批暂停帧",
+      "expectValid": true,
+      "frame": "id: 9\nevent: hitl_request\ndata: {\"seq\": 9, \"requestId\": \"hitl_01\", \"kind\": \"approval\", \"prompt\": \"确认创建每周一 09:00 定时巡检任务吗？\", \"options\": [{\"id\": \"approve\", \"label\": \"确认创建\"}, {\"id\": \"reject\", \"label\": \"取消\"}]}\n\n",
+      "expectedEvent": "hitl_request",
+      "expectedSeq": 9
+    },
+    {
+      "id": "valid-async-task-created",
+      "description": "合法的 async_task_created 后台异步任务创建帧",
+      "expectValid": true,
+      "frame": "id: 10\nevent: async_task_created\ndata: {\"seq\": 10, \"taskUid\": \"tsk_01\", \"taskType\": \"deep_report\", \"title\": \"月度运行深度专项报告\", \"status\": \"queued\"}\n\n",
+      "expectedEvent": "async_task_created",
+      "expectedSeq": 10
+    },
+    {
+      "id": "valid-async-task-updated",
+      "description": "合法的 async_task_updated 进度推进帧",
+      "expectValid": true,
+      "frame": "id: 11\nevent: async_task_updated\ndata: {\"seq\": 11, \"taskUid\": \"tsk_01\", \"status\": \"running\", \"stage\": \"gather_evidence\", \"progressPct\": 45}\n\n",
+      "expectedEvent": "async_task_updated",
+      "expectedSeq": 11
+    },
+    {
+      "id": "valid-done",
+      "description": "合法的 done 终态帧，包含用量（含 cachedTokens）与系统1遥测",
+      "expectValid": true,
+      "frame": "id: 12\nevent: done\ndata: {\"seq\": 12, \"finishReason\": \"stop\", \"usage\": {\"promptTokens\": 1200, \"completionTokens\": 340, \"totalTokens\": 1540, \"cachedTokens\": 900}, \"telemetry\": {\"system1Ready\": true, \"guardLatencyMs\": 42}}\n\n",
+      "expectedEvent": "done",
+      "expectedSeq": 12
+    },
+    {
+      "id": "valid-error",
+      "description": "合法的 error 失败帧",
+      "expectValid": true,
+      "frame": "id: 13\nevent: error\ndata: {\"seq\": 13, \"errorCode\": \"LLM_TIMEOUT\", \"message\": \"上游推理超时，请稍后重试\", \"retryable\": true}\n\n",
+      "expectedEvent": "error",
+      "expectedSeq": 13
+    },
+    {
+      "id": "invalid-unknown-event",
+      "description": "未在 protocol-v1 白名单登记的事件名必须被拒绝",
+      "expectValid": false,
+      "frame": "id: 14\nevent: internal_debug_dump\ndata: {\"seq\": 14}\n\n",
+      "expectedError": "UNKNOWN_EVENT_TYPE"
+    },
+    {
+      "id": "invalid-missing-seq",
+      "description": "缺少单调 seq 字段的帧必须被拒绝",
+      "expectValid": false,
+      "frame": "event: content_delta\ndata: {\"delta\": \"hello\"}\n\n",
+      "expectedError": "MISSING_SEQ"
+    },
+    {
+      "id": "invalid-malformed-json",
+      "description": "data 负载不是合法 JSON 对象的帧必须被拒绝",
+      "expectValid": false,
+      "frame": "id: 15\nevent: content_delta\ndata: {broken-json\n\n",
+      "expectedError": "INVALID_JSON_PAYLOAD"
+    }
+  ]
+}
