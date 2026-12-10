@@ -4,3 +4,9 @@
 [submodule "repos/agent-llm"]
 	path = repos/agent-llm
 	url = git@github.com:TidaltoLabs/agent-llm.git
+[submodule "repos/agent-core"]
+	path = repos/agent-core
+	url = git@github.com:TidaltoLabs/agent-core.git
+[submodule "repos/agent-runtime"]
+	path = repos/agent-runtime
+	url = git@github.com:TidaltoLabs/agent-runtime.git
