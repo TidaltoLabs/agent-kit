@@ -10,11 +10,11 @@
 
 | 子仓库 | 层级 | 运行时 | 状态 | 锁定提交 | 标签 / 描述 | 说明 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `agent-protocol` | L0 | Python + Node | 已挂载（PyPI 已发，npm 待发） | `f2d8b6811964590d81a7d95bf1011b99e4f01af7` | `0.1.0 (PyPI 已发，待 npm 补打 v0.1.0)` | SSE v1 13 类事件帧、Canonical 消息块、Task/HITL 契约与幂等发布流 |
+| `agent-protocol` | L0 | Python + Node | 已挂载（PyPI 已发，npm 待发） | `6010c7326b18af591dd8d4de5b6559e5c3ec316a` | `0.1.0 (PyPI 已发，待 npm 补打 v0.1.0)` | SSE v1 13 类事件帧、Canonical 消息块、Task/HITL 契约与纯 OIDC 发布流 |
 | `agent-llm` | L0 | Python | 已发版（`v0.1.0`） | `e526965a458059bac852a50dd405ab7c7c8b353f` | `v0.1.0` | 类 `pi-ai` Wire API × Provider × Model × Slot、`LlmRouter.from_file`、Rerank fallback 与 `/v1` 防重 |
 | `agent-core` | L1 | Python | 已发版（`v0.1.0`） | `5a31919555d8b401735a77963172c38f3525bdab` | `v0.1.0` | System 0/1/2 三层控制平面、HITL 回执透传与单轮批准、实时 `subagent_step`（已切正式 PyPI 源） |
 | `agent-runtime` | L1 | Python | 已发版（`v0.1.0`） | `84af87443f5d8fac920044272a576cfaa092e651` | `v0.1.0` | 跨 Worker SSE 断点续流、FastAPI 7 端点适配器、跨轮自动摘要压缩与停机治理（已切正式 PyPI 源） |
-| `agent-web-core` | L1 | Node / TS | 已挂载（v0.1.0 待发） | `1a5d02e94188a6ff5202beec8040a92b048b078a` | `0.1.0` | `TurnController.buildHitlResolution`、`TaskBoardController.startAutoRefresh`、双包独立许可与发版校验 |
+| `agent-web-core` | L1 | Node / TS | 已挂载（v0.1.0 待发） | `5a498c6924ef61b9a3ee3c380be5e48c390bfed9` | `0.1.0` | `TurnController.buildHitlResolution`、`TaskBoardController.startAutoRefresh`、双包独立许可与纯 OIDC 发版 |
 | `agent-plugins` | L2 | Python | 已发版（`v0.1.0`） | `138bbaa8b46d9198638fa5e258fb681eb7a6e9f0` | `v0.1.0` | `[report]`/`[excel]`/`[pdf]`/`[scheduler]`/`[eval]` 积木（已切正式 PyPI 源） |
 | `agent-web-demo` | Demo | Node / Vue 3 | 已挂载（Demo 就绪） | `4a45bc9cea69803d95380d928fba91e0056c31e6` | `0.1.0 (private)` | 不发包的 Vue 3 断点续流、事件卡片折叠、HITL 批准与智能任务看板交互样板 |
 

@@ -21,16 +21,19 @@
 
 > 说明：如使用 GitHub Environment 保护规则，建议在各个仓库 Settings -> Environments 中预先创建 `pypi`（及可选 `testpypi`）环境，可按需开启 Required Reviewers。
 
-### 1.2 npm 发布凭据（`@tidaltolabs` Scope，2 个双包/多包仓库）
+### 1.2 npm 发布凭据（`@tidaltolabs` Scope，纯 OIDC Trusted Publishing 零密钥方案）
 
-由于 `@tidaltolabs/agent-protocol`、`@tidaltolabs/agent-client`、`@tidaltolabs/agent-state` 为首次发布，npm 官网在包尚未创建前暂不支持预先绑定 Package Trusted Publisher，请先采用以下标准流程：
+鉴于 npm 已全面取消 Classic Token，且 **Bypass 2FA 的 Granular Token 已于 2026 年 7 月起禁止组织/包管理操作并将于 2027 年 1 月彻底禁发**，本生态统一采用 **GitHub Actions OIDC Trusted Publishing（零长期 Secret + 自动 Provenance 溯源签名）**。由于 npm 没有类似 PyPI 的 Pending Publisher，新包首次绑定按以下 2 步完成：
 
-1. **首次发版前（配置 `NPM_TOKEN` Secret）**：
-   - 在 npm 后台生成一个 **Granular Access Token**（勾选 `Read and write` 权限，作用域覆盖 `@tidaltolabs` 组织下全部包，如账号开启了发布 2FA，请勾选 `Bypass 2FA`）；
-   - 在 GitHub 的两个前端发版仓库（`TidaltoLabs/agent-protocol`、`TidaltoLabs/agent-web-core`）的 `Settings -> Secrets and variables -> Actions -> Environment secrets`（`npm` 环境）或 `Repository secrets` 中写入 **`NPM_TOKEN`**。
-   - **前置确认**：确保 `TidaltoLabs/markdown-kit` 的两个 Python 依赖包 **`tidaltolabs-markdown-echarts >= 0.1.0`** 与 **`tidaltolabs-markdown-mermaid >= 0.1.0`** 已在 PyPI 上线，且 **`@tidaltolabs/markdown-stream >= 0.1.0`** 已在 npm 上线。
-2. **首次发版完成后（可选升级 npm OIDC Trusted Publishing）**：
-   - 进入 npm 各个已创建包的 Settings -> Trusted Publisher，绑定对应 GitHub 仓库与 `release.yml` + `npm` Environment 后，即可删除 `NPM_TOKEN` Secret，实现全生态无长期静态密钥的纯 OIDC 发布（现有 `release.yml` 已内置双模自适应逻辑：检测到 `NPM_TOKEN` 走 Token，否则走 OIDC）。
+1. **本机交互式 2FA 极简占位（`0.0.0-bootstrap --tag bootstrap`）**：
+   - 使用 `npm login` 登录并交互过 2FA 后，对 3 个极简占位清单分别执行 `npm publish --access public --tag bootstrap`（不占用 `latest` 标签，仅用于激活 `@tidaltolabs/agent-protocol`、`@tidaltolabs/agent-client`、`@tidaltolabs/agent-state` 命名空间）。
+2. **npm 后台绑定 Trusted Publisher 并于 2 天内跑通正式 `v0.1.0` OIDC 首验**：
+   - 进入各包在 `npmjs.com` 的 **`Settings -> Trusted Publishing -> GitHub Actions`**（严格区分大小写，且 `release.yml` 升级 `npm >= 11.5.1` 且不设置 `registry-url` 与 `NODE_AUTH_TOKEN` 避免写入空 `.npmrc` 干扰 OIDC 握手）：
+     - **`@tidaltolabs/agent-protocol`**：Owner `TidaltoLabs` · Repo `agent-protocol` · Workflow `release.yml` · Environment `npm`
+     - **`@tidaltolabs/agent-client`**：Owner `TidaltoLabs` · Repo `agent-web-core` · Workflow `release.yml` · Environment `npm`
+     - **`@tidaltolabs/agent-state`**：Owner `TidaltoLabs` · Repo `agent-web-core` · Workflow `release.yml` · Environment `npm`
+   - ⚠️ **2 天首验约束**：npm 新建的 Trusted Publisher 必须在 **2 天内完成一次成功的 OIDC 发布**将其绑定至不可变仓库 ID，否则会自动过期。绑定完成后立即按 Wave 1 → Wave 2B 推送 `v0.1.0` Tag 即可正式上线并完成锁定。
+   - **前置确认**：`TidaltoLabs/markdown-kit` 的 `@tidaltolabs/markdown-stream >= 0.1.0` 已在 npm 正式上线。
 
 ---
 
