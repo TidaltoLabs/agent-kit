@@ -1,0 +1,6 @@
+[submodule "repos/agent-protocol"]
+	path = repos/agent-protocol
+	url = git@github.com:TidaltoLabs/agent-protocol.git
+[submodule "repos/agent-llm"]
+	path = repos/agent-llm
+	url = git@github.com:TidaltoLabs/agent-llm.git
