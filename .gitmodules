@@ -10,3 +10,12 @@
 [submodule "repos/agent-runtime"]
 	path = repos/agent-runtime
 	url = git@github.com:TidaltoLabs/agent-runtime.git
+[submodule "repos/agent-web-core"]
+	path = repos/agent-web-core
+	url = git@github.com:TidaltoLabs/agent-web-core.git
+[submodule "repos/agent-plugins"]
+	path = repos/agent-plugins
+	url = git@github.com:TidaltoLabs/agent-plugins.git
+[submodule "repos/agent-web-demo"]
+	path = repos/agent-web-demo
+	url = git@github.com:TidaltoLabs/agent-web-demo.git

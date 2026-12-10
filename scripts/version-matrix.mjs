@@ -184,20 +184,48 @@ for (const repo of REPOS) {
 }
 
 const crossRepoDeps = [];
+const SIBLING_ECOSYSTEM_RE = /^(?:@tidaltolabs\/|tidaltolabs-)(?:markdown|paging)-/;
+
+function evaluatePySpec(spec, latest) {
+  if (!latest) return "未在总仓找到";
+  const cleanSpec = String(spec).trim();
+  if (cleanSpec === "*" || cleanSpec === latest) return "对齐";
+  const reqVer = parseSemver(cleanSpec);
+  const curVer = parseSemver(latest);
+  if (!reqVer || !curVer) return "需人工核对";
+  if (cleanSpec.startsWith("==")) {
+    return reqVer.join(".") === curVer.join(".") ? "对齐" : "版本滞后";
+  }
+  if (cleanSpec.startsWith(">=")) {
+    const ge =
+      curVer[0] > reqVer[0] ||
+      (curVer[0] === reqVer[0] && (curVer[1] > reqVer[1] || (curVer[1] === reqVer[1] && curVer[2] >= reqVer[2])));
+    if (!ge) return "版本滞后";
+    return reqVer.join(".") === curVer.join(".") ? "对齐" : "兼容但非最新";
+  }
+  if (cleanSpec.startsWith("~=")) {
+    const compat = curVer[0] === reqVer[0] && curVer[1] === reqVer[1] && curVer[2] >= reqVer[2];
+    if (!compat) return "版本滞后";
+    return reqVer.join(".") === curVer.join(".") ? "对齐" : "兼容但非最新";
+  }
+  return "需人工核对";
+}
+
 for (const { repo, pkg } of manifests) {
   for (const field of ["dependencies", "peerDependencies", "devDependencies"]) {
     for (const [depName, spec] of Object.entries(pkg[field] ?? {})) {
       if (!depName.startsWith("@tidaltolabs/")) continue;
       if (String(spec).startsWith("workspace:")) continue;
+      const isSibling = SIBLING_ECOSYSTEM_RE.test(depName);
       const latest = publishedMap.get(depName) ?? null;
-      const status = evaluateSpec(String(spec), latest);
+      const status = isSibling ? "跨生态(markdown-kit)" : evaluateSpec(String(spec), latest);
       crossRepoDeps.push({
         consumerRepo: repo,
         consumerPkg: pkg.name,
         field,
         targetPkg: depName,
         declaredSpec: String(spec),
-        ecosystemVersion: latest ?? "-",
+        ecosystemVersion: isSibling ? "markdown-kit" : (latest ?? "-"),
         status
       });
     }
@@ -210,20 +238,22 @@ for (const { repo, pyPkg } of pyManifests) {
     if (!m) continue;
     const depName = m[1];
     const spec = m[2].trim() || "*";
+    const isSibling = SIBLING_ECOSYSTEM_RE.test(depName);
     const latest = publishedPyMap.get(depName) ?? null;
+    const status = isSibling ? "跨生态(markdown-kit)" : evaluatePySpec(spec, latest);
     crossRepoDeps.push({
       consumerRepo: repo,
       consumerPkg: pyPkg.name,
       field: "dependencies",
       targetPkg: depName,
       declaredSpec: spec,
-      ecosystemVersion: latest ?? "-",
-      status: latest ? "需人工核对" : "未在总仓找到"
+      ecosystemVersion: isSibling ? "markdown-kit" : (latest ?? "-"),
+      status
     });
   }
 }
 
-const hasDrift = crossRepoDeps.some((d) => d.status !== "对齐");
+const hasDrift = crossRepoDeps.some((d) => d.status !== "对齐" && d.status !== "跨生态(markdown-kit)");
 
 if (jsonMode) {
   console.log(
