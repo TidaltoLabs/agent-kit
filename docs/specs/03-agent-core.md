@@ -266,27 +266,36 @@ class AsyncExecutionHandler(Protocol):
 以下示例展示新项目如何仅用几十行装配代码，同时接通 **外部 MCP、深度专项报告、带人工审批的定时任务** 与 **严格只读兼容模式**：
 
 ```python
-from tidaltolabs.agent_llm import LlmRouter, FileConfigSource
+from fastapi import FastAPI, Request
+from tidaltolabs.agent_llm import LlmRouter
 from tidaltolabs.agent_core import (
-    AgentRuntimeApp, ModeSpec, McpToolAdapter, ReadOnlyPolicy, StandardRiskPolicy,
+    AgentRuntimeApp,
+    ModeSpec,
+    McpToolAdapter,
+    ReadOnlyPolicy,
+    RiskApprovalBeforeToolHook,
+    StandardRiskPolicy,
 )
-from tidaltolabs.agent_runtime import RedisStreamBroker
+from tidaltolabs.agent_runtime import (
+    AgentSessionService,
+    InMemoryArtifactStore,
+    InMemoryConversationStore,
+    InMemoryScheduleStore,
+    InMemoryTaskLedgerStore,
+    RedisStreamBroker,
+)
+from tidaltolabs.agent_runtime.fastapi import RequestUser, create_fastapi_router
+from tidaltolabs.agent_plugins.pdf import PdfCapability, PdfRenderClient
 from tidaltolabs.agent_plugins.report import ReportCapability
 from tidaltolabs.agent_plugins.scheduler import SchedulerCapability
 
-# 1. 初始化统一模型路由（Chat / Decision / Embedding / Rerank 热加载）
-llm = LlmRouter.from_source(FileConfigSource("config/llm.yaml", watch=True))
+# 1. 初始化统一模型路由（Chat / Decision / Embedding / Rerank）
+llm = LlmRouter.from_file("config/llm.yaml")
 
-# 2. 创建控制平面应用并注入运行时端口
-app = AgentRuntimeApp(
-    llm=llm,
-    broker=RedisStreamBroker(redis_url="redis://localhost:6379/0"),
-    conversation_store=my_conv_store,
-    task_ledger=my_task_ledger,
-    artifact_store=my_s3_store,
-)
+# 2. 创建控制平面核心应用
+app = AgentRuntimeApp(llm=llm)
 
-# 3. 注册业务模式与外部工具（MCP / 本地工具）
+# 3. 注册业务模式、风险 Hook 与外部 MCP 工具
 app.register_mode(ModeSpec(
     name="assistant",
     system_prompt="你是企业智能运营助手...",
@@ -297,21 +306,43 @@ app.register_mode(ModeSpec(
     system_prompt="你是严格只读审计分析助手...",
     risk_policy=ReadOnlyPolicy(),         # 物理锁定只读，任何写操作禁止注册与调用
 ))
-app.mount_adapter(McpToolAdapter(name="crm", url="https://crm.internal/mcp"))
+app.register_hook(RiskApprovalBeforeToolHook())
+app.mount_adapter(McpToolAdapter(adapter_id="crm", url="https://crm.internal/mcp"))
+# 异步启动时执行：await app.sync_adapters()
 
 # 4. 像搭积木一样装配官方能力插件与自定义 System 0 规则
-app.register_capability(ReportCapability(pdf_service_url="http://report-pdf-service:3000"))
-app.register_capability(SchedulerCapability(schedule_store=my_schedule_store))  # 创建任务自动走 HITL 审批
+pdf_client = PdfRenderClient("http://report-pdf-service:3000")
+schedule_store = InMemoryScheduleStore()
+app.register_capability(ReportCapability(pdf_client=pdf_client))
+app.register_capability(PdfCapability(pdf_client=pdf_client))
+app.register_capability(SchedulerCapability(schedule_store=schedule_store))  # 创建任务自动走 HITL 审批
 app.register_hook(MyCustomComplianceGuardHook(order=10))                      # 挂载自定义 System 0 护栏规则
+
+# 5. 装配有状态会话服务门面并一键暴露与 @tidaltolabs/agent-client 对齐的 REST/SSE 路由
+service = AgentSessionService(
+    app=app,
+    broker=RedisStreamBroker(redis_url="redis://localhost:6379/0"),
+    conversations=InMemoryConversationStore(),
+    task_ledger=InMemoryTaskLedgerStore(),
+    artifacts=InMemoryArtifactStore(),
+)
+web = FastAPI()
+web.include_router(
+    create_fastapi_router(
+        service,
+        user_resolver=lambda req: RequestUser(user_id=req.headers.get("x-user-id", "anonymous")),
+    ),
+    prefix="/api/agent",
+)
 ```
 
 ### 各插件在 System 0/1/2 中的挂载解剖
 - **`ReportCapability.install(app)`**：
   1. 向 `ToolRegistry` 注册 `delegate_deep_report`（`risk_level=READ`）；
-  2. 向 `TurnRouterHook` 注册报告意图识别器（命中直接 `RouteDispatchAsync("deep_report")` 或指引单步委派）；
-  3. 向 `PreExitGateHook` 注册单轮单一异步任务去重守卫；
-  4. 向 `AsyncExecutionHandler` 注册 4 阶段无业务状态报告流水线（阶段：规划 → 取证 → 缓存入账 → 成稿自检 + 可选 PDF 代理）。
+  2. 向 `TurnRouterHook` 注册 `ReportFastRouteHook`（匹配「生成专项报告」等触发词直接 `RouteDispatchAsync("deep_report")`）；
+  3. 向 `AfterToolHook` / `PreExitGateHook` 注册 `SingleReportPerTurnGateHook`（记录单轮委派并拦截空口承诺）；
+  4. 向 `AsyncExecutionHandler` 注册 `DeepReportExecutor` 4 阶段无业务状态报告流水线（规划 → 取证 → 成稿 → 围栏净化与可选 PDF 导出）。
 - **`SchedulerCapability.install(app)`**：
   1. 向 `ToolRegistry` 注册 `schedule_list_jobs`（`READ`）与 `schedule_create_job` / `schedule_toggle_job`（`APPROVAL_REQUIRED`）；
-  2. `StandardRiskPolicy` 在 `BeforeToolHook` 自动为 `APPROVAL_REQUIRED` 弹出 `hitl_request(kind="approval")` 确认卡，用户点选批准后才落库 `ScheduleStore`；
-  3. 定时到期时，`ScheduleRunner` 以 `headless=True` 模式触发 `app.run_turn(...)` 执行无头巡检或深度报告并通知用户。
+  2. `StandardRiskPolicy` 配合 `RiskApprovalBeforeToolHook` 在 `BeforeToolHook` 自动为 `APPROVAL_REQUIRED` 弹出 `hitl_request(kind="approval")` 确认卡，用户提交 `HitlResolution` 批准后才落库 `ScheduleStore`；
+  3. 定时到期时，`ScheduleRunner` 通过 `build_headless_schedule_trigger` 以 `headless=True` 模式触发 `app.run_turn(...)` 执行无头巡检。

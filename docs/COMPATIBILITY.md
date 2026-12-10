@@ -6,17 +6,17 @@
 
 ## 一、子仓库基线指针
 
-> 当前处于 **Phase 3 全部完成（L0 + L1 + L2 + Demo 共 7 个子仓全部就绪并挂载）**，全生态已具备开箱「搭积木」组装能力与双语言契约门禁。
+> 当前处于 **全栈接缝审查与发版流水线就绪收口完成（L0 + L1 + L2 + Demo 共 7 个子仓全部绿灯）**，已通过 7 包 PEP 420 同装、`twine check` 与 3 包 npm tarball 隔离消费验证（尚未打 Tag 发版）。
 
 | 子仓库 | 层级 | 运行时 | 状态 | 锁定提交 | 标签 / 描述 | 说明 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `agent-protocol` | L0 | Python + Node | 已挂载（v0.1.0 就绪） | `8505aef0e2f177b650803e5bf19ef1a40118b3a4` | `0.1.0` | SSE v1 13 类事件帧、Canonical 消息块、Task/HITL 契约及 `prepare` 构建钩子 |
-| `agent-llm` | L0 | Python | 已挂载（v0.1.0 就绪） | `568f2d5c481bf653eb23fc2ef8f9bccda93cbcb8` | `0.1.0` | 类 `pi-ai` Wire API × Provider × Model × Slot 统一对接层（Chat/SystemOne Decision/Embedding/Rerank） |
-| `agent-core` | L1 | Python | 已挂载（v0.1.0 就绪） | `98470772a1b660f617ad8a62fbdce0274c0b82aa` | `0.1.0` | System 0/1/2 三层控制平面内核、Loop/Subagent 与工具适配器 |
-| `agent-runtime` | L1 | Python | 已挂载（v0.1.0 就绪） | `3c110d389b5c2c8656ffcf7d48dcff20ce0ef447` | `0.1.0` | 跨 Worker SSE 断点续流、Store/Artifact/Schedule 端口抽象与停机治理 |
-| `agent-web-core` | L1 | Node / TS | 已挂载（v0.1.0 就绪） | `ac8ca2b90b47ec143f5e7a50001f12ec24dd89bd` | `0.1.0` | 框架无关 SSE 续流客户端、`TurnController` 与 `TaskBoardController` |
-| `agent-plugins` | L2 | Python | 已挂载（v0.1.0 就绪） | `3110c6e4421c1cf90921099e690d3195c62203a3` | `0.1.0` | `[report]` / `[excel]` / `[pdf]` / `[scheduler]` / `[eval]` 能力积木集 |
-| `agent-web-demo` | Demo | Node / Vue 3 | 已挂载（Demo 就绪） | `b30c866b2083761d696c401050e7a89996ad9c17` | `0.1.0 (private)` | 不发包的 Vue 3 断点续流、事件卡片折叠与 `markdown-stream` 交互样板工程 |
+| `agent-protocol` | L0 | Python + Node | 已挂载（v0.1.0 待发） | `96b996fd5d8a3c82420688dddd88297c362ec760` | `0.1.0` | SSE v1 13 类事件帧、Canonical 消息块、Task/HITL 契约、双端独立许可证与发布流水线 |
+| `agent-llm` | L0 | Python | 已挂载（v0.1.0 待发） | `e526965a458059bac852a50dd405ab7c7c8b353f` | `0.1.0` | 类 `pi-ai` Wire API × Provider × Model × Slot、`LlmRouter.from_file`、Rerank fallback 与 `/v1` 防重 |
+| `agent-core` | L1 | Python | 已挂载（v0.1.0 待发） | `504709d0406dc664b4d51143d63a8dcafdbbf0bf` | `0.1.0` | System 0/1/2 三层控制平面、HITL 回执透传与单轮批准、实时 `subagent_step` 流与发布流水线 |
+| `agent-runtime` | L1 | Python | 已挂载（v0.1.0 待发） | `9f9043eed1a31ecc812ff20e1ed3957d36afa181` | `0.1.0` | 跨 Worker SSE 断点续流、FastAPI 7 端点适配器、跨轮自动摘要压缩、优雅停机与发布流水线 |
+| `agent-web-core` | L1 | Node / TS | 已挂载（v0.1.0 待发） | `1a5d02e94188a6ff5202beec8040a92b048b078a` | `0.1.0` | `TurnController.buildHitlResolution`、`TaskBoardController.startAutoRefresh`、双包独立许可与发版校验 |
+| `agent-plugins` | L2 | Python | 已挂载（v0.1.0 待发） | `999ab6fdfb3235265cb84fa45eebaecbfe121f4b` | `0.1.0` | `[report]`/`[excel]`/`[pdf]`/`[scheduler]`/`[eval]` 积木（懒加载可选依赖与全链路组装门禁） |
+| `agent-web-demo` | Demo | Node / Vue 3 | 已挂载（Demo 就绪） | `4a45bc9cea69803d95380d928fba91e0056c31e6` | `0.1.0 (private)` | 不发包的 Vue 3 断点续流、事件卡片折叠、HITL 批准与智能任务看板交互样板 |
 
 ## 二、公开与规划 PyPI 包清单（共 5 个，PEP 420 `tidaltolabs.*`）
 

@@ -79,6 +79,7 @@ flowchart TB
 - [协作规约](AGENTS.md)：跨仓工作流、PEP 420 命名空间约束与拓扑发布顺序
 - [生态架构总览](docs/ARCHITECTURE.md)：三层控制平面设计、与 `markdown-kit` 边界及推进路线
 - [版本兼容矩阵](docs/COMPATIBILITY.md)：子仓基线、规划发布包清单与跨仓依赖对齐状态
+- [协同发版手册](docs/RELEASING.md)：PyPI OIDC / npm 凭据前置清单与 6 波次拓扑发版 SOP
 - 权威设计规格：
   - [01 · 跨语言通信与事件协议 (`agent-protocol`)](docs/specs/01-agent-protocol.md)
   - [02 · 多协议模型与统一决策路由层 (`agent-llm`)](docs/specs/02-agent-llm.md)
