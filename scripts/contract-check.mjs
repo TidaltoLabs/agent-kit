@@ -45,6 +45,7 @@ const ALLOWED_EVENTS = new Set([
   "evidence_table",
   "evidence_meta",
   "hitl_request",
+  "custom_artifact",
   "async_task_created",
   "async_task_updated",
   "done",

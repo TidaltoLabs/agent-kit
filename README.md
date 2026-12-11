@@ -17,10 +17,10 @@
 | `agent-llm` | L0 | Python | `repos/agent-llm` | 类 `pi-ai` 多协议 LLM 对接层，统一纳管 `chat` / `decision` / `embedding` / `rerank` 四类模型与热配置槽位（PyPI `tidaltolabs-agent-llm`） |
 | `safe-sql` | L0 | Python | `repos/safe-sql` | 多方言只读 SQL AST 守卫、自愈提示与标识符安全引用零业务状态库（PyPI `tidaltolabs-safe-sql`） |
 | `agent-core` | L1 | Python | `repos/agent-core` | System 0/1/2 三层控制平面内核、只读并发批处理、Thinking 降级、3 层压缩、SubagentRunner 与有状态 MCP 适配器（PyPI `tidaltolabs-agent-core`） |
-| `agent-runtime` | L1 | Python | `repos/agent-runtime` | 跨 Worker 后台执行与 SSE 断点续流 Broker（Redis XREAD / 心跳 / 内存降级）、流式大文件 Store/Artifact、Cron 时区调度与优雅停机（PyPI `tidaltolabs-agent-runtime`） |
-| `agent-web-core` | L1 | Node / TS | `repos/agent-web-core` | 框架无关 SSE 续流客户端、首帧零延迟合帧、17 类 `TurnViewModel` 事件归约机与分页筛选 `TaskBoardController`（npm `@tidaltolabs/agent-client` / `@tidaltolabs/agent-state`） |
+| `agent-runtime` | L1 | Python | `repos/agent-runtime` | 跨 Worker 后台执行与 SSE 断点续流 Broker（Redis XREAD / 心跳 / 内存降级）、流式大文件 Store/Artifact、可选 SQLAlchemy 7 表独立套表与 Alembic 零冲突守卫（含轮次/工具双审计表）、Cron 时区调度（PyPI `tidaltolabs-agent-runtime`） |
+| `agent-web-core` | L1 | Node / TS | `repos/agent-web-core` | 框架无关 SSE 续流客户端、18 类 `TurnViewModel` 事件归约机（含 `custom_artifact` 与 `TurnSnapshot` 水合）、`ConversationSessionController`（原生兼容 React 18/19 `useSyncExternalStore` 与 Vue 3）及分页筛选 `TaskBoardController`（npm `@tidaltolabs/agent-client` / `@tidaltolabs/agent-state`） |
 | `agent-plugins` | L2 | Python | `repos/agent-plugins` | 可插拔官方能力包：`[report]` 四阶段专项报告、`[excel]` 双 Sheet 画像导出、`[pdf]` `morphdoc` 委托客户端、`[scheduler]`、`[eval]`（PyPI `tidaltolabs-agent-plugins`） |
-| `agent-web-demo` | Demo | Node / Vue 3 | `repos/agent-web-demo` | 不发包的 Vue 3 参考样板工程：SSE 实时吐字、断流续流、事件卡片展开收起、HITL 与 `markdown-kit` 联动 |
+| `agent-web-demo` | Demo | Node / Vue 3 | `repos/agent-web-demo` | 不发包的参考样板工程：SSE 实时吐字、断流续流、事件卡片展开收起、`custom_artifact`、动态表单 HITL、双审计台账与 React/Vue 接入示例 |
 
 ## 依赖拓扑
 

@@ -155,6 +155,14 @@
       "expectedSeq": 19
     },
     {
+      "id": "valid-custom-artifact",
+      "description": "合法的 custom_artifact 第 18 类开放自定义交付物帧",
+      "expectValid": true,
+      "frame": "id: 20\nevent: custom_artifact\ndata: {\"seq\": 20, \"artifactId\": \"kpi_q4\", \"artifactType\": \"kpi_grid\", \"title\": \"Q4 核心指标\", \"mode\": \"replace\", \"data\": {\"revenue\": 1240}}\n\n",
+      "expectedEvent": "custom_artifact",
+      "expectedSeq": 20
+    },
+    {
       "id": "invalid-unknown-event",
       "description": "未在 protocol-v1 白名单登记的事件名必须被拒绝",
       "expectValid": false,
