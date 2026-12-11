@@ -1,6 +1,6 @@
 # 生态架构说明
 
-本文档描述 `agent-kit` 所聚合的 7 个子仓库（覆盖 Python 服务端生态与 TypeScript 前端无头 SDK 及参考样板）的分层架构、System 0 / 1 / 2 三层控制平面协同边界、与 `TidaltoLabs/markdown-kit` 的协作原则以及下游宿主的消费模式。
+本文档描述 `agent-kit` 所聚合的 8 个子仓库（覆盖 Python 服务端生态与 TypeScript 前端无头 SDK 及参考样板）的分层架构、System 0 / 1 / 2 三层控制平面协同边界、与 `TidaltoLabs/markdown-kit` 的协作原则以及下游宿主的消费模式。
 
 ## 一、设计总原则
 
@@ -15,6 +15,7 @@
 | --- | --- | --- | --- | --- |
 | **L0** | `agent-protocol` | Python + TS | `tidaltolabs-agent-protocol`<br/>`@tidaltolabs/agent-protocol` | 跨语言同源契约：Canonical 消息块、SSE v1 事件帧、Task/HITL/Telemetry Schema 与黄金夹具 |
 | **L0** | `agent-llm` | Python | `tidaltolabs-agent-llm` | 类 `pi-ai` 通用模型对接层：以「Wire API × Provider × ModelSpec + Slot」三层统一纳管 `chat` / `decision` / `embedding` / `rerank` |
+| **L0** | `safe-sql` | Python | `tidaltolabs-safe-sql` | 多方言只读 SQL AST 守卫、只读约束改写、自愈报错提示与安全标识符引用基础库 |
 | **L1** | `agent-core` | Python | `tidaltolabs-agent-core` | 三层控制平面骨架：System 0 规则/扩展/五大 Hook 决策点、KV 前缀保鲜、3 层上下文压缩、System 2 Loop / Subagent、MCP/HTTP 工具适配 |
 | **L1** | `agent-runtime` | Python | `tidaltolabs-agent-runtime` | 跨 Worker SSE 断点续流（Redis Stream + 内存降级）、Conversation/TaskLedger/Artifact/Schedule Port 协议与停机治理 |
 | **L1** | `agent-web-core` | TypeScript | `@tidaltolabs/agent-client`<br/>`@tidaltolabs/agent-state` | 零 UI 框架依赖：SSE 断线重连与 `afterSeq` 续流客户端、`TurnViewModel` 状态归约机、`TaskBoardController` |

@@ -60,9 +60,9 @@
     },
     {
       "id": "valid-evidence-table",
-      "description": "合法的 evidence_table 结构化表格证据帧",
+      "description": "合法的 evidence_table 结构化表格证据帧（兼容 scopeCode/scopeName 通用作用域）",
       "expectValid": true,
-      "frame": "id: 8\nevent: evidence_table\ndata: {\"seq\": 8, \"tableId\": \"tbl_1\", \"title\": \"汇总明细\", \"columns\": [\"部门\", \"数值\"], \"rows\": [[\"研发\", 42]], \"totalRows\": 1, \"truncated\": false}\n\n",
+      "frame": "id: 8\nevent: evidence_table\ndata: {\"seq\": 8, \"tableId\": \"tbl_1\", \"title\": \"汇总明细\", \"scopeCode\": \"org.oil1\", \"scopeName\": \"第一采油厂\", \"columns\": [\"部门\", \"数值\"], \"rows\": [[\"研发\", 42]], \"totalRows\": 1, \"truncated\": false}\n\n",
       "expectedEvent": "evidence_table",
       "expectedSeq": 8
     },
@@ -105,6 +105,54 @@
       "frame": "id: 13\nevent: error\ndata: {\"seq\": 13, \"errorCode\": \"LLM_TIMEOUT\", \"message\": \"上游推理超时，请稍后重试\", \"retryable\": true}\n\n",
       "expectedEvent": "error",
       "expectedSeq": 13
+    },
+    {
+      "id": "valid-content-reset",
+      "description": "合法的 content_reset 正文重置帧（PreExitGate 改写或独白重置）",
+      "expectValid": true,
+      "frame": "id: 14\nevent: content_reset\ndata: {\"seq\": 14, \"reason\": \"exit_gate_rewrite\"}\n\n",
+      "expectedEvent": "content_reset",
+      "expectedSeq": 14
+    },
+    {
+      "id": "valid-context-compacted",
+      "description": "合法的 context_compacted 上下文压缩统计帧",
+      "expectValid": true,
+      "frame": "id: 15\nevent: context_compacted\ndata: {\"seq\": 15, \"beforeTokens\": 9000, \"afterTokens\": 2800, \"keptMessages\": 8}\n\n",
+      "expectedEvent": "context_compacted",
+      "expectedSeq": 15
+    },
+    {
+      "id": "valid-step-retry",
+      "description": "合法的 step_retry SQL 自愈与重试诊断帧",
+      "expectValid": true,
+      "frame": "id: 16\nevent: step_retry\ndata: {\"seq\": 16, \"stepId\": \"step_1\", \"attempt\": 1, \"maxAttempts\": 3, \"reasonCode\": \"LIMIT_ADDED\", \"reasonText\": \"自动补全结果集上限\", \"fixHint\": \"LIMIT 50\"}\n\n",
+      "expectedEvent": "step_retry",
+      "expectedSeq": 16
+    },
+    {
+      "id": "valid-evidence-meta",
+      "description": "合法的 evidence_meta 引用溯源与 SQL 审计元信息帧",
+      "expectValid": true,
+      "frame": "id: 17\nevent: evidence_meta\ndata: {\"seq\": 17, \"citations\": [{\"label\": \"体检指标口径\"}], \"sqlTrace\": {\"datasource\": \"starrocks\", \"masked\": true}}\n\n",
+      "expectedEvent": "evidence_meta",
+      "expectedSeq": 17
+    },
+    {
+      "id": "valid-hitl-disambiguation",
+      "description": "合法的 hitl_request 实体消歧帧（携带 entityType 与候选升格字段）",
+      "expectValid": true,
+      "frame": "id: 18\nevent: hitl_request\ndata: {\"seq\": 18, \"requestId\": \"hitl_dis_1\", \"kind\": \"disambiguation\", \"entityType\": \"组织机构\", \"prompt\": \"请选择具体厂区\", \"options\": [{\"id\": \"org_1\", \"label\": \"第一采油厂\"}]}\n\n",
+      "expectedEvent": "hitl_request",
+      "expectedSeq": 18
+    },
+    {
+      "id": "valid-done-circuit-breaker",
+      "description": "合法的 done 熔断终态帧（circuit_breaker + reasonDetail）",
+      "expectValid": true,
+      "frame": "id: 19\nevent: done\ndata: {\"seq\": 19, \"finishReason\": \"circuit_breaker\", \"reasonDetail\": \"同一失败签名触发熔断保护\", \"usage\": {\"totalTokens\": 320}}\n\n",
+      "expectedEvent": "done",
+      "expectedSeq": 19
     },
     {
       "id": "invalid-unknown-event",

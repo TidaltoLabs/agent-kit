@@ -19,3 +19,7 @@
 [submodule "repos/agent-web-demo"]
 	path = repos/agent-web-demo
 	url = git@github.com:TidaltoLabs/agent-web-demo.git
+[submodule "repos/safe-sql"]
+	path = repos/safe-sql
+	url = git@github.com:TidaltoLabs/safe-sql.git
+	branch = main

@@ -15,10 +15,11 @@
 | --- | --- | --- | --- | --- |
 | `agent-protocol` | L0 | Python + Node | `repos/agent-protocol` | SSE v1 事件帧、Canonical 消息块、Task/HITL/Telemetry 同源契约（PyPI `tidaltolabs-agent-protocol` + npm `@tidaltolabs/agent-protocol`） |
 | `agent-llm` | L0 | Python | `repos/agent-llm` | 类 `pi-ai` 多协议 LLM 对接层，统一纳管 `chat` / `decision` / `embedding` / `rerank` 四类模型与热配置槽位（PyPI `tidaltolabs-agent-llm`） |
-| `agent-core` | L1 | Python | `repos/agent-core` | System 0/1/2 三层控制平面内核、Loop 预算治理、3 层压缩、SubagentRunner 与 MCP/HTTP 工具适配器（PyPI `tidaltolabs-agent-core`） |
-| `agent-runtime` | L1 | Python | `repos/agent-runtime` | 跨 Worker 后台执行与 SSE 断点续流 Broker（Redis Stream / 内存）、Store/Artifact/Schedule 端口协议与优雅停机（PyPI `tidaltolabs-agent-runtime`） |
-| `agent-web-core` | L1 | Node / TS | `repos/agent-web-core` | 框架无关 SSE 续流客户端、`TurnViewModel` 事件归约机、`TaskBoardController` 与本地缓存（npm `@tidaltolabs/agent-client` / `@tidaltolabs/agent-state`） |
-| `agent-plugins` | L2 | Python | `repos/agent-plugins` | 可插拔官方能力包：`[report]` 四阶段专项报告、`[excel]` 流式导出、`[pdf]` PDF 代理客户端、`[scheduler]` 定时任务、`[eval]` 黄金评测（PyPI `tidaltolabs-agent-plugins`） |
+| `safe-sql` | L0 | Python | `repos/safe-sql` | 多方言只读 SQL AST 守卫、自愈提示与标识符安全引用零业务状态库（PyPI `tidaltolabs-safe-sql`） |
+| `agent-core` | L1 | Python | `repos/agent-core` | System 0/1/2 三层控制平面内核、只读并发批处理、Thinking 降级、3 层压缩、SubagentRunner 与有状态 MCP 适配器（PyPI `tidaltolabs-agent-core`） |
+| `agent-runtime` | L1 | Python | `repos/agent-runtime` | 跨 Worker 后台执行与 SSE 断点续流 Broker（Redis XREAD / 心跳 / 内存降级）、流式大文件 Store/Artifact、Cron 时区调度与优雅停机（PyPI `tidaltolabs-agent-runtime`） |
+| `agent-web-core` | L1 | Node / TS | `repos/agent-web-core` | 框架无关 SSE 续流客户端、首帧零延迟合帧、17 类 `TurnViewModel` 事件归约机与分页筛选 `TaskBoardController`（npm `@tidaltolabs/agent-client` / `@tidaltolabs/agent-state`） |
+| `agent-plugins` | L2 | Python | `repos/agent-plugins` | 可插拔官方能力包：`[report]` 四阶段专项报告、`[excel]` 双 Sheet 画像导出、`[pdf]` `morphdoc` 委托客户端、`[scheduler]`、`[eval]`（PyPI `tidaltolabs-agent-plugins`） |
 | `agent-web-demo` | Demo | Node / Vue 3 | `repos/agent-web-demo` | 不发包的 Vue 3 参考样板工程：SSE 实时吐字、断流续流、事件卡片展开收起、HITL 与 `markdown-kit` 联动 |
 
 ## 依赖拓扑
@@ -65,7 +66,7 @@ flowchart TB
 
 | 命令 | 说明 |
 | --- | --- |
-| `pnpm run status` | 查看全部 7 个子仓的初始化状态、分支、标签、提交指针及与 `origin/main` 差异 |
+| `pnpm run status` | 查看全部 8 个子仓的初始化状态、分支、标签、提交指针及与 `origin/main` 差异 |
 | `pnpm run sync` | 将已登记子仓恢复对齐到总仓锁定的基准提交 |
 | `pnpm run sync:remote` | 在工作区干净的前提下，批量从远端 `main` 拉取子仓最新提交 |
 | `pnpm run check` | 按 `L0 -> L1 -> L2 -> Demo` 拓扑顺序运行各已初始化子仓的完整门禁 |

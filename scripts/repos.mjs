@@ -42,6 +42,15 @@ export const REPOS = [
     description: "类 pi-ai 的 Wire API × Provider × Model × Slot 统一对接层（Chat/Decision/Embedding/Rerank）"
   },
   {
+    name: "safe-sql",
+    path: "repos/safe-sql",
+    layer: "L0",
+    runtime: "python",
+    verifyScript: "pytest",
+    publishable: true,
+    description: "多方言只读 SQL AST 守卫、自愈提示与标识符安全引用的零业务状态基础库（PyPI tidaltolabs-safe-sql）"
+  },
+  {
     name: "agent-core",
     path: "repos/agent-core",
     layer: "L1",

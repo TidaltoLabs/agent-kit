@@ -184,7 +184,7 @@ for (const repo of REPOS) {
 }
 
 const crossRepoDeps = [];
-const SIBLING_ECOSYSTEM_RE = /^(?:@tidaltolabs\/|tidaltolabs-)(?:markdown|paging)-/;
+const SIBLING_ECOSYSTEM_RE = /^(?:@tidaltolabs\/|tidaltolabs-)(?:(?:markdown|paging|table)-|morphdoc$)/;
 
 function evaluatePySpec(spec, latest) {
   if (!latest) return "未在总仓找到";
