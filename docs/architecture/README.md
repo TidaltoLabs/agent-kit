@@ -7,7 +7,7 @@ updated: 2026-12-13
 
 # 架构文档索引
 
-本目录沉淀 `TidaltoLabs/agent-kit` 的全局架构规格与跨包强制约束（`A<N>` 与 `C<NN>` 编号体系），供各子仓重构及工程里程碑（`M01`–`M05`）直接引用校验。
+本目录沉淀 `TidaltoLabs/agent-kit` 的全局架构规格与跨包强制约束（`A<N>` 与 `C<NN>` 编号体系），供各子仓重构及工程里程碑（`M01`–`M09`）直接引用校验。
 
 ---
 
@@ -16,6 +16,7 @@ updated: 2026-12-13
 | 编号 | 标题 | 回答的核心问题 | 状态 | 入口 |
 | --- | --- | --- | --- | --- |
 | **A01** | 真 LT（水平触发）状态机与全生态加固架构规格 | `v1.0.0-beta.2` 的表驱动 LT 控制平面、12 态状态机、19 类 SSE 事件、Schema v2 DDL 及跨仓不可违背约束长什么样 | `calibrated-v2` | [A01-true-lt-state-machine.md](A01-true-lt-state-machine.md) |
+| **A02** | `v1.0.0-beta.4` 全生态生产加固、安全阀适配与多轮 HITL 确认架构规格 | `v1.0.0-beta.4` 如何修补 12 P0 + 7 P1 实证缺陷、适配企业安全阀，并落地带强制自定义输入出口的多轮 HITL 确认流 | `active` | [A02-beta4-hardening-and-multi-round-hitl.md](A02-beta4-hardening-and-multi-round-hitl.md) |
 
 > 历史底层分包规格同步保留在 [docs/specs/](../specs/01-agent-protocol.md) 与 [docs/SEAMS.md](../SEAMS.md)，已完成与 `v1.0.0-beta.2` 编码实际的对齐校准。
 
@@ -42,7 +43,7 @@ flowchart LR
 
 ---
 
-## 三、全局约束索引（`C01`–`C16`）
+## 三、全局约束索引（`C01`–`C26`）
 
 > 规则：`C<NN>` 一旦分配不得改变语义；下游里程碑引用约束号时以此表及 `A01` 为唯一权威。
 
@@ -64,3 +65,13 @@ flowchart LR
 | `C14` | 前端页面刷新冷启动续流必从 `afterSeq=0` 回放或先水合快照；`TurnController` 需支持批量归约单次通知 | 工程 | 前端无头体验 |
 | `C15` | `safety` 语义复核按命中词偏移滑窗截取上下文；`DecisionTraceCollector` 与 `EvalTraceView` 事件字段同源对齐 | 工程 | 安全与评测闭环 |
 | `C16` | 图表/PDF 能力复用 `markdown-kit`；跨包调用严禁访问上游私有属性（`._modes`/`._tools`/`._capabilities`） | 工程 | `docs/SEAMS.md` 接缝 7 |
+| `C17` | **HITL 防卡死自定义输入契约**：`HitlRequestPayload` 标配 `allow_custom_input`/`custom_input_*`，`HitlFormField` 支持 `allow_custom`，`HitlResolution` 支持三态 `action` + `custom_input` | 工程 | `D04` + `A02` |
+| `C18` | **多轮 HITL 期望态收敛**：以 `HitlDraftStore` + `MultiRoundHitlConfirmHook` 实现零新静态工具、签批直通 0 LLM 推理、服务端草案防篡改 | 工程 | `D05` + `A02` |
+| `C19` | **深度报告阶段独立容错与签批大纲直通**：拆分 `plan`/`draft` 容错开关，支持 `locked_outline` 跳过 Stage A 与 `post_process_markdown` | 工程 | `D06` + `A02` |
+| `C20` | **审计与任务协议兼容及终态单调**：`GuardSource` `BeforeValidator` 归一、`TaskStatus` 含 `"expired"`、`merge_task_record` 终态防覆写与 `TurnFrameAccumulator` 防倒退 | 工程 | `A02` |
+| `C21` | **模型能力合并、Qwen 官方语义锁定与 System 1 质检**：`resolve_capability` 合并 `ModelSpec`、保持 `qwen -> reasoning_content`、`SystemOne` `uncertain` 防绕过与 `run_judgment` 单层退避 | 客观 / 工程 | `A02` |
+| `C22` | **`safe-sql` 多方言精确隔离**：整行引用与美元引号仅限对应方言、放行 `EXISTS (SELECT *)`、允许 `default_catalog=None` 并收紧报错脱敏正则 | 客观 | `A02` |
+| `C23` | **LT 预算 KV 缓存保护与终态闭环**：`ContextBudgetReconciler` 可控开关与 `on_micro_compacted` 联动、`TurnSummary` 透传终态、`ExitGate` 补 `iter_with_sink`、`SubagentRunner` 继承父取消 | 工程 | `A02` |
+| `C24` | **运行时 Broker 原子锁回滚、CAS 终态与非阻塞收口**：`RedisRawStreamBroker` 启动回滚锁/先清锁再发终态/`RunNotFoundError`、`service.py` 异步摘要与准确计数、`TaskLedgerStore` 终态 CAS | 客观 / 工程 | `A02` |
+| `C25` | **无头前端真实断流续流、双端归约对齐与企业扩展**：`AgentClient` 捕获读流网络错+透传 `credentials`+`unwrapResponse`/`endpoints`、`reduceTurnFrame` 终态收敛与归一化、修复控制器竞态 | 客观 / 工程 | `A02` |
+| `C26` | **安全闸抗绕过、插件并发与评测追踪闭环**：`safety` `NFKD+casefold`/重叠滑窗/超时/`modes`、`gateway` 幂等与信号量清理、`excel` 异步化、`eval` `main_only`/`reply_sha256` | 工程 | `A02` |

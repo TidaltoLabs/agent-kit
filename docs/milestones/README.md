@@ -7,7 +7,7 @@ updated: 2026-12-13
 
 # 里程碑索引
 
-> 目录级导航。里程碑与版本号映射的**唯一权威**在 [ROADMAP.md](../../ROADMAP.md)，上游约束依据在 [A01 真 LT 状态机架构规格](../architecture/A01-true-lt-state-machine.md)。
+> 目录级导航。里程碑与版本号映射的**唯一权威**在 [ROADMAP.md](../../ROADMAP.md)，上游约束依据在 [A01 真 LT 状态机架构规格](../architecture/A01-true-lt-state-machine.md) 与 [A02 beta.4 加固与多轮 HITL 规格](../architecture/A02-beta4-hardening-and-multi-round-hitl.md)。
 
 | 编号 | 名称 | 目标版本 | 状态 | 依赖 | 并行批次 | 一句话目标 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -16,6 +16,10 @@ updated: 2026-12-13
 | [M03](M03-runtime-reliability-and-security.md) | 运行时可靠持久化与多租户安全 | `1.0.0b2` | ✅ | `M01`, `M02` | **Wave 2C** | 根治 >40 条历史失忆、修复异常/拒答审计误报、升版 Schema v2 并发锁/多 Pod 隔离、封堵 FastAPI 越权与 Broker 泄漏 |
 | [M04](M04-headless-client-and-plugins-closure.md) | 无头前端实时 LT 与官方插件闭环 | `1.0.0-beta.2` / `1.0.0b2` | ✅ | `M04a`←`M01`<br>`M04b`←`M02`, `M03` | **Wave 2B**（前端）<br>**Wave 3**（插件） | 前端流式实时展示 12 态且 F5 刷新不丢前半段 UI；封堵 `safety`/`scheduler` 越权并打通 `eval` 追踪与官方 `StateReconciler` |
 | [M05](M05-demo-alignment-and-beta2-release.md) | 样板对齐与 `beta.2` 拓扑发版 | `v1.0.0-beta.2` | ✅ | `M03`, `M04` | **Wave 4** | 升级 `agent-web-demo` 演示 12 态 LT 观测面板，完成全生态隔离共存与故障注入 E2E 并按拓扑发版 |
+| [M06](M06-l0-beta4-hardening.md) | L0 基座深度加固与多轮 HITL 自定义输入协议扩展 | `1.0.0b4` / `1.0.0-beta.4` | ⏳ | `v1.0.0-beta.3` | **beta.4 · Wave 1** | 落地 HITL 自定义输入协议、`GuardSource` 归一、`LlmRouter`/`SystemOne` 修补与 `safe-sql` StarRocks 5 项修复 |
+| [M07](M07-l1-lt-and-web-hardening.md) | L1 LT 内核、运行时可靠性与无头前端全面加固 | `1.0.0b4` / `1.0.0-beta.4` | ⏳ | `M06` | **beta.4 · Wave 2** | 守护 KV 缓存与终态观测、修复 Broker 锁泄漏/409 竞态与无头前端真实断流续流、双端归约对齐与企业钩子 |
+| [M08](M08-l2-plugins-safety-and-multi-round-hitl.md) | L2 官方插件加固、安全阀适配与 Excel/Report 多轮 HITL 确认底座 | `1.0.0b4` | ⏳ | `M06`, `M07` | **beta.4 · Wave 3** | 落地 `hitl_confirm` + Excel/Report 多轮确认（防卡死自定义输入）、报告阶段解耦、`safety` 抗绕过与 `gateway`/`eval` 闭环 |
+| [M09](M09-demo-full-review-and-beta4-release.md) | 样板对齐、全仓终局交叉审查与 `v1.0.0-beta.4` 拓扑发版 | `v1.0.0-beta.4` | ⏳ | `M06`–`M08` | **beta.4 · Wave 4** | 对齐 `agent-web-demo` 多轮 HITL 样板、完成全仓终局交叉审查与复审并拓扑发布 `v1.0.0-beta.4` |
 
 > 状态约定：⏳ 未开工 / 🔄 进行中 / 🧪 编码与 E2E 已实测（待终审发版） / ✅ 已验收
 
