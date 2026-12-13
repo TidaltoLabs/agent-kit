@@ -257,6 +257,37 @@
       "expectValid": false,
       "frame": "id: 18\nevent: step_start\ndata: {\"seq\": 18, \"stepId\": \"s1\", \"toolName\": \"t\", \"title\": \"t\", \"is_meta\": \"false\"}\n\n",
       "expectedError": "INVALID_JSON_PAYLOAD"
+    },
+    {
+      "id": "valid-hitl-custom-input",
+      "description": "合法的多轮 HITL 动态表单确认卡（含自定义输入防卡死出口与 allowCustom 字段）",
+      "expectValid": true,
+      "frame": "id: 28\nevent: hitl_request\ndata: {\"seq\": 28, \"requestId\": \"req_rpt_1\", \"kind\": \"form\", \"prompt\": \"请确认报告大纲或补充自定义调整要求\", \"options\": [], \"fields\": [{\"name\": \"title\", \"label\": \"报告标题\", \"fieldType\": \"text\", \"required\": true, \"allowCustom\": false}], \"allowCustomInput\": true, \"customInputLabel\": \"自定义修改意见\", \"customInputPlaceholder\": \"例如：增加各机构同比分析\"}\n\n",
+      "expectedEvent": "hitl_request",
+      "expectedSeq": 28
+    },
+    {
+      "id": "valid-subagent-step-warn",
+      "description": "合法的子代理步骤 warn 状态帧",
+      "expectValid": true,
+      "frame": "id: 29\nevent: subagent_step\ndata: {\"seq\": 29, \"parentStepId\": \"step_1\", \"subagentId\": \"sub_1\", \"subagentTitle\": \"数据取证\", \"stepId\": \"sub_s1\", \"status\": \"warn\", \"title\": \"部分指标缺失\"}\n\n",
+      "expectedEvent": "subagent_step",
+      "expectedSeq": 29
+    },
+    {
+      "id": "valid-async-task-expired",
+      "description": "合法的异步任务 expired 终态更新帧",
+      "expectValid": true,
+      "frame": "id: 30\nevent: async_task_updated\ndata: {\"seq\": 30, \"taskUid\": \"tsk_exp_1\", \"status\": \"expired\", \"stage\": \"产物已过期\"}\n\n",
+      "expectedEvent": "async_task_updated",
+      "expectedSeq": 30
+    },
+    {
+      "id": "invalid-hitl-bad-allow-custom-input",
+      "description": "hitl_request.allowCustomInput 为字符串时必须被双端拒绝",
+      "expectValid": false,
+      "frame": "id: 31\nevent: hitl_request\ndata: {\"seq\": 31, \"requestId\": \"req_bad\", \"kind\": \"form\", \"prompt\": \"p\", \"allowCustomInput\": \"true\"}\n\n",
+      "expectedError": "INVALID_JSON_PAYLOAD"
     }
   ]
 }

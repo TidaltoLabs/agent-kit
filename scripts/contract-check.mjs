@@ -126,6 +126,13 @@ function validateFixtureFrame(raw) {
   if (eventName === "error" && payload.retryable !== undefined && typeof payload.retryable !== "boolean") {
     return { ok: false, event: eventName, seq: payload.seq, error: "INVALID_JSON_PAYLOAD" };
   }
+  if (eventName === "hitl_request") {
+    for (const flagKey of ["allowCustomInput", "allow_custom_input"]) {
+      if (payload[flagKey] !== undefined && typeof payload[flagKey] !== "boolean") {
+        return { ok: false, event: eventName, seq: payload.seq, error: "INVALID_JSON_PAYLOAD" };
+      }
+    }
+  }
   return { ok: true, event: eventName, seq: payload.seq, error: null };
 }
 
