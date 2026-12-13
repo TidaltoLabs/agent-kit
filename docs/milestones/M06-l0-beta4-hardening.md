@@ -1,7 +1,7 @@
 ---
 title: M06 · L0 基座深度加固与多轮 HITL 自定义输入协议扩展
 type: milestone
-status: planned
+status: done
 milestone: M06
 version_range: 1.0.0-beta.4 / 1.0.0b4
 updated: 2026-12-13

@@ -1,7 +1,7 @@
 ---
 title: M07 · L1 LT 内核、运行时可靠性与无头前端全面加固
 type: milestone
-status: planned
+status: done
 milestone: M07
 version_range: 1.0.0-beta.4 / 1.0.0b4
 updated: 2026-12-13

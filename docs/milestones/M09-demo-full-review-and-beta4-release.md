@@ -1,7 +1,7 @@
 ---
 title: M09 · 样板对齐、全仓终局交叉审查与 v1.0.0-beta.4 拓扑发版
 type: milestone
-status: planned
+status: done
 milestone: M09
 version_range: 1.0.0-beta.4 / 1.0.0b4
 updated: 2026-12-13

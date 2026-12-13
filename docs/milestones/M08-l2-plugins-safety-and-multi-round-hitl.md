@@ -1,7 +1,7 @@
 ---
 title: M08 · L2 官方插件加固、安全阀适配与 Excel/Report 多轮 HITL 确认底座
 type: milestone
-status: planned
+status: done
 milestone: M08
 version_range: 1.0.0-beta.4 / 1.0.0b4
 updated: 2026-12-13
