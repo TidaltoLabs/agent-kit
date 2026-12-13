@@ -346,3 +346,23 @@ web.include_router(
   1. 向 `ToolRegistry` 注册 `schedule_list_jobs`（`READ`）与 `schedule_create_job` / `schedule_toggle_job`（`APPROVAL_REQUIRED`）；
   2. `StandardRiskPolicy` 配合 `RiskApprovalBeforeToolHook` 在 `BeforeToolHook` 自动为 `APPROVAL_REQUIRED` 弹出 `hitl_request(kind="approval")` 确认卡，用户提交 `HitlResolution` 批准后才落库 `ScheduleStore`；
   3. 定时到期时，`ScheduleRunner` 通过 `build_headless_schedule_trigger` 以 `headless=True` 模式触发 `app.run_turn(...)` 执行无头巡检。
+
+---
+
+## 架构校准（v1.0.0-beta.1）：水平触发状态协调内核与主子代理同构
+
+在 `v1.0.0-beta.1` 里程碑中，`agent-core` 完成从“固定顺序循环”向 **Kubernetes 水平触发状态协调内核（Level-Triggered Reconcile Kernel）** 的重构，使主代理、`Subagent` 与多模式调度共享唯一状态机内核，并进一步收敛零业务依赖的通用宿主防线：
+
+### 1. 水平触发状态协调内核（`kernel.py`）
+- **不可变期望规格 `TurnSpec` + 可变当前观测状态 `TurnState`**：将轮次运行抽象为连续收敛周期，彻底消解深嵌套 `if/else` 控制流；
+- **11 态强类型生命周期 `TurnPhase`**（`ingress` → `route` → `reconcile` → `call_llm` → `act_tools` → `exit_gate` → `parked_hitl` → `finalize` → `done` / `failed` / `cancelled`）与标准 `TransitionRecord` 跃迁日志；
+- **5 大内置 `StateReconciler` + 开放扩展点**：内置前置注入/预算控制、推理决策、工具批量执行、出口门禁与终态收口协调器；业务宿主或能力插件可通过 `app.register_reconciler(...)` 与 `app.add_transition_listener(...)` 无侵入扩展状态推进与追踪观测，`done.telemetry` 自动携带 `phase` 与完整 `transitions` 列表透传至 `agent-runtime` 快照及 `@tidaltolabs/agent-state` 前端归约器。
+
+### 2. 主代理与 Subagent 内核同构（`subagent.py` + `SubagentFrameProjector`）
+- 删除早期版本 `SubagentRunner` 中平行维护的第二套 ReAct 循环；
+- `SubagentRunner` 改为构造面向子目标的 `TurnSpec` 并交由同一 `ReconcileLoopKernel` 驱动执行，通过 `SubagentFrameProjector` 将嵌套 `TurnPhase` / `step_*` 帧映射为父会话作用域的 `subagent_step` 流事件；`AgentLoopEngine` 与 `SubagentRunner` 共享工具图、预算、出口门禁、错误隔离与状态追踪全部能力。
+
+### 3. 通用扩展积木收敛
+- **4 档位上下文预算体系（`compaction.py`）**：`BudgetAccount` 将静态 `tools_schema` token 计入分母，配合 `decide_budget_tier` 实现 4 档分级收敛及 `compaction_helped(before, after, min_gain)` 防空转判据；
+- **渐进工具披露完整闭环（`tool_graph.py` + `disclosure.py` + `app.register_progressive_disclosure()`）**：内置 `ToolGraph`、`ProgressiveDisclosureHook`、`ToolResultBudgetHook` 以及 `search_tools` / `expand_tool_access` 元工具工厂；
+- **KV 友好日历后缀与错误隔离（`hooks.py`）**：提供追加至消息流尾部的 `TimeContextSuffixHook`（保护前缀 KV Cache 命中并消除相对星期幻觉），所有决策点 Hook 统一按 `failure_policy`（`fail_open` / `fail_closed`）执行隔离。
