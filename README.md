@@ -1,61 +1,65 @@
 # TidaltoLabs Agent Kit
 
-**TidaltoLabs** Agent 控制平面、多协议模型路由（System 0 / 1 / 2）与运行时生态协同总仓。本仓库采用与 [TidaltoLabs/markdown-kit](https://github.com/TidaltoLabs/markdown-kit) 相同的「总仓聚合 + 独立子仓发包」治理范式，沉淀生产级 Server-Driven Agent 底层骨架，供各类 AI 应用像搭积木一样快速装配外部工具、MCP、专项报告、定时任务与 RAG 能力。
+**TidaltoLabs** Agent 水平触发控制平面、多协议模型路由（System 0 / 1 / 2）与运行时生态协同总仓。本仓库采用与 [TidaltoLabs/markdown-kit](https://github.com/TidaltoLabs/markdown-kit) 相同的「总仓聚合 + 独立子仓发包」治理范式，沉淀生产级 Server-Driven Agent 底层骨架，供各类 AI 应用像搭积木一样快速装配外部工具、MCP、专项报告、安全闸、定时任务与 RAG 能力。
 
-## 核心架构定位
+## 核心架构定位（`v1.0.0-beta.1`）
 
-- **System 0（控制平面，`agent-core`）**：确定性规则、策略与生命周期控制——提供**扩展点**（`Capability` / `ModeSpec` / `ToolRegistry` / `ToolAdapter` / 四级风险策略）、**决策点**（五大标准 Hook 责任链）与**执行点**（KV 前缀保鲜、WorkingMemory 熔断、3 层上下文压缩）。
-- **System 1（标准决策层，`agent-llm`）**：把结构化概率决策模型（标准 System One `/v1/systemone` 协议，兼容 Jev、Decision 系列及任意第三方 System One 端点）与通用 `chat`、`embedding`、`rerank` 一并纳入统一的「Wire API × Provider × ModelSpec + Slot」三层对接架构，支持多供应商快速接入、热切换、槽位降级与 100% Fail-Open。
-- **System 2（慢思考与长任务执行层，`agent-core` + `agent-runtime` + `agent-plugins`）**：ReAct 主循环、深度=1 Subagent 并行分治、跨 Worker SSE 断点续流（Redis Stream / 内存降级）、异步交付与定时任务调度、四阶段无业务状态深度专项报告与流式导出。
-- **前端极简解耦（`agent-web-core` + `agent-web-demo`）**：只发框架无关的无头 SSE 续流客户端与事件归约状态机；不封装通用 UI 组件包，交互样板统一沉淀在 `agent-web-demo`（Vue 3 参考工程）。
+- **System 0（水平触发控制平面，`agent-core`）**：确定性规则、权限、上下文预算、KV 前缀保鲜与 7 类 Hook 故障隔离（`failure_policy`）——由 **`ReconcileLoopKernel`** 驱动不可变期望 `TurnSpec` 与可观测状态 `TurnState`，步前按序运行 5 个内置 `StateReconciler`，并推动 11 态强类型 `TurnPhase` 生命周期演进。
+- **System 1（标准决策与单步判断层，`agent-llm`）**：把结构化概率决策模型（标准 System One `/v1/systemone` 协议，兼容 Jev、Decision 系列及任意第三方实现）与通用 `chat`、`embedding`、`rerank` 一并纳入统一的「Wire API × Provider × ModelSpec + Slot」三层对接架构；内置 `ModelCapabilityRegistry` 家族能力表、`JudgmentSpec`/`run_judgment` 单步结构化判断契约与 `RetryPolicy`/截断翻倍原语。
+- **System 2（同构主/子代理与长任务执行层，`agent-core` + `agent-runtime` + `agent-plugins`）**：`AgentLoopEngine` 与 `SubagentRunner`（经 `SubagentFrameProjector`）共享同一 `ReconcileLoopKernel`；`agent-runtime` 提供六大标准端口、跨 Worker SSE 断点续流、SQLAlchemy 7 表独立迁移与状态机快照落盘；`agent-plugins` 提供 8 大按需插拔业务与治理 extras。
+- **前端极简解耦（`agent-web-core` + `agent-web-demo`）**：只发框架无关的无头 SSE 续流客户端与 `TurnViewState` 状态归约状态机；不封装通用 UI 组件包，交互样板统一沉淀在 `agent-web-demo`（Vue 3 参考工程）。
 
 ## 子仓库清单
 
 | 仓库 | 层级 | 运行时 | 挂载路径 | 职责与发布包 |
 | --- | --- | --- | --- | --- |
-| `agent-protocol` | L0 | Python + Node | `repos/agent-protocol` | SSE v1 事件帧、Canonical 消息块、Task/HITL/Telemetry 同源契约（PyPI `tidaltolabs-agent-protocol` + npm `@tidaltolabs/agent-protocol`） |
-| `agent-llm` | L0 | Python | `repos/agent-llm` | 类 `pi-ai` 多协议 LLM 对接层，统一纳管 `chat` / `decision` / `embedding` / `rerank` 四类模型与热配置槽位（PyPI `tidaltolabs-agent-llm`） |
-| `safe-sql` | L0 | Python | `repos/safe-sql` | 多方言只读 SQL AST 守卫、自愈提示与标识符安全引用零业务状态库（PyPI `tidaltolabs-safe-sql`） |
-| `agent-core` | L1 | Python | `repos/agent-core` | System 0/1/2 三层控制平面内核、只读并发批处理、Thinking 降级、3 层压缩、SubagentRunner 与有状态 MCP 适配器（PyPI `tidaltolabs-agent-core`） |
-| `agent-runtime` | L1 | Python | `repos/agent-runtime` | 跨 Worker 后台执行与 SSE 断点续流 Broker（Redis XREAD / 心跳 / 内存降级）、流式大文件 Store/Artifact、可选 SQLAlchemy 7 表独立套表与 Alembic 零冲突守卫（含轮次/工具双审计表）、Cron 时区调度（PyPI `tidaltolabs-agent-runtime`） |
-| `agent-web-core` | L1 | Node / TS | `repos/agent-web-core` | 框架无关 SSE 续流客户端、18 类 `TurnViewModel` 事件归约机（含 `custom_artifact` 与 `TurnSnapshot` 水合）、`ConversationSessionController`（原生兼容 React 18/19 `useSyncExternalStore` 与 Vue 3）及分页筛选 `TaskBoardController`（npm `@tidaltolabs/agent-client` / `@tidaltolabs/agent-state`） |
-| `agent-plugins` | L2 | Python | `repos/agent-plugins` | 可插拔官方能力包：`[report]` 四阶段专项报告、`[excel]` 双 Sheet 画像导出、`[pdf]` `morphdoc` 委托客户端、`[scheduler]`、`[eval]`（PyPI `tidaltolabs-agent-plugins`） |
-| `agent-web-demo` | Demo | Node / Vue 3 | `repos/agent-web-demo` | 不发包的参考样板工程：SSE 实时吐字、断流续流、事件卡片展开收起、`custom_artifact`、动态表单 HITL、双审计台账与 React/Vue 接入示例 |
+| `agent-protocol` | L0 | Python + Node | `repos/agent-protocol` | SSE v1 18 类事件帧、Canonical 消息块、`TurnPhase`（11 态）/`TransitionRecord`/`TurnSnapshot`、双审计模型与黄金夹具（PyPI `tidaltolabs-agent-protocol` + npm `@tidaltolabs/agent-protocol`） |
+| `agent-llm` | L0 | Python | `repos/agent-llm` | 类 `pi-ai` 多协议 LLM 对接底座，`ModelCapabilityRegistry`、`JudgmentSpec`/`run_judgment`、`RetryPolicy`、双口令窗口探针与热配置槽位（PyPI `tidaltolabs-agent-llm`） |
+| `safe-sql` | L0 | Python | `repos/safe-sql` | 零强依赖参数化 SQL 固定查询 Schema 校验、字面量安全渲染、报错脱敏摘要、26 条黄金契约与可选 `sqlglot`（`[ast]`）静态沙箱（PyPI `tidaltolabs-safe-sql`） |
+| `agent-core` | L1 | Python | `repos/agent-core` | `ReconcileLoopKernel` 水平触发同构内核、5 大步前 `StateReconciler`、主子代理同构、7 大 Hook（`failure_policy` 隔离）、`ToolGraph`/渐进披露闭环、4 档位预算与 `TimeContextSuffixHook`（PyPI `tidaltolabs-agent-core`） |
+| `agent-runtime` | L1 | Python | `repos/agent-runtime` | 六大运行时端口（含 `AuditStore`）、跨 Worker SSE 断点续流（`RedisStreamBroker` / `RedisRawStreamBroker` / 内存降级）、流式大文件 Store、可选 SQLAlchemy 7 表迁移、`TurnSnapshot`（`phase`/`transitions`）落盘与 Cron 调度（PyPI `tidaltolabs-agent-runtime`） |
+| `agent-web-core` | L1 | Node / TS | `repos/agent-web-core` | 框架无关 SSE 13 端点续流客户端、18 类 `TurnViewState` 事件归约机（含 `TurnPhase`/`TransitionRecord` 轨迹、`getVisibleSteps()`、`hydrateTurnState()`）、`ConversationSessionController` 及 `TaskBoardController`（npm `@tidaltolabs/agent-client` / `@tidaltolabs/agent-state`） |
+| `agent-plugins` | L2 | Python | `repos/agent-plugins` | 八大官方可插拔 extras：`[report]`、`[excel]`、`[pdf]`（`morphdoc`）、`[scheduler]`、`[eval]`（规则/评审/追踪/`KernelBoundaryGuard`）、`[im]`（流式过程卡）、`[gateway]`（配额/命令路由/cgroup 缓存）、`[safety]`（两阶段安全闸）（PyPI `tidaltolabs-agent-plugins`） |
+| `agent-web-demo` | Demo | Node / Vue 3 | `repos/agent-web-demo` | 不发包的参考样板工程（当前锁定 `0.4.0` 参考基线）：SSE 吐字、断流续流、事件卡片、动态表单 HITL、`custom_artifact`、双审计台账与 React/Vue 接入示例 |
 
 ## 依赖拓扑
 
 ```mermaid
 flowchart TB
-    subgraph L0["L0 · 协议与模型基座"]
+    subgraph L0["L0 · 协议、模型与 SQL 安全基座"]
         Proto["agent-protocol (Py + TS)"]
-        Llm["agent-llm (Chat / Decision / Embedding / Rerank)"]
+        Llm["agent-llm (Chat / Decision / Embedding / Rerank / Judgment)"]
+        SafeSql["safe-sql (固定查询模板与 AST 静态沙箱)"]
     end
 
-    subgraph L1["L1 · 控制平面、运行时与无头前端"]
-        Core["agent-core (System 0 / Loop / Subagent)"]
-        Runtime["agent-runtime (SSE Broker / Stores / Schedule)"]
+    subgraph L1["L1 · 水平触发内核、运行时与无头前端"]
+        Core["agent-core (ReconcileLoopKernel / Hooks / Subagent)"]
+        Runtime["agent-runtime (SSE Broker / Stores / Audit / Schedule)"]
         WebCore["agent-web-core (Client + State SDK)"]
     end
 
-    subgraph L2["L2 · 官方能力插件与参考样板"]
-        Plugins["agent-plugins (report / excel / pdf / scheduler / eval)"]
+    subgraph L2["L2 · 八大官方插件与参考样板"]
+        Plugins["agent-plugins (report / excel / pdf / scheduler / eval / im / gateway / safety)"]
         Demo["agent-web-demo (Vue 3 样板工程，不发包)"]
     end
 
     subgraph Sibling["协同生态 · TidaltoLabs/markdown-kit"]
-        MdKit["@tidaltolabs/markdown-* & tidaltolabs-markdown-*"]
+        MdKit["@tidaltolabs/markdown-* & tidaltolabs-markdown-* & morphdoc"]
     end
 
     Proto --> Core
     Proto --> Runtime
     Proto --> WebCore
+    Proto -.-> Plugins
     Llm --> Core
+    Llm --> Plugins
     Core --> Runtime
     Core --> Plugins
     Runtime --> Plugins
+    SafeSql -. "零强依赖固定查询与静态沙箱" .-> Plugins
     WebCore --> Demo
-    MdKit -. "报告图表/流式渲染/分页PDF" .-> Plugins
-    MdKit -. "前端 Markdown/ECharts/阅读器" .-> Demo
+    MdKit -. "echarts / mermaid / morphdoc PDF" .-> Plugins
+    MdKit -. "前端 Markdown / ECharts / 表格导出" .-> Demo
 ```
 
 ## 快速上手
@@ -78,14 +82,18 @@ flowchart TB
 ## 文档索引
 
 - [协作规约](AGENTS.md)：跨仓工作流、PEP 420 命名空间约束与拓扑发布顺序
-- [生态架构总览](docs/ARCHITECTURE.md)：三层控制平面设计、与 `markdown-kit` 边界及推进路线
-- [版本兼容矩阵](docs/COMPATIBILITY.md)：子仓基线、规划发布包清单与跨仓依赖对齐状态
-- [协同发版手册](docs/RELEASING.md)：PyPI OIDC / npm 凭据前置清单与 6 波次拓扑发版 SOP
+- [生态架构总览](docs/ARCHITECTURE.md)：水平触发控制平面设计、与 `markdown-kit` 边界及推进路线
+- [跨包接缝契约总表](docs/SEAMS.md)：8 个子仓及 `markdown-kit` 之间的接口边界、数据流与不变量
+- [版本兼容矩阵](docs/COMPATIBILITY.md)：子仓基线、公开 PyPI/npm 清单（`beta` 与 `latest` 双频道）与跨仓依赖对齐
+- [协同发版手册](docs/RELEASING.md)：PyPI OIDC / npm 凭据清单、拓扑发版、Pre-release 映射与切正转版 SOP
 - 权威设计规格：
   - [01 · 跨语言通信与事件协议 (`agent-protocol`)](docs/specs/01-agent-protocol.md)
   - [02 · 多协议模型与统一决策路由层 (`agent-llm`)](docs/specs/02-agent-llm.md)
   - [03 · 核心控制平面骨架 (`agent-core` 与 `agent-runtime` 端口契约)](docs/specs/03-agent-core.md)
 
-## 下游宿主消费原则
+## 下游宿主消费原则（含 `v1.0.0-beta.1` 预发布消费）
 
-下游产品仓库（业务后台、Agent 服务或 Server-Driven 桌面后端）不挂载 `repos/*` 子模块，正式构建统一通过 `pyproject.toml` / `requirements.txt` 与 `package.json` + `pnpm-lock.yaml` 消费已发布的 `tidaltolabs-*` 与 `@tidaltolabs/*` 包。
+- 下游产品仓库（业务后台、Agent 服务或 Server-Driven 桌面后端）**严禁挂载或直引 `repos/*` 子模块源码**，统一通过 `pyproject.toml` / `uv.lock` 与 `package.json` + `pnpm-lock.yaml` 消费已发布的 `tidaltolabs-*` 与 `@tidaltolabs/*` 包。
+- 当前水平触发同构重构版处于 **`v1.0.0-beta.1`** 预发布阶段（稳定 `latest` 保留 `0.x`）：
+  - **Python（PyPI）**：使用 `--pre`、`uv add --prerelease=allow` 或精确固定 `"tidaltolabs-agent-*==1.0.0b1"`（`tidaltolabs-safe-sql` 为 `0.1.0`）；
+  - **Node（npm）**：使用 `@beta` 或精确固定 `@1.0.0-beta.1`（如 `pnpm add @tidaltolabs/agent-protocol@beta @tidaltolabs/agent-client@beta @tidaltolabs/agent-state@beta`）。

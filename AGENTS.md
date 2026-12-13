@@ -14,21 +14,23 @@
 - 所有文档、提交说明、进度记录与代码注释统一使用 **简体中文**（标识符、命令、提交前缀及英文 i18n 词条除外）。
 - Mermaid 图表中的中文节点或标题文字必须使用英文双引号包裹。
 - 协同脚本（`scripts/*.mjs`）遵循 `.editorconfig`（UTF-8、LF、2 空格缩进、无尾随空格）；Python 源码遵循 4 空格缩进、`ruff`、`mypy` 与 `pytest >= 85%` 覆盖率标准。
-- Python 子仓必须采用 **PEP 420 原生命名空间包**（`src/tidaltolabs/` 下严禁放置 `__init__.py`），确保与 `TidaltoLabs/markdown-kit`（`tidaltolabs-markdown-*`）及各 `tidaltolabs-agent-*` 包共存安装互不遮蔽。
+- Python 子仓必须采用 **PEP 420 原生命名空间包**（`src/tidaltolabs/` 下严禁放置 `__init__.py`），确保与 `TidaltoLabs/markdown-kit`（`tidaltolabs-markdown-*` / `tidaltolabs-morphdoc`）及各 `tidaltolabs-*` 包共存安装互不遮蔽。
 
 ## 3. 依赖拓扑与发布顺序
 
 跨仓改动与发版必须严格遵循由底层向高层的拓扑顺序（`L0 -> L1 -> L2 -> Demo`）：
 
-1. **L0（协议与模型基座）**：`agent-protocol`、`agent-llm`
-   - 若涉及 SSE v1 事件帧、Canonical 消息块或 HITL/Task 契约变更，须保持 `agent-protocol` 的 Python 与 TypeScript 双端结构与黄金夹具同步更新。
-   - Python 子仓通过推送语义化 tag `vX.Y.Z` 触发 GitHub Actions + PyPI OIDC Trusted Publishers 自动发版。
-2. **L1（控制平面、运行时与前端无头核心）**：`agent-core`、`agent-runtime`、`agent-web-core`
+1. **L0（协议、模型与 SQL 安全基座）**：`agent-protocol`、`agent-llm`、`safe-sql`
+   - 若涉及 SSE v1 事件帧、Canonical 消息块、`TurnPhase`/`TransitionRecord`/`TurnSnapshot` 或 HITL/Task/Audit 契约变更，须保持 `agent-protocol` 的 Python 与 TypeScript 双端结构与黄金夹具同步更新。
+   - 推送语义化正式 tag `vX.Y.Z` 或预发布 tag `vX.Y.Z-beta.N`（如 `v1.0.0-beta.1`）触发 GitHub Actions OIDC 发布：
+     - Python `agent-*` 仓由 tag `v1.0.0-beta.1` 映射至 PEP 440 版本 `1.0.0b1`（PyPI Pre-release）；注：`safe-sql` 目前维持 `0.1.0` 稳定线且其工作流仅监听正式 tag `vX.Y.Z`。
+     - Node 仓（`agent-protocol`、`agent-web-core`）由带 `-` 的 pre-release tag 自动写入 npm `beta` dist-tag（`npm publish --tag beta`），避免覆盖 `latest` 稳定线。
+2. **L1（水平触发控制平面、运行时与前端无头核心）**：`agent-core`、`agent-runtime`、`agent-web-core`
    - `agent-core` 严禁耦合具体 Web 框架（如 FastAPI）、ORM 模型或特定云厂商存储。
    - 渲染、ECharts、Mermaid、主题与 PDF 能力消费 `TidaltoLabs/markdown-kit` 公开包，不在 `agent-kit` 内重复造轮子。
-3. **L2（官方能力插件层）**：`agent-plugins`（单仓多 extras：`[report,excel,pdf,scheduler,eval]`）
+3. **L2（官方能力插件层）**：`agent-plugins`（单仓 8 个业务 extras：`[report,excel,pdf,scheduler,eval,im,gateway,safety]` 及聚合 `[all]`）
 4. **Demo（参考样板层，不发包）**：`agent-web-demo`
-5. **总仓指针收口**：上游子仓打 tag 并发布 PyPI / npm 后，在总仓更新对应 `repos/*` 指针与 `docs/COMPATIBILITY.md`。
+5. **总仓指针收口**：上游子仓改动/发版后，在总仓更新对应 `repos/*` 指针、`docs/COMPATIBILITY.md` 与 `docs/SEAMS.md`。
 
 严禁跳过上游发版直接在下游硬写未验证的版本引用。
 
