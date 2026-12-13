@@ -5,7 +5,7 @@
 ## 一、设计总原则
 
 1. **Server-Driven 核心定位**：Agent 核心推理、工具调度、上下文压缩、权限隔离、后台长任务与断点续流全部运行在 Python 服务端；无论是 Web 管理后台、独立对话应用还是未来桌面端，均通过服务端驱动（Server-Driven）接入，不在前端重复实现编排逻辑。
-2. **水平触发同构控制平面（IoC + Level-Triggered Kernel）**：`agent-core` 经 `ReconcileLoopKernel` 将每轮运行建模为不可变 `TurnSpec` 与可观测 `TurnState` 之间的连续状态收敛（`TurnPhase` 11 态）；主代理与 `Subagent` 共享同一执行内核，一切领域词表、权限、路由、工具与插件全部正交注入，零业务硬编码。
+2. **水平触发同构控制平面（IoC + Level-Triggered Kernel）**：`agent-core` 经 `ReconcileLoopKernel` 将每轮运行建模为不可变 `TurnSpec` 与可观测 `TurnState` 之间的连续状态收敛（`TurnPhase` 12 态）；主代理与 `Subagent` 共享同一执行内核，一切领域词表、权限、路由、工具与插件全部正交注入，零业务硬编码。
 3. **前端逻辑与视图彻底解耦**：`agent-web-core` 只提供无头（Headless）SSE 客户端与 `TurnViewState` 事件归约状态机；界面展示由各产品自由定制，`agent-web-demo` 仅提供 Vue 3 参考样板仓（不发包）。
 4. **与 `markdown-kit` 正交复用**：富文本流式渲染、ECharts YAML 围栏校验、Mermaid 引号保护、主题系统与 `morphdoc` 分页 PDF 打印直接消费 `TidaltoLabs/markdown-kit` 公开包，不在 `agent-kit` 内重复建设。
 
@@ -13,21 +13,21 @@
 
 | 层级 | 仓库名 | 运行时 | 公开包 | 核心职责与依赖边界 |
 | --- | --- | --- | --- | --- |
-| **L0** | `agent-protocol` | Python + TS | `tidaltolabs-agent-protocol`<br/>`@tidaltolabs/agent-protocol` | 跨语言同源契约：Canonical 消息块、SSE v1 18 类事件帧、`TurnPhase`/`TransitionRecord`/`TurnSnapshot`、双审计模型与黄金夹具 |
+| **L0** | `agent-protocol` | Python + TS | `tidaltolabs-agent-protocol`<br/>`@tidaltolabs/agent-protocol` | 跨语言同源契约：Canonical 消息块、SSE v1 19 类事件帧（含 `phase_changed`）、`TurnPhase`（12 态）/`ALLOWED_TRANSITIONS`/`TransitionRecord`/`TurnSnapshot`、双审计模型与黄金夹具 |
 | **L0** | `agent-llm` | Python | `tidaltolabs-agent-llm` | 类 `pi-ai` 通用模型对接层：`Wire API × Provider × ModelSpec + Slot`、声明式 `ModelCapabilityRegistry`、单步判断契约 `JudgmentSpec`/`run_judgment`、传输退避与截断重试、`probe_context_window` |
 | **L0** | `safe-sql` | Python | `tidaltolabs-safe-sql` | 零强依赖参数化 SQL 固定查询安全库：受限 JSON Schema 校验、`#{name}` 字面量渲染、报错脱敏摘要、26 条黄金契约与可选 `sqlglot`（`[ast]`）静态沙箱 |
-| **L1** | `agent-core` | Python | `tidaltolabs-agent-core` | 水平触发同构控制平面：`ReconcileLoopKernel`、5 大步前 `StateReconciler`、主子代理同构 `SubagentFrameProjector`、7 大 Hook（`failure_policy` 隔离）、`ToolGraph`/渐进披露、4 档位预算与 `TimeContextSuffixHook` |
-| **L1** | `agent-runtime` | Python | `tidaltolabs-agent-runtime` | 六大运行时端口（含 `AuditStore`）、跨 Worker SSE 断点续流（`RedisStreamBroker`/`RedisRawStreamBroker`/内存降级）、`AgentSessionService`、`TurnSnapshot`（`phase`/`transitions`）落盘、SQLAlchemy 7 表迁移与定时调度 |
-| **L1** | `agent-web-core` | TypeScript | `@tidaltolabs/agent-client`<br/>`@tidaltolabs/agent-state` | 零 UI 框架依赖：13 端点 SSE 断线重连客户端、`TurnViewState` 18 类归约机（含 `TurnPhase`/`TransitionRecord` 轨迹、`getVisibleSteps()`、`hydrateTurnState()`）、`ConversationSessionController`、`TaskBoardController` |
-| **L2** | `agent-plugins` | Python | `tidaltolabs-agent-plugins` | 八大官方可插拔 extras：`[report]`、`[excel]`、`[pdf]`（`morphdoc`）、`[scheduler]`、`[eval]`（规则/LLM 评审/`DecisionTraceCollector`/`KernelBoundaryGuard`）、`[im]`、`[gateway]`、`[safety]` |
-| **Demo** | `agent-web-demo` | Vue 3 | 不发包（私有样板） | 参考样板工程（锚定 `0.4.0` 基线）：SSE 吐字、断流续流、7 大交互场景、`custom_artifact`、动态表单 HITL 与双审计台账 |
+| **L1** | `agent-core` | Python | `tidaltolabs-agent-core` | 水平触发同构控制平面：`ReconcileLoopKernel`（8 个非终态 `PhaseHandler` + `ToolBatchExecutor`）、6 大步前 `StateReconciler`、主子代理同构 `SubagentFrameProjector`、7 大 Hook（`failure_policy` 隔离）、`ToolGraph`/渐进披露、4 档位预算与 `TimeContextSuffixHook` |
+| **L1** | `agent-runtime` | Python | `tidaltolabs-agent-runtime` | 六大运行时端口（含 `AuditStore`）、跨 Worker SSE 断点续流（`RedisStreamBroker`/`RedisRawStreamBroker`/内存降级）、`AgentSessionService`、`TurnSnapshot`（`phase`/`transitions`）落盘、SQLAlchemy 7 表迁移（Schema v2）与 16 个 FastAPI 端点 |
+| **L1** | `agent-web-core` | TypeScript | `@tidaltolabs/agent-client`<br/>`@tidaltolabs/agent-state` | 零 UI 框架依赖：SSE 断线重连客户端、`TurnViewState` 19 类归约机（含实时 `phase_changed` 轨迹、`getVisibleSteps()`、`hydrateTurnState()`）、`ConversationSessionController`、`TaskBoardController` |
+| **L2** | `agent-plugins` | Python | `tidaltolabs-agent-plugins` | 八大官方可插拔 extras：`[report]`、`[excel]`、`[pdf]`（`morphdoc`）、`[scheduler]`、`[eval]`（规则/LLM 评审/`DecisionTraceCollector`/`KernelBoundaryGuard`）、`[im]`、`[gateway]`（含 `GatewayQuotaReconciler`）、`[safety]` |
+| **Demo** | `agent-web-demo` | Vue 3 | 不发包（私有样板） | 参考样板工程（已对齐 `1.0.0-beta.2`）：SSE 吐字、断流/冷启动续流、7 大交互场景、`custom_artifact`、动态表单 HITL、12 态跃迁观测面板与双审计台账 |
 
 ```mermaid
 flowchart TB
     subgraph S0["System 0 · 控制平面与水平触发协调 (agent-core)"]
         Ext["扩展点: Capability / ModeSpec / ToolRegistry / AccessPolicy / ToolGraph"]
         Hooks["七大 Hook (failure_policy): PreTurnGuard -> TurnRouter -> BeforeTool -> AfterTool -> PreExitGate -> TurnFinalize -> TurnError"]
-        Reconcilers["五步前 StateReconciler: ExternalMessage -> ToolVisibility -> ContextBudget -> ProtocolPairing -> ThinkingPolicy"]
+        Reconcilers["六步前 StateReconciler: ExternalMessage -> BudgetNudge -> ToolVisibility -> ContextBudget -> ProtocolPairing -> ThinkingPolicy"]
     end
 
     subgraph S1["System 1 · 模型路由与判断原语 (agent-llm)"]
@@ -70,9 +70,9 @@ flowchart TB
 
 ## 四、演进路线与当前阶段
 
-1. **Phase 0–3 · 全栈基线落地（已完成）**：完成 8 个子仓首轮全栈发版（PyPI 6 包 + npm 3 包 OIDC 上线）与端到端闭环验证。
-2. **`v1.0.0-beta.1` · 水平触发同构架构预发布（当前阶段）**：6 个 `agent-*` 核心仓全部重构为 `ReconcileLoopKernel` 水平触发同构内核、补全 `TurnPhase`/`TransitionRecord` 全链路状态追踪、接入 `JudgmentSpec`/`RetryPolicy`、扩展 `agent-plugins` 至 8 大 extras（新增 `[safety]`、增强 `[gateway]`/`[eval]`/`[im]`），并已全部完成 `1.0.0b1` / `beta` dist-tag 发布与隔离共存验证。
-3. **`v1.0.0` · 正式版转正（下一里程碑）**：下游宿主（如 `huanxi-menagement` 等）完成 `beta.1` 联合联调与冗余兼容层清理后，按拓扑顺序切正至 `v1.0.0`（同步切换 npm `latest` 并对齐 `agent-web-demo`）。
+1. **Phase 0–3 & `v1.0.0-beta.1`（已发布基线）**：完成 8 仓首轮发版与水平触发重构首次预发布上线（`1.0.0b1` / `beta` dist-tag）。
+2. **`v1.0.0-beta.2`（全仓统一版本号 · 已发布基线）**：基于 `beta.1` 全量源码审计完成 `A01` 真 LT 表驱动内核（8 个非终态 `PhaseHandler` + 12 态 `TurnPhase` + 第 19 类 `phase_changed`）、跨仓安全/并发/接缝加固、`safe-sql` 并入统一 `1.0.0b2` 预发布线与 `agent-web-demo` 对齐，并已按 `Wave 1 -> Wave 4` 拓扑完成全生态发版上线及公网隔离共存验收。
+3. **`v1.0.0` · 正式版转正（下一里程碑）**：下游宿主（如 `huanxi-menagement` 等）完成 `beta.2` 联合联调与冗余兼容层清理后，按拓扑顺序切正至 `v1.0.0`（同步切换 npm `latest`）。
 
 ## 五、详细规格与契约索引
 

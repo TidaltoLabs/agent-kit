@@ -48,8 +48,24 @@ const ALLOWED_EVENTS = new Set([
   "custom_artifact",
   "async_task_created",
   "async_task_updated",
+  "phase_changed",
   "done",
   "error"
+]);
+
+const TURN_PHASES = new Set([
+  "ingress",
+  "route",
+  "reconcile",
+  "call_llm",
+  "act_tools",
+  "exit_gate",
+  "synthesis",
+  "parked_hitl",
+  "finalize",
+  "done",
+  "failed",
+  "cancelled"
 ]);
 
 /**
@@ -85,6 +101,30 @@ function validateFixtureFrame(raw) {
   }
   if (typeof payload.seq !== "number" || !Number.isInteger(payload.seq) || payload.seq < 1) {
     return { ok: false, event: eventName, seq: null, error: "MISSING_SEQ" };
+  }
+  if (eventName === "phase_changed") {
+    if (!TURN_PHASES.has(payload.fromPhase) || !TURN_PHASES.has(payload.toPhase)) {
+      return { ok: false, event: eventName, seq: payload.seq, error: "INVALID_JSON_PAYLOAD" };
+    }
+    if (
+      payload.step !== undefined &&
+      (typeof payload.step !== "number" || !Number.isInteger(payload.step) || payload.step < 0)
+    ) {
+      return { ok: false, event: eventName, seq: payload.seq, error: "INVALID_JSON_PAYLOAD" };
+    }
+    if (payload.isSubagent !== undefined && typeof payload.isSubagent !== "boolean") {
+      return { ok: false, event: eventName, seq: payload.seq, error: "INVALID_JSON_PAYLOAD" };
+    }
+  }
+  if (eventName === "step_start") {
+    for (const flagKey of ["hidden", "isMeta", "is_meta"]) {
+      if (payload[flagKey] !== undefined && typeof payload[flagKey] !== "boolean") {
+        return { ok: false, event: eventName, seq: payload.seq, error: "INVALID_JSON_PAYLOAD" };
+      }
+    }
+  }
+  if (eventName === "error" && payload.retryable !== undefined && typeof payload.retryable !== "boolean") {
+    return { ok: false, event: eventName, seq: payload.seq, error: "INVALID_JSON_PAYLOAD" };
   }
   return { ok: true, event: eventName, seq: payload.seq, error: null };
 }
@@ -169,11 +209,50 @@ out = {}
 for c in fixture["cases"]:
     try:
         ev = parse_sse_frame(c["frame"])
-        out[c["id"]] = {"ok": True, "event": ev.event, "seq": ev.seq, "error": None}
+        out[c["id"]] = {
+            "ok": True,
+            "event": ev.event,
+            "seq": ev.seq,
+            "payload": ev.payload.model_dump(by_alias=True, exclude_none=True),
+            "error": None,
+        }
     except ProtocolValidationError as exc:
-        out[c["id"]] = {"ok": False, "event": None, "seq": None, "error": exc.error_code}
+        out[c["id"]] = {"ok": False, "event": None, "seq": None, "payload": None, "error": exc.error_code}
 print(json.dumps(out, ensure_ascii=False))
 `;
+
+function isEmptyDefault(val) {
+  if (val === undefined || val === null || val === false || val === "" || val === 0) return true;
+  if (Array.isArray(val)) return val.length === 0;
+  if (typeof val === "object") return Object.keys(val).length === 0;
+  return false;
+}
+
+function deepPayloadAligned(a, b) {
+  if (Object.is(a, b)) return true;
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return a.length === b.length && a.every((item, idx) => deepPayloadAligned(item, b[idx]));
+  }
+  if (a && b && typeof a === "object" && typeof b === "object" && !Array.isArray(a) && !Array.isArray(b)) {
+    const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+    for (const k of keys) {
+      const av = a[k];
+      const bv = b[k];
+      if (av === undefined && isEmptyDefault(bv)) continue;
+      if (bv === undefined && isEmptyDefault(av)) continue;
+      if (!deepPayloadAligned(av, bv)) return false;
+    }
+    return true;
+  }
+  return false;
+}
+
+function payloadsAligned(tsPayload, pyPayload) {
+  if (!tsPayload || !pyPayload || typeof tsPayload !== "object" || typeof pyPayload !== "object") {
+    return false;
+  }
+  return deepPayloadAligned(tsPayload, pyPayload);
+}
 
 const pyProc = spawnSync(uvBin, ["run", "python", "-c", pyScript], {
   cwd: pyDir,
@@ -191,9 +270,9 @@ for (const c of cases) {
   let tsRes;
   try {
     const ev = parseSseFrameTs(c.frame);
-    tsRes = { ok: true, event: ev.event, seq: ev.seq, error: null };
+    tsRes = { ok: true, event: ev.event, seq: ev.seq, payload: ev.payload, error: null };
   } catch (err) {
-    tsRes = { ok: false, event: null, seq: null, error: err?.errorCode ?? err?.code ?? "ERROR" };
+    tsRes = { ok: false, event: null, seq: null, payload: null, error: err?.errorCode ?? err?.code ?? "ERROR" };
   }
   const pyRes = pyResults[c.id];
   const aligned =
@@ -201,7 +280,8 @@ for (const c of cases) {
     tsRes.ok === Boolean(c.expectValid) &&
     tsRes.event === pyRes.event &&
     tsRes.seq === pyRes.seq &&
-    tsRes.error === pyRes.error;
+    tsRes.error === pyRes.error &&
+    (!tsRes.ok || payloadsAligned(tsRes.payload, pyRes.payload));
   if (!aligned) hasMismatch = true;
   crossRows.push([
     c.id,

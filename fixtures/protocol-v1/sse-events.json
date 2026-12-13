@@ -171,6 +171,52 @@
       "expectedSeq": 20
     },
     {
+      "id": "valid-phase-changed",
+      "description": "合法的 phase_changed 第 19 类状态机阶段跃迁事件帧",
+      "expectValid": true,
+      "frame": "id: 22\nevent: phase_changed\ndata: {\"seq\": 22, \"fromPhase\": \"reconcile\", \"toPhase\": \"call_llm\", \"step\": 1, \"reason\": \"step_1_llm\", \"timestampMs\": 1765612800000}\n\n",
+      "expectedEvent": "phase_changed",
+      "expectedSeq": 22
+    },
+    {
+      "id": "valid-phase-changed-synthesis",
+      "description": "合法的 phase_changed 进入第 12 态 synthesis 的跃迁帧",
+      "expectValid": true,
+      "frame": "id: 23\nevent: phase_changed\ndata: {\"seq\": 23, \"fromPhase\": \"act_tools\", \"toPhase\": \"synthesis\", \"step\": 3, \"reason\": \"circuit_breaker\"}\n\n",
+      "expectedEvent": "phase_changed",
+      "expectedSeq": 23
+    },
+    {
+      "id": "valid-phase-changed-subagent",
+      "description": "合法的子代理 phase_changed 跃迁帧（携带 isSubagent 与 subagentId）",
+      "expectValid": true,
+      "frame": "id: 24\nevent: phase_changed\ndata: {\"seq\": 24, \"fromPhase\": \"call_llm\", \"toPhase\": \"act_tools\", \"step\": 1, \"reason\": \"sub_tool\", \"isSubagent\": true, \"subagentId\": \"sub_1\"}\n\n",
+      "expectedEvent": "phase_changed",
+      "expectedSeq": 24
+    },
+    {
+      "id": "valid-done-lt-transitions",
+      "description": "合法的 done 终态帧，telemetry 携带 12 态 LT phase 与 transitions",
+      "expectValid": true,
+      "frame": "id: 25\nevent: done\ndata: {\"seq\": 25, \"finishReason\": \"stop\", \"usage\": {\"totalTokens\": 512}, \"telemetry\": {\"phase\": \"done\", \"transitions\": [{\"fromPhase\": \"act_tools\", \"toPhase\": \"synthesis\", \"step\": 2, \"reason\": \"max_steps\"}, {\"fromPhase\": \"synthesis\", \"toPhase\": \"finalize\", \"step\": 2, \"reason\": \"stop\"}, {\"fromPhase\": \"finalize\", \"toPhase\": \"done\", \"step\": 2, \"reason\": \"stop\"}]}}\n\n",
+      "expectedEvent": "done",
+      "expectedSeq": 25
+    },
+    {
+      "id": "invalid-phase-changed-bad-phase",
+      "description": "phase_changed 含未定义阶段名必须被拒绝",
+      "expectValid": false,
+      "frame": "id: 26\nevent: phase_changed\ndata: {\"seq\": 26, \"fromPhase\": \"ingress\", \"toPhase\": \"bogus_phase\", \"step\": 0}\n\n",
+      "expectedError": "INVALID_JSON_PAYLOAD"
+    },
+    {
+      "id": "invalid-error-bad-retryable",
+      "description": "error.retryable 为非布尔字符串时必须被拒绝（防止 Boolean(\"false\") 误判）",
+      "expectValid": false,
+      "frame": "id: 27\nevent: error\ndata: {\"seq\": 27, \"errorCode\": \"UPSTREAM_ERR\", \"message\": \"bad\", \"retryable\": \"false\"}\n\n",
+      "expectedError": "INVALID_JSON_PAYLOAD"
+    },
+    {
       "id": "invalid-unknown-event",
       "description": "未在 protocol-v1 白名单登记的事件名必须被拒绝",
       "expectValid": false,
@@ -189,6 +235,27 @@
       "description": "data 负载不是合法 JSON 对象的帧必须被拒绝",
       "expectValid": false,
       "frame": "id: 15\nevent: content_delta\ndata: {broken-json\n\n",
+      "expectedError": "INVALID_JSON_PAYLOAD"
+    },
+    {
+      "id": "invalid-phase-changed-bool-step",
+      "description": "phase_changed.step 传入布尔值必须被双端拒绝",
+      "expectValid": false,
+      "frame": "id: 16\nevent: phase_changed\ndata: {\"seq\": 16, \"fromPhase\": \"ingress\", \"toPhase\": \"route\", \"step\": true}\n\n",
+      "expectedError": "INVALID_JSON_PAYLOAD"
+    },
+    {
+      "id": "invalid-error-null-retryable",
+      "description": "error.retryable 为 null 必须被双端拒绝",
+      "expectValid": false,
+      "frame": "id: 17\nevent: error\ndata: {\"seq\": 17, \"errorCode\": \"E\", \"message\": \"m\", \"retryable\": null}\n\n",
+      "expectedError": "INVALID_JSON_PAYLOAD"
+    },
+    {
+      "id": "invalid-step-start-string-ismeta",
+      "description": "step_start.is_meta 传入字符串必须被双端拒绝",
+      "expectValid": false,
+      "frame": "id: 18\nevent: step_start\ndata: {\"seq\": 18, \"stepId\": \"s1\", \"toolName\": \"t\", \"title\": \"t\", \"is_meta\": \"false\"}\n\n",
       "expectedError": "INVALID_JSON_PAYLOAD"
     }
   ]

@@ -9,28 +9,28 @@
 ```mermaid
 flowchart LR
     subgraph L0["L0 基础设施与契约层"]
-        Proto["agent-protocol<br/>(Py 1.0.0b1 + TS 1.0.0-beta.1)"]
-        Llm["agent-llm<br/>(Py 1.0.0b1)"]
-        SafeSql["safe-sql<br/>(Py 0.1.0)"]
+        Proto["agent-protocol<br/>(Py 1.0.0b2 + TS 1.0.0-beta.2)"]
+        Llm["agent-llm<br/>(Py 1.0.0b2)"]
+        SafeSql["safe-sql<br/>(Py 1.0.0b2)"]
     end
 
     subgraph L1["L1 核心内核与运行时层"]
-        Core["agent-core<br/>(ReconcileLoopKernel 1.0.0b1)"]
-        Runtime["agent-runtime<br/>(AgentSessionService 1.0.0b1)"]
-        WebCore["agent-web-core<br/>(@tidaltolabs/agent-client + state)"]
+        Core["agent-core<br/>(ReconcileLoopKernel 1.0.0b2)"]
+        Runtime["agent-runtime<br/>(AgentSessionService 1.0.0b2)"]
+        WebCore["agent-web-core<br/>(@tidaltolabs/agent-client + state 1.0.0-beta.2)"]
     end
 
     subgraph L2["L2 插件与生态"]
-        Plugins["agent-plugins<br/>(8 extras 1.0.0b1)"]
+        Plugins["agent-plugins<br/>(8 extras 1.0.0b2)"]
         MdKit["markdown-kit<br/>(echarts / mermaid / morphdoc / stream)"]
     end
 
-    Proto -- "SSE 18帧 / TurnPhase / Snapshot / Audit" --> Core & Runtime & WebCore
+    Proto -- "SSE 19帧 / 12态 TurnPhase / Snapshot / Audit" --> Core & Runtime & WebCore
     Llm -- "coerce_llm_message 鸭子兼容（无协议依赖）" -.-> Proto
     Llm -- "LlmRouter / JudgmentSpec / CapabilityRegistry" --> Core & Plugins
-    Core -- "done.telemetry + 步级回调透传" --> Runtime
-    Core -- "Capability / Hook / TransitionListener" --> Plugins
-    Runtime -- "REST / SSE 13端点 + turnSnapshot" --> WebCore
+    Core -- "phase_changed + done.telemetry + 步级回调透传" --> Runtime
+    Core -- "Capability / Hook / StateReconciler / TransitionListener" --> Plugins
+    Runtime -- "REST / SSE 16端点 + Schema v2 + turnSnapshot" --> WebCore
     MdKit -- "PyPI 校验 & morphdoc PDF" --> Plugins
     SafeSql -. "零强依赖固定查询与 AST 沙箱" .-> Plugins
 ```
@@ -39,12 +39,13 @@ flowchart LR
 
 ## 二、七大核心跨包接缝契约
 
-### 接缝 1：`agent-protocol` ↔ `agent-core` / `agent-runtime` / `agent-web-core`（事件帧与水平触发状态机轨迹）
-- **载体规范**：`SseEventFrame`（18 类 `ALLOWED_EVENTS`，单调正整数 `seq`）与 `TurnSnapshot`（`TurnPhase` 11 态 + `TransitionRecord` 列表）。
+### 接缝 1：`agent-protocol` ↔ `agent-core` / `agent-runtime` / `agent-web-core`（19 类事件帧与 12 态实时跃迁轨）
+- **载体规范**：`SseEventFrame`（19 类 `ALLOWED_EVENTS`，含第 19 类 `phase_changed`，单调正整数 `seq`）与 `TurnSnapshot`（`TurnPhase` 12 态 + `ALLOWED_TRANSITIONS` + `TransitionRecord` 列表）。
 - **流向闭环**：
-  1. `agent-core` 的 `ReconcileLoopKernel` 使用 `build_sse_frame` 生成强类型帧；由 `ToolSpec.is_hidden_in_ui`（含 `hidden_in_ui`/`is_meta`）及 `StepPresentation.hidden` 填入 `StepStartPayload.hidden` / `is_meta`；`SubagentFrameProjector` 将子代理循环映射为 `SubagentStepPayload`；回合收尾时在 `done.telemetry` 中稳定输出 `phase` 与 `transitions`。
-  2. `agent-runtime` 的 `AgentSessionService` 通过 `TurnFrameAccumulator` 聚合帧流，消费 `content_reset` 时自动清空已暂存的 `assistant_chunks`，并在 `_flush_assistant()` 中从 `done.telemetry` 提取 `phase: TurnPhase` 与 `transitions: list[TransitionRecord]` 合并写入持久化 `TurnSnapshot`（存放在助手消息 `metadata["turnSnapshot"]`）。
-  3. `agent-web-core` 的 `@tidaltolabs/agent-state` 在 `reduceTurnFrame` 中同步归约 `TurnViewState.phase`（`run_started` 置为 `"ingress"`，`done` 同步 `telemetry.phase`/`telemetry.transitions`）与 `TurnViewState.transitions`；历史刷新时通过 `hydrateTurnState(snapshot)` 无损恢复轨迹与步骤，并提供 `getVisibleSteps(state)` 统一隐藏 `hidden`/`isMeta` 内部探测步骤。
+  1. `agent-core` 的 `ReconcileLoopKernel`（8 个非终态表驱动 `PhaseHandler`）基于 `is_allowed_transition` / `validate_transition` 严格推进 12 态 `TurnPhase` 并实时发射 `phase_changed` 帧（含统一 `finalize -> parked_hitl` 收口与 `ReconcileResult.events` 发射 `context_compacted`、主/子代理同构）；由 `ToolSpec.is_hidden_in_ui`（含 `hidden_in_ui`/`is_meta`）及 `StepPresentation.hidden` 填入 `StepStartPayload.hidden`/`is_meta`；`SubagentFrameProjector` 映射 `SubagentStepPayload`；收尾时仍在 `done.telemetry` 输出 `phase`、`transitions` 与 `compactedLayers` 供兼容读取。
+  2. `agent-runtime` 的 `AgentSessionService` 直接通过 `TurnFrameAccumulator` 聚合实时 `phase_changed`（含无工具落库保留与 `content_reset` 清零），并在 `_flush_assistant()` 中落盘 12 态 `TurnSnapshot`，同步将 `phase` 与 `transition_count` 写入 `TurnAuditRecord`（精准区分 `refused` / `cancelled` / `failed` / `succeeded`）。
+  3. `agent-protocol` 对实时入站帧继续保持 `ProtocolModel(extra="forbid")`（TS 对 `progressPct`/`beforeTokens`/`latencyMs`/`totalRows` 对称强化 `Number.isInteger()`），而对落库反序列化模型（`TurnSnapshot`、`TransitionRecord`、`TurnAuditRecord`、`ToolAuditRecord`、`AsyncTaskRecord`、`HitlRequestPayload` 等）使用 `PersistedProtocolModel(extra="ignore")` 保障跨版本灰度回滚安全。
+  4. `agent-web-core` 的 `@tidaltolabs/agent-state` 在 `reduceTurnFrame` 中实时消费 `phase_changed` 更新 `TurnViewState.phase` 与 `transitions`（兼容 `done.telemetry` 兜底及 `isTurnPhase` 校验）；`normalizeConversationTurns()` 自动跳过 `metadata.intermediateStep` 与纯 `tool_call` 中间 `assistant` 消息防止幽灵气泡；F5 刷新时 `ConversationSessionController.selectConversation()` 强制以 `afterSeq=0` 回放缓冲帧防止半程丢屏，并提供 `getVisibleSteps(state)` 统一隐藏 `hidden`/`isMeta` 元工具。
 - **变更锁定**：任何新增事件类型、字段名或错误码，必须同步更新 `agent-protocol`（Python + TS）、总仓 `fixtures/protocol-v1/sse-events.json`，并通过 `pnpm run contract`。
 
 ---
@@ -62,29 +63,30 @@ flowchart LR
 ### 接缝 3：`agent-core` ↔ `agent-runtime`（无状态内核驱动与有状态持久化边界）
 - **控制反转边界**：`agent-core` 零依赖 Web 框架与数据库驱动，仅提供 `AgentRuntimeApp.run_turn(...)` 异步生成器接口；`agent-runtime` 不侵入内核步间逻辑，仅通过参数透传与帧消费协作：
   - `AgentSessionService.start_turn()` 接收并向下透传 `is_cancelled`（自动与 `RunStreamBroker.is_cancelled` 联合判定）、`before_step`（步间插话注入）与 `on_step_persisted`（步级持久化落盘回调，确保 HITL/工具执行前已落库 `assistant(tool_calls)`）。
-- **REST/SSE 与审计边界**：`agent-runtime` 通过 `fastapi.create_fastapi_router` 暴露 13 个标准化 REST/SSE 端点对齐 `@tidaltolabs/agent-client`；通过 `AuditStore`（及 SQLAlchemy 独立 7 表迁移）沉淀脱敏后的 `TurnAuditRecord` 与 `ToolAuditRecord`。
+- **REST/SSE 与审计边界**：`agent-runtime` 通过 `fastapi.create_fastapi_router` 暴露 16 个标准化 REST/SSE 端点（供 `@tidaltolabs/agent-client` 等客户端消费）；通过 `AuditStore`（及 SQLAlchemy 独立 7 表迁移）沉淀脱敏后的 `TurnAuditRecord` 与 `ToolAuditRecord`。
 
 ---
 
 ### 接缝 4：`agent-core` ↔ `agent-plugins`（水平触发挂载点与内核纯洁性）
 - **插件挂载契约**：
   - `Capability.install(app)`：批量注册 `ToolSpec`、`Hook` 与 `AsyncExecutionHandler`（如 `ReportCapability`、`PdfCapability`、`ExcelExportCapability`、`SchedulerCapability`、`SafetyCapability`）；
-  - `PreTurnGuardHook`：`TwoStageSafetyGuardHook`（`order=5`，默认 `fail_closed`）；
-  - `TurnRouterHook`：`SlashCommandRouterHook`（未命中命令返回 `RouteContinue`）、`ReportFastRouteHook`；
-  - `TransitionListener`：`DecisionTraceCollector` 通过 `app.add_transition_listener(collector)` 自动采样 `phase_transition` 并在内部进行相邻相同事件折叠与 `branch(run_id, at, took)` 打点，无缝衔接 `eval` 覆盖率门禁。
-- **防泄漏守卫**：宿主工程可用 `agent-plugins[eval]` 提供的 `KernelBoundaryGuard` 执行 CI AST 扫描，保证内核/编排目录绝不出现硬编码业务工具名字面量。
+  - `StateReconciler` 扩展：`GatewayQuotaReconciler(order=5, failure_policy="fail_closed")` 在每步模型调用前完成幂等配额检查与超限 `429` 拦截或窗口预算降级；
+  - `PreTurnGuardHook`：`TwoStageSafetyGuardHook`（`order=5`，默认 `fail_closed`，`AhoCorasickMatcher.scan_spans()` + 滑窗语义复核防长前缀绕过）；
+  - `TurnRouterHook`：`SlashCommandRouterHook`（未命中命令返回 `RouteContinue`）、`ReportFastRouteHook`（`ReportCapability` 默认 `enable_fast_route=False`）；
+  - `TransitionListener`：`DecisionTraceCollector` 通过 `app.add_transition_listener(collector)` 自动采样 `phase_transition`（含 `subagent_id` 隔离）并在内部折叠、打点 `branch()` 与 `to_trace_view()`，无缝衔接 `eval` 覆盖率门禁。
+- **防泄漏守卫**：宿主工程可用 `agent-plugins[eval]` 提供的 `KernelBoundaryGuard` 执行 CI AST 扫描（含常量、`+` 拼接、静态 f-string 与顶层旁表），保证内核/编排目录零业务工具名字面量泄漏。
 
 ---
 
 ### 接缝 5：`agent-runtime` ↔ `agent-web-core`（断点续流与会话协议对齐）
-- **13 端点严格对齐**：`@tidaltolabs/agent-client` 的全套方法（`startTurn`、`streamTurnDirect`/`streamDirect`、会话 CRUD、`/active-run`、`streamRun(?afterSeq=)`、`cancelRun`、`listTasks`/`cancelTask`、`getArtifactUrl`、`getCapabilities`、`listTurnAudits`/`listToolAudits`）与 `tidaltolabs.agent_runtime.fastapi` 路由逐字段对称。
+- **前后端接口对齐**：`@tidaltolabs/agent-client` 的全套方法（`startTurn`、`streamTurnDirect`/`streamDirect`、会话 CRUD、`/active-run`、`streamRun(?afterSeq=)`、`cancelRun`、`listTasks`/`cancelTask`、`getArtifactUrl`/`downloadArtifact`、`getCapabilities`、`listTurnAudits`/`listToolAudits`）与 `tidaltolabs.agent_runtime.fastapi` 的 16 个 REST/SSE 路由逐字段对称；`fastapi.py` `_raise_http_for_domain_error` 输出 `detail={"code", "message"}` + `X-Error-Code` 响应头并由 `AgentClient` 原生透传结构化业务错误码，`downloadArtifact()` 支持自定义 Bearer 头与 401 刷新重试。
 - **断网与重启自愈**：`AgentClient` 本地 `seqStore` 记录已处理最新 `seq`，重连自动带 `?afterSeq=` 从 `RedisStreamBroker` / `InMemoryRunBroker` 无缝续传不重不漏。
 
 ---
 
 ### 接缝 6：`safe-sql` ↔ 业务宿主与插件工具（固定查询安全边界）
-- `safe-sql`（`v0.1.0`）处于 L0 独立零强依赖位置，不依赖 `agent-protocol`/`agent-llm`/`agent-core`。
-- 业务宿主的数据查询工具或独立 MCP 服务在执行固定查询前，统一通过 `validate_params_schema` → `validate_template` → `render_template` 产出确定性字面量 SQL；启用 `[ast]` 时通过 `check_query_static` 执行 `sqlglot` AST 校验、屏蔽敏感列并自动改写三段反引号全限定 `EXPLAIN` 语句。
+- `safe-sql`（`1.0.0b2`，自 `v1.0.0-beta.2` 起并入全仓统一版本号）处于 L0 独立零强依赖位置，不依赖 `agent-protocol`/`agent-llm`/`agent-core`。
+- 业务宿主的数据查询工具或独立 MCP 服务在执行固定查询前，统一通过 `validate_params_schema` → `validate_template` → `render_template`（词法态扫描 + 严格转义）产出确定性字面量 SQL；启用 `[ast]` 时通过 `check_query_static` 执行 `sqlglot` AST 递归沙箱校验（拦截子查询/CTE/UNION/`INTO OUTFILE` 中的非白名单表与敏感列，并改写三段反引号全限定 `EXPLAIN`）。
 
 ---
 
@@ -98,5 +100,5 @@ flowchart LR
 
 ## 三、跨版本演进与兼容性窗口
 
-- **当前 `v1.0.0-beta.1`（PyPI `1.0.0b1` / npm `beta` tag）**：6 个 `agent-*` 核心仓已同步切换至该契约基线，npm `latest` 安全保留 `0.5.x` 稳定线，`safe-sql` 维持 `0.1.0`，`agent-web-demo` 当前锚定 `0.4.0` 参考基线（REST/SSE 路由向前兼容）。
-- **转正 `v1.0.0` 条件**：下游业务系统完成 `beta.1` 联调验证并移除遗留兼容垫片后，统一按拓扑顺序推送正式 `v1.0.0` Tag，将 npm `latest` 切正并收敛 `agent-web-demo` 锁文件。
+- **当前 `v1.0.0-beta.2` 全仓统一版本演进基线（PyPI `1.0.0b2` / npm `beta` tag `1.0.0-beta.2`）**：全生态 8 个子仓完成真 12 态 LT 契约、Schema v2、安全租户隔离、LT/接缝终局收口与 `agent-web-demo` 升级对齐；npm `latest` 安全保留 `0.5.x` 稳定线，`safe-sql` 历史 `0.1.0` 稳定线不受预发布影响。
+- **转正 `v1.0.0` 条件**：完成 `v1.0.0-beta.2` 全生态拓扑发版且下游业务系统联合联调稳定后，统一按拓扑顺序推送正式 `v1.0.0` Tag 并切换 npm `latest`。

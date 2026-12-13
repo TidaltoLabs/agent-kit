@@ -13,7 +13,7 @@
 
 三大可编排抽象：
 1. **扩展点（Extension Points）**：`Capability`、`ModeSpec`、`ToolSpec`、`ToolRiskPolicy`、`AccessPolicy`、`ToolAdapter`（Local / MCP / HTTP）、`ToolGraph` / 渐进披露。
-2. **决策与协调点（Decision & Reconcile Points）**：7 大 Hook 责任链（`PreTurnGuardHook`、`TurnRouterHook`、`BeforeToolHook`、`AfterToolHook`、`PreExitGateHook`、`TurnFinalizeHook`、`TurnErrorHook`）+ 步前 `StateReconciler`（内置 5 个，开放扩展）。
+2. **决策与协调点（Decision & Reconcile Points）**：7 大 Hook 责任链（`PreTurnGuardHook`、`TurnRouterHook`、`BeforeToolHook`、`AfterToolHook`、`PreExitGateHook`、`TurnFinalizeHook`、`TurnErrorHook`）+ 步前 `StateReconciler`（内置 6 个，开放扩展）。
 3. **执行与存储点（Execution & Runtime Ports）**：`ReconcileLoopKernel`、`AsyncExecutionHandler`、`ScheduleRunner` 及 `agent-runtime` 六大端口协议。
 
 ---
@@ -128,7 +128,7 @@ class ToolSpec:
 ## 四、执行点抽象与 `agent-runtime` 六大端口契约
 
 ### 4.1 水平触发控制内核与同构 `SubagentRunner`
-- `ReconcileLoopKernel` 统筹主代理与 `SubagentRunner`，在 `done.telemetry` 输出终态 `phase` 与全量 `transitions` 列表（详细 5 个内置 `StateReconciler` 见第六节）。
+- `ReconcileLoopKernel` 统筹主代理与 `SubagentRunner`，在 `done.telemetry` 输出终态 `phase` 与全量 `transitions` 列表（详细 6 个内置 `StateReconciler` 见第六节）。
 - `SubagentRunner` 与主 Loop 共享同一内核与 `ToolGraph` / 预算 / 门禁体系，`SubagentFrameProjector` 将嵌套 `TurnPhase` 与 `step_*`/`content_*`/`chart`/`custom_artifact` 事件投影进父流。
 
 ### 4.2 `AsyncExecutionHandler` 与 `agent-runtime` 六大标准端口
@@ -223,18 +223,20 @@ web.include_router(
 
 ---
 
-## 六、架构校准（`v1.0.0-beta.1`）：水平触发状态协调内核与主子代理同构
+## 六、架构校准（`v1.0.0-beta.1` ~ `v1.0.0-beta.2`）：真 LT 状态机内核与主子代理同构
 
-在 `v1.0.0-beta.1` 里程碑中，`agent-core` 完成向 **Kubernetes 水平触发状态协调内核（Level-Triggered Reconcile Kernel）** 的全面升级：
+在 `v1.0.0-beta.1` 至 `v1.0.0-beta.2` 演进中，`agent-core` 完成向 **表驱动 12 态真 Level-Triggered 状态协调内核（Level-Triggered Reconcile Kernel）** 的重塑：
 
-### 1. `ReconcileLoopKernel` 与 5 大内置步前 `StateReconciler`（`kernel.py`）
-- **状态模型**：`TurnSpec`（不可变期望规格）与 `TurnState`（当前观测单一事实源）推动 11 态强类型生命周期 `TurnPhase`（`ingress` → `route` → `reconcile` → `call_llm` → `act_tools` → `exit_gate` → `parked_hitl` → `finalize` → `done` / `failed` / `cancelled`），记录完整 `TransitionRecord` 列表。
-- **步前 `reconcile` 阶段按 `order` 运行 5 个内置 `StateReconciler`**（宿主另可通过 `app.register_reconciler(...)` 与 `app.add_transition_listener(...)` 扩展与追踪）：
+### 1. `ReconcileLoopKernel`（`kernel.py` / `phases.py` / `tool_batch.py`）与 6 大内置 `StateReconciler`
+- **状态模型与严格跃迁**：`TurnSpec`（不可变期望规格）与 `TurnState`（当前观测单一事实源）推动 **12 态** 强类型生命周期 `TurnPhase`（`ingress` → `route` → `reconcile` → `call_llm` → `act_tools` → `exit_gate` → `synthesis` → `parked_hitl` → `finalize` → `done` / `failed` / `cancelled`），由 8 个非终态 `PhaseHandler` 显式表驱动调度（`parked_hitl` 由 `emit_finalizers_and_done` 终结收口），每次跃迁通过 `is_allowed_transition` / `validate_transition` 白名单校验并实时发射第 19 类 SSE 事件 `phase_changed`。
+- **统一 `ToolBatchExecutor`（`tool_batch.py`）**：收口并行信号量限流、幂等去重、`BeforeToolHook`/`AfterToolHook`、HITL 审批阻断（跳转 `parked_hitl`）及取消/超时隔离，并通过 `AsyncIterator[SseEventFrame]` 实时流式吐出步骤与子代理过程帧。
+- **步前 `reconcile` 阶段按 `order` 运行 6 个内置 `StateReconciler`**（宿主另可通过 `app.register_reconciler(...)`、`app.list_modes()` / `list_capabilities()` 与 `app.add_transition_listener(...)` 扩展与只读观测）：
   1. `ExternalMessageReconciler(order=10)`：排空并注入 `before_step` 到达的外部插话消息；
-  2. `ToolVisibilityReconciler(order=20)`：仅在 `tools_dirty` 时重算可见工具并刷新 KV 锁定 OpenAI Schema（含 `ToolGraph` 依赖提示注解）；
-  3. `ContextBudgetReconciler(order=30)`：调用 `ModelCapabilityRegistry` 实时解析 `context_window`，结合 `BudgetAccount`（计入 `tools_tokens` 静态偏移）与 `compaction_helped` 执行 4 档位裁剪、防空转检查及硬限无工具降级；
-  4. `ProtocolPairingReconciler(order=40)`：强制头部唯一 `system` 与 `tool_call ↔ tool_result` 严格配对修复；
-  5. `ThinkingPolicyReconciler(order=50)`：结合轮次与上下文水位动态推导 `effective_enable_thinking`。
+  2. `BudgetNudgeReconciler(order=15)`：根据预算剩余阈值注入定量提示（`budget_nudge`）引导模型及时收口或缩减工具调用；
+  3. `ToolVisibilityReconciler(order=20)`：通过工具集合指纹比对触发重算可见工具并刷新 KV 锁定 OpenAI Schema（含 `ToolGraph` 依赖提示注解与 `extra_metadata` 双向同步）；
+  4. `ContextBudgetReconciler(order=30)`：调用 `ModelCapabilityRegistry` 实时解析 `context_window`，结合 `BudgetAccount`（计入 `tools_tokens` 静态偏移）与 `compaction_helped` 执行 4 档位裁剪、防空转检查及硬限无工具降级；
+  5. `ProtocolPairingReconciler(order=40)`：强制头部唯一 `system` 与 `tool_call ↔ tool_result` 严格配对修复；
+  6. `ThinkingPolicyReconciler(order=50)`：结合轮次与上下文水位动态推导 `effective_enable_thinking`。
 
 ### 2. 主代理与 Subagent 内核同构（`subagent.py` + `SubagentFrameProjector`）
 - 移除平行 `SubagentRunner` 循环；主循环与子代理统一构造 `TurnSpec` 并由 `ReconcileLoopKernel` 执行。

@@ -38,7 +38,7 @@
 | --- | --- | --- | --- |
 | **Wave 1A** | `TidaltoLabs/agent-protocol` | PyPI: `tidaltolabs-agent-protocol`<br>npm: `@tidaltolabs/agent-protocol` | 所有下游 Python 与 Node 包的协议基座 |
 | **Wave 1B** | `TidaltoLabs/agent-llm` | PyPI: `tidaltolabs-agent-llm` | 与 `agent-protocol` 正交，零上游内部依赖 |
-| **独立基座** | `TidaltoLabs/safe-sql` | PyPI: `tidaltolabs-safe-sql` | 零强依赖独立发版（注：其 `release.yml` 当前仅匹配正式 tag `vX.Y.Z`） |
+| **Wave 1C** | `TidaltoLabs/safe-sql` | PyPI: `tidaltolabs-safe-sql` | 零强依赖，自 `v1.0.0-beta.2` 起并入全仓统一版本号（`release.yml` 已同步支持 `vX.Y.Z-*` 预发布 tag） |
 | **Wave 2A** | `TidaltoLabs/agent-core` | PyPI: `tidaltolabs-agent-core` | 依赖 `agent-protocol` 与 `agent-llm` |
 | **Wave 2B** | `TidaltoLabs/agent-web-core` | npm: `@tidaltolabs/agent-client`、`@tidaltolabs/agent-state` | 依赖 `@tidaltolabs/agent-protocol` |
 | **Wave 2C** | `TidaltoLabs/agent-runtime` | PyPI: `tidaltolabs-agent-runtime` | 依赖 `agent-protocol` 与 `agent-core` |
@@ -53,7 +53,7 @@
 
 ### 3.1 Pre-release 版本与 Tag 规范（以 `v1.0.0-beta.1` 为例）
 
-各 `agent-*` 仓库的 `.github/workflows/release.yml` 均监听 `'v[0-9]+.[0-9]+.[0-9]+'` 与 `'v[0-9]+.[0-9]+.[0-9]+-*'`：
+全部 6 个 Python 仓库（含 `safe-sql`）及 2 个 Node 发版仓库的 `.github/workflows/release.yml` 均监听 `'v[0-9]+.[0-9]+.[0-9]+'` 与 `'v[0-9]+.[0-9]+.[0-9]+-*'`：
 
 1. **Git Tag 格式**：统一使用标准 SemVer 预发布 tag `vX.Y.Z-beta.N`（如 `v1.0.0-beta.1`），GitHub Release 通过 `prerelease: ${{ contains(github.ref_name, '-') }}` 自动标为 Pre-release。
 2. **Python（PEP 440 映射）**：
@@ -66,7 +66,7 @@
 
 ### 3.2 `v1.0.0` 正式版切正转版步骤
 
-1. 下游宿主使用 `==1.0.0b1` 与 `@beta` 完成联合测试并移除冗余兼容层。
+1. 下游宿主使用 `==1.0.0b2` 与 `@beta` 完成联合测试并移除冗余兼容层。
 2. 各仓库将版本统一更新为 `1.0.0`（下游依赖下界升级为 `>=1.0.0` / `^1.0.0`），本地通过全量门禁与 YAML `UniqueLoader` / `release_check` 预检。
 3. 严格按 Wave 1A/1B → Wave 2A/2B/2C → Wave 3 推送正式 `v1.0.0` Tag：PyPI 自动成为默认安装最新版本，npm 自动更新 `latest` dist-tag 至 `1.0.0`。
 4. 最后运行 PyPI 6 包与 npm 3 包全生态隔离共存冒烟、`node scripts/version-matrix.mjs --strict` 与 `node scripts/contract-check.mjs`，提交更新 `agent-kit` 总仓基线指针与 `docs/COMPATIBILITY.md`。

@@ -22,8 +22,8 @@
 
 1. **L0（协议、模型与 SQL 安全基座）**：`agent-protocol`、`agent-llm`、`safe-sql`
    - 若涉及 SSE v1 事件帧、Canonical 消息块、`TurnPhase`/`TransitionRecord`/`TurnSnapshot` 或 HITL/Task/Audit 契约变更，须保持 `agent-protocol` 的 Python 与 TypeScript 双端结构与黄金夹具同步更新。
-   - 推送语义化正式 tag `vX.Y.Z` 或预发布 tag `vX.Y.Z-beta.N`（如 `v1.0.0-beta.1`）触发 GitHub Actions OIDC 发布：
-     - Python `agent-*` 仓由 tag `v1.0.0-beta.1` 映射至 PEP 440 版本 `1.0.0b1`（PyPI Pre-release）；注：`safe-sql` 目前维持 `0.1.0` 稳定线且其工作流仅监听正式 tag `vX.Y.Z`。
+   - 推送语义化正式 tag `vX.Y.Z` 或预发布 tag `vX.Y.Z-beta.N`（如 `v1.0.0-beta.2`）触发 GitHub Actions OIDC 发布：
+     - Python 全部 6 仓（含 `safe-sql`，自 `v1.0.0-beta.2` 起全仓统一版本号）由 tag `v1.0.0-beta.2` 映射至 PEP 440 版本 `1.0.0b2`（PyPI Pre-release，保留历史 `safe-sql 0.1.0` 稳定线）。
      - Node 仓（`agent-protocol`、`agent-web-core`）由带 `-` 的 pre-release tag 自动写入 npm `beta` dist-tag（`npm publish --tag beta`），避免覆盖 `latest` 稳定线。
 2. **L1（水平触发控制平面、运行时与前端无头核心）**：`agent-core`、`agent-runtime`、`agent-web-core`
    - `agent-core` 严禁耦合具体 Web 框架（如 FastAPI）、ORM 模型或特定云厂商存储。

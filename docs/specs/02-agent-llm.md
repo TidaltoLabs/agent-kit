@@ -300,19 +300,19 @@ slots:
 
 ---
 
-## 七、`v0.3.0` ~ `v1.0.0-beta.1` 校准：能力胶水、单步判断、重试与窗口探针
+## 七、`v0.3.0` ~ `v1.0.0-beta.2` 校准：能力胶水、单步判断、重试与窗口探针
 
 1. **声明式模型能力注册表（`ModelCapabilityRegistry`）**：
    - 按 `精确行（实测窗口/已知缺陷） > 更长家族前缀（思考开关/推理字段/空 content 兜底/多模态能力） > 保守默认值（32K 窗口）` 解析；
    - 提供 `capability_for`、`context_window_for`、`has_window_row`、`thinking_extra_body`、`strip_thinking_keys`。
-2. **全协议多模态内容块与跨模型无损切换（`prepare_handoff_messages`）**：
-   - 支持 `text` / `thinking` / `tool_call` / `tool_result` / `image` / `audio` / `file`，安全剥离异构 `signature` 并执行模态降级。
-3. **声明式单步判断契约（`judgment.py`，`v1.0.0-beta.1`）**：
+2. **全协议多模态内容块与跨模型无损切换（`coerce_llm_message` & `prepare_handoff_messages`）**：
+   - 支持 `text` / `thinking` / `tool_call` / `tool_result` / `image` / `audio` / `file`，在 `beta.2` 中强化历史块结构解析、空消息过滤及异构 `signature` 安全剥离与多适配器流式错误读取（`raise_for_http_error_async`）。
+3. **声明式单步判断契约（`judgment.py`，`v1.0.0-beta.1` / `beta.2` 加固）**：
    - **`JudgmentSpec`**：强制无默认 `failure_policy`（`"fail_open" | "fail_closed"`）与无默认 `max_tokens`，且声明为 `fail_closed` 时禁止设置 `fallback`；
    - **`build_judgment_messages`**：恒产 2 条消息（`system` 指令+具名只读材料，`user` 执行指令），隔离历史对话诱发接话；
    - **`run_judgment` & `pick_forced_tool_call`**：内置重试、截断翻倍（`tool_choice` 下若网关漏报也校验用量触顶）、`Verdict(ok, feedback)` 语义拒绝回喂与单工具名漂移容错（`tolerate_name_drift=True`）。
-4. **传输瞬时退避与截断翻倍原语（`retry.py`，`v1.0.0-beta.1`）**：
-   - **`RetryPolicy`**：仅重试超时/网络/429/5xx，绝不吞 `asyncio.CancelledError`；`LlmRouter.stream()` 保证一旦吐出首个分片绝不静默切模型重拼。
+4. **传输瞬时退避与截断翻倍原语（`retry.py`，`v1.0.0-beta.1` / `beta.2` 加固）**：
+   - **`RetryPolicy`**：仅重试超时/网络/429/5xx，支持请求级取消信号透传（绝不吞 `asyncio.CancelledError`）；`LlmRouter.stream()` 保证一旦吐出首个分片绝不静默切模型重拼。
    - **`is_truncated(resp, max_tokens=...)`**：同时结合 `TRUNCATED_FINISH_REASONS` 与 `completion_tokens >= max_tokens`，准确识别工具调用参数写一半被截断时网关误报为 `tool_calls` 的场景，配合 `complete_with_truncation_retry` 自动翻倍重试。
 5. **真实上下文窗口探针与流式容错（`probe.py` & `streaming.py`）**：
    - `probe_context_window`（`WindowProbeReport` / `WindowProbeStep`）：阶梯式发出「开头口令 + 正中间口令」填充测试，识别网关静默截中间陷阱；

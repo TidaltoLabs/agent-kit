@@ -1,0 +1,26 @@
+---
+title: 里程碑索引
+type: milestone-index
+status: active
+updated: 2026-12-13
+---
+
+# 里程碑索引
+
+> 目录级导航。里程碑与版本号映射的**唯一权威**在 [ROADMAP.md](../../ROADMAP.md)，上游约束依据在 [A01 真 LT 状态机架构规格](../architecture/A01-true-lt-state-machine.md)。
+
+| 编号 | 名称 | 目标版本 | 状态 | 依赖 | 并行批次 | 一句话目标 |
+| --- | --- | --- | --- | --- | --- | --- |
+| [M01](M01-l0-foundation-hardening.md) | L0 契约升级与安全/模型基座加固 | `1.0.0b2` / `1.0.0-beta.2` | ✅ | `v1.0.0-beta.1` | **Wave 1** | 打通 19 类事件 `phase_changed`、12 态 `ALLOWED_TRANSITIONS`、模型工具防穿透及 `safe-sql` 4 处绕过封堵与统一升版 |
+| [M02](M02-true-lt-kernel-refactor.md) | 真 LT 状态机内核与控制平面收口 | `1.0.0b2` | ✅ | `M01` | **Wave 2A**（与 `M04a` 并行） | `ReconcileLoopKernel` 拆分为表驱动 `PhaseHandler` + 跃迁守卫 + 统一 `ToolBatchExecutor`，消除权限旁路与子代理盲区 |
+| [M03](M03-runtime-reliability-and-security.md) | 运行时可靠持久化与多租户安全 | `1.0.0b2` | ✅ | `M01`, `M02` | **Wave 2C** | 根治 >40 条历史失忆、修复异常/拒答审计误报、升版 Schema v2 并发锁/多 Pod 隔离、封堵 FastAPI 越权与 Broker 泄漏 |
+| [M04](M04-headless-client-and-plugins-closure.md) | 无头前端实时 LT 与官方插件闭环 | `1.0.0-beta.2` / `1.0.0b2` | ✅ | `M04a`←`M01`<br>`M04b`←`M02`, `M03` | **Wave 2B**（前端）<br>**Wave 3**（插件） | 前端流式实时展示 12 态且 F5 刷新不丢前半段 UI；封堵 `safety`/`scheduler` 越权并打通 `eval` 追踪与官方 `StateReconciler` |
+| [M05](M05-demo-alignment-and-beta2-release.md) | 样板对齐与 `beta.2` 拓扑发版 | `v1.0.0-beta.2` | ✅ | `M03`, `M04` | **Wave 4** | 升级 `agent-web-demo` 演示 12 态 LT 观测面板，完成全生态隔离共存与故障注入 E2E 并按拓扑发版 |
+
+> 状态约定：⏳ 未开工 / 🔄 进行中 / 🧪 编码与 E2E 已实测（待终审发版） / ✅ 已验收
+
+## 并行推进建议
+
+1. **Wave 1（`M01` 内部三仓并行）**：`agent-protocol`、`agent-llm` 与 `safe-sql` 相互正交，可同时开工验收并发布。
+2. **Wave 2A / 2B 并行**：`M01` 发版就绪后，`M02`（`agent-core`）与 `M04` 中的前端部分 `M04a`（`agent-web-core`）互不依赖，可并行开发。
+3. **Wave 2C -> Wave 3 -> Wave 4 串行收口**：`M03`（`agent-runtime`）在 `M02` 收口后落地并验证 Schema v2 迁移；随后 `M04b`（`agent-plugins`）完成安全、评测与官方 `StateReconciler` 对接；最终由 `M05` 对齐 `agent-web-demo` 并完成全生态发版收口。
