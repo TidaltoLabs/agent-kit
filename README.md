@@ -82,7 +82,7 @@ flowchart TB
 ## 文档索引
 
 - [协作规约](AGENTS.md)：跨仓工作流、PEP 420 命名空间约束与拓扑发布顺序
-- [演进路线图](ROADMAP.md)：`v1.0.0-beta.2` 到 `v1.0.0` GA 路线图、决策记录（`D01`–`D03`）与并行波次
+- [演进路线图](ROADMAP.md)：`v1.0.0-beta.3` 到 `v1.0.0` GA 路线图、决策记录（`D01`–`D03`）与并行波次
 - [生态架构总览](docs/ARCHITECTURE.md)：水平触发控制平面设计、与 `markdown-kit` 边界及推进路线
 - [架构规格索引](docs/architecture/README.md)：含 [A01 真 LT 状态机架构规格](docs/architecture/A01-true-lt-state-machine.md)（`C01`–`C16` 约束、Schema v2 DDL 与 12 态状态机）
 - [工程里程碑索引 (M01–M05)](docs/milestones/README.md)：全仓统一 `v1.0.0-beta.2` 分阶段施工、四层测试与验收门禁
@@ -94,9 +94,9 @@ flowchart TB
   - [02 · 多协议模型与统一决策路由层 (`agent-llm`)](docs/specs/02-agent-llm.md)
   - [03 · 核心控制平面骨架 (`agent-core` 与 `agent-runtime` 端口契约)](docs/specs/03-agent-core.md)
 
-## 下游宿主消费原则（含 `v1.0.0-beta.2` 预发布消费）
+## 下游宿主消费原则（含 `v1.0.0-beta.3` 预发布消费）
 
 - 下游产品仓库（业务后台、Agent 服务或 Server-Driven 桌面后端）**严禁挂载或直引 `repos/*` 子模块源码**，统一通过 `pyproject.toml` / `uv.lock` 与 `package.json` + `pnpm-lock.yaml` 消费已发布的 `tidaltolabs-*` 与 `@tidaltolabs/*` 包。
-- 当前水平触发同构重构版已完成全仓统一 **`v1.0.0-beta.2`** 拓扑发布（已上线 PyPI Pre-release 与 npm `beta` 频道，稳定 `latest` 安全保留 `0.5.x` / `safe-sql 0.1.0`）：
-  - **Python（PyPI）**：使用 `--pre`、`uv add --prerelease=allow` 或精确固定 `"tidaltolabs-*==1.0.0b2"`（全系 6 个包含 `tidaltolabs-safe-sql` 均已统一为 `1.0.0b2`）；
-  - **Node（npm）**：使用 `@beta` 或精确固定 `@1.0.0-beta.2`（如 `pnpm add @tidaltolabs/agent-protocol@beta @tidaltolabs/agent-client@beta @tidaltolabs/agent-state@beta`）。
+- 当前水平触发同构重构版已完成全仓统一 **`v1.0.0-beta.3`** 拓扑发布（全部 6 个 PyPI 包均已通过 OIDC + PEP 740 Provenance 发布上线，npm 3 包发布于 `beta` 频道，稳定 `latest` 安全保留 `0.5.x` / `safe-sql 0.1.0`）：
+  - **Python（PyPI）**：使用 `--pre`、`uv add --prerelease=allow` 或精确固定 `"tidaltolabs-*==1.0.0b3"`（全系 6 个包含 `tidaltolabs-safe-sql` 均已统一为 `1.0.0b3`）；
+  - **Node（npm）**：使用 `@beta` 或精确固定 `@1.0.0-beta.3`（如 `pnpm add @tidaltolabs/agent-protocol@beta @tidaltolabs/agent-client@beta @tidaltolabs/agent-state@beta`）。

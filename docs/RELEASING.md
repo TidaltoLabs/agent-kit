@@ -66,7 +66,7 @@
 
 ### 3.2 `v1.0.0` 正式版切正转版步骤
 
-1. 下游宿主使用 `==1.0.0b2` 与 `@beta` 完成联合测试并移除冗余兼容层。
+1. 下游宿主使用 `==1.0.0b3` 与 `@beta` 完成联合测试并移除冗余兼容层。
 2. 各仓库将版本统一更新为 `1.0.0`（下游依赖下界升级为 `>=1.0.0` / `^1.0.0`），本地通过全量门禁与 YAML `UniqueLoader` / `release_check` 预检。
 3. 严格按 Wave 1A/1B → Wave 2A/2B/2C → Wave 3 推送正式 `v1.0.0` Tag：PyPI 自动成为默认安装最新版本，npm 自动更新 `latest` dist-tag 至 `1.0.0`。
 4. 最后运行 PyPI 6 包与 npm 3 包全生态隔离共存冒烟、`node scripts/version-matrix.mjs --strict` 与 `node scripts/contract-check.mjs`，提交更新 `agent-kit` 总仓基线指针与 `docs/COMPATIBILITY.md`。

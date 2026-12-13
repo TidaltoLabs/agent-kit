@@ -20,7 +20,7 @@
 | **L1** | `agent-runtime` | Python | `tidaltolabs-agent-runtime` | 六大运行时端口（含 `AuditStore`）、跨 Worker SSE 断点续流（`RedisStreamBroker`/`RedisRawStreamBroker`/内存降级）、`AgentSessionService`、`TurnSnapshot`（`phase`/`transitions`）落盘、SQLAlchemy 7 表迁移（Schema v2）与 16 个 FastAPI 端点 |
 | **L1** | `agent-web-core` | TypeScript | `@tidaltolabs/agent-client`<br/>`@tidaltolabs/agent-state` | 零 UI 框架依赖：SSE 断线重连客户端、`TurnViewState` 19 类归约机（含实时 `phase_changed` 轨迹、`getVisibleSteps()`、`hydrateTurnState()`）、`ConversationSessionController`、`TaskBoardController` |
 | **L2** | `agent-plugins` | Python | `tidaltolabs-agent-plugins` | 八大官方可插拔 extras：`[report]`、`[excel]`、`[pdf]`（`morphdoc`）、`[scheduler]`、`[eval]`（规则/LLM 评审/`DecisionTraceCollector`/`KernelBoundaryGuard`）、`[im]`、`[gateway]`（含 `GatewayQuotaReconciler`）、`[safety]` |
-| **Demo** | `agent-web-demo` | Vue 3 | 不发包（私有样板） | 参考样板工程（已对齐 `1.0.0-beta.2`）：SSE 吐字、断流/冷启动续流、7 大交互场景、`custom_artifact`、动态表单 HITL、12 态跃迁观测面板与双审计台账 |
+| **Demo** | `agent-web-demo` | Vue 3 | 不发包（私有样板） | 参考样板工程（已对齐 `1.0.0-beta.3`）：SSE 吐字、断流/冷启动续流、7 大交互场景、`custom_artifact`、动态表单 HITL、12 态跃迁观测面板与双审计台账 |
 
 ```mermaid
 flowchart TB
@@ -71,8 +71,8 @@ flowchart TB
 ## 四、演进路线与当前阶段
 
 1. **Phase 0–3 & `v1.0.0-beta.1`（已发布基线）**：完成 8 仓首轮发版与水平触发重构首次预发布上线（`1.0.0b1` / `beta` dist-tag）。
-2. **`v1.0.0-beta.2`（全仓统一版本号 · 已发布基线）**：基于 `beta.1` 全量源码审计完成 `A01` 真 LT 表驱动内核（8 个非终态 `PhaseHandler` + 12 态 `TurnPhase` + 第 19 类 `phase_changed`）、跨仓安全/并发/接缝加固、`safe-sql` 并入统一 `1.0.0b2` 预发布线与 `agent-web-demo` 对齐，并已按 `Wave 1 -> Wave 4` 拓扑完成全生态发版上线及公网隔离共存验收。
-3. **`v1.0.0` · 正式版转正（下一里程碑）**：下游宿主（如 `huanxi-menagement` 等）完成 `beta.2` 联合联调与冗余兼容层清理后，按拓扑顺序切正至 `v1.0.0`（同步切换 npm `latest`）。
+2. **`v1.0.0-beta.2` → `v1.0.0-beta.3`（全仓统一版本号 · 已发布基线）**：基于 `beta.1` 全量源码审计完成 `A01` 真 LT 表驱动内核（8 个非终态 `PhaseHandler` + 12 态 `TurnPhase` + 第 19 类 `phase_changed`）、跨仓安全/并发/接缝加固、`safe-sql` 并入统一 `1.0.0b2`/`1.0.0b3` 预发布线与 `agent-web-demo` 对齐，并在 `v1.0.0-beta.3` 全生态统一启用 PyPI OIDC PEP 740 Provenance 与 wheel 烟雾 `--refresh` 校验后拓扑发布上线。
+3. **`v1.0.0` · 正式版转正（下一里程碑）**：下游宿主（如 `huanxi-menagement` 等）完成 `beta.3` 联合联调与冗余兼容层清理后，按拓扑顺序切正至 `v1.0.0`（同步切换 npm `latest`）。
 
 ## 五、详细规格与契约索引
 

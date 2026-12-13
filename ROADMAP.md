@@ -17,7 +17,8 @@ updated: 2026-12-13
 | --- | --- | --- | --- |
 | **`v1.0.0-beta.1`** | 水平触发同构重构首版上线：引入 `ReconcileLoopKernel`、5 大步前协调器、`JudgmentSpec`/`RetryPolicy`、11 态 `TurnPhase`、8 大官方插件 extras | PyPI `1.0.0b1`（6 个 `agent-*` 核心仓）<br>npm `beta` tag `1.0.0-beta.1`（`latest` 保留 `0.5.x`）<br>`safe-sql` 维持 `v0.1.0` | ✅ 已发布基线 |
 | **`v1.0.0-beta.2`** | **真 LT 状态机闭环与全生态版本统一加固**：重构内核为表驱动 `PhaseHandler` + `ALLOWED_TRANSITIONS`、打通 `phase_changed` 实时流式观测、完成 LT/接缝终局收口与 `safe-sql` 全仓统一版本至 `1.0.0b2`、对齐 `agent-web-demo` | PyPI `1.0.0b2`（全 6 包含 `safe-sql`）<br>npm `beta` tag `1.0.0-beta.2`（不覆写 `0.5.x` `latest`）<br>`agent-web-demo` 升级对齐参考基线 | ✅ 已发布基线 |
-| **`v1.0.0` GA** | 下游宿主（如 `huanxi-menagement`）完成 `beta.2` 联合联调并移除兼容垫片后，全生态切正 | PyPI 正式版 `1.0.0`<br>npm `latest` tag 切正至 `1.0.0` | ⏳ 规划中（依赖 `M05` 验收） |
+| **`v1.0.0-beta.3`** | **PyPI Provenance 全量修复与 CI 烟雾防缓存加固**：全 6 Python 仓显式启用 `attestations: true`（消除 PyPI `Loss of provenance`），`Smoke test wheel` 增加 `--refresh`，全生态同步发布并完成 6 包 PEP 420 共存核验 | PyPI `1.0.0b3`（全 6 包 Provenance OK / HTTP 200）<br>npm `beta` tag `1.0.0-beta.3`（不覆写 `0.5.x` `latest`）<br>`agent-web-demo` 对齐 `1.0.0-beta.3` | ✅ 当前已发布基线 |
+| **`v1.0.0` GA** | 下游宿主（如 `huanxi-menagement`）完成 `beta.3` 联合联调并移除兼容垫片后，全生态切正 | PyPI 正式版 `1.0.0`<br>npm `latest` tag 切正至 `1.0.0` | ⏳ 规划中（依赖 `M05` 验收） |
 
 > 覆盖率门禁与代码规范以总仓及各子仓 [AGENTS.md](AGENTS.md) 为唯一权威标准，本路线图不重复定义数字阈值。
 

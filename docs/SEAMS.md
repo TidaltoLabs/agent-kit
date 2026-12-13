@@ -9,19 +9,19 @@
 ```mermaid
 flowchart LR
     subgraph L0["L0 基础设施与契约层"]
-        Proto["agent-protocol<br/>(Py 1.0.0b2 + TS 1.0.0-beta.2)"]
-        Llm["agent-llm<br/>(Py 1.0.0b2)"]
-        SafeSql["safe-sql<br/>(Py 1.0.0b2)"]
+        Proto["agent-protocol<br/>(Py 1.0.0b3 + TS 1.0.0-beta.3)"]
+        Llm["agent-llm<br/>(Py 1.0.0b3)"]
+        SafeSql["safe-sql<br/>(Py 1.0.0b3)"]
     end
 
     subgraph L1["L1 核心内核与运行时层"]
-        Core["agent-core<br/>(ReconcileLoopKernel 1.0.0b2)"]
-        Runtime["agent-runtime<br/>(AgentSessionService 1.0.0b2)"]
-        WebCore["agent-web-core<br/>(@tidaltolabs/agent-client + state 1.0.0-beta.2)"]
+        Core["agent-core<br/>(ReconcileLoopKernel 1.0.0b3)"]
+        Runtime["agent-runtime<br/>(AgentSessionService 1.0.0b3)"]
+        WebCore["agent-web-core<br/>(@tidaltolabs/agent-client + state 1.0.0-beta.3)"]
     end
 
     subgraph L2["L2 插件与生态"]
-        Plugins["agent-plugins<br/>(8 extras 1.0.0b2)"]
+        Plugins["agent-plugins<br/>(8 extras 1.0.0b3)"]
         MdKit["markdown-kit<br/>(echarts / mermaid / morphdoc / stream)"]
     end
 
@@ -85,7 +85,7 @@ flowchart LR
 ---
 
 ### 接缝 6：`safe-sql` ↔ 业务宿主与插件工具（固定查询安全边界）
-- `safe-sql`（`1.0.0b2`，自 `v1.0.0-beta.2` 起并入全仓统一版本号）处于 L0 独立零强依赖位置，不依赖 `agent-protocol`/`agent-llm`/`agent-core`。
+- `safe-sql`（`1.0.0b3`，自 `v1.0.0-beta.2` 起并入全仓统一版本号）处于 L0 独立零强依赖位置，不依赖 `agent-protocol`/`agent-llm`/`agent-core`。
 - 业务宿主的数据查询工具或独立 MCP 服务在执行固定查询前，统一通过 `validate_params_schema` → `validate_template` → `render_template`（词法态扫描 + 严格转义）产出确定性字面量 SQL；启用 `[ast]` 时通过 `check_query_static` 执行 `sqlglot` AST 递归沙箱校验（拦截子查询/CTE/UNION/`INTO OUTFILE` 中的非白名单表与敏感列，并改写三段反引号全限定 `EXPLAIN`）。
 
 ---
@@ -100,5 +100,5 @@ flowchart LR
 
 ## 三、跨版本演进与兼容性窗口
 
-- **当前 `v1.0.0-beta.2` 全仓统一版本演进基线（PyPI `1.0.0b2` / npm `beta` tag `1.0.0-beta.2`）**：全生态 8 个子仓完成真 12 态 LT 契约、Schema v2、安全租户隔离、LT/接缝终局收口与 `agent-web-demo` 升级对齐；npm `latest` 安全保留 `0.5.x` 稳定线，`safe-sql` 历史 `0.1.0` 稳定线不受预发布影响。
-- **转正 `v1.0.0` 条件**：完成 `v1.0.0-beta.2` 全生态拓扑发版且下游业务系统联合联调稳定后，统一按拓扑顺序推送正式 `v1.0.0` Tag 并切换 npm `latest`。
+- **当前 `v1.0.0-beta.3` 全仓统一版本演进基线（PyPI `1.0.0b3` / npm `beta` tag `1.0.0-beta.3`）**：在 `v1.0.0-beta.2`（真 12 态 LT 契约、Schema v2、安全租户隔离、LT/接缝终局收口与 `agent-web-demo` 对齐）基础上，全生态 6 个 Python 包统一恢复并验证 PyPI OIDC PEP 740 Provenance 与轮子烟雾缓存刷新；npm `latest` 安全保留 `0.5.x` 稳定线，`safe-sql` 历史 `0.1.0` 稳定线不受预发布影响。
+- **转正 `v1.0.0` 条件**：完成 `v1.0.0-beta.3` 全生态拓扑发版且下游业务系统联合联调稳定后，统一按拓扑顺序推送正式 `v1.0.0` Tag 并切换 npm `latest`。
