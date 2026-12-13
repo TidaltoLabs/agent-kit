@@ -35,6 +35,14 @@
       "expectedSeq": 4
     },
     {
+      "id": "valid-step-start-hidden-meta",
+      "description": "合法的 step_start 元工具隐藏步骤帧（携带 hidden 与 isMeta 标记）",
+      "expectValid": true,
+      "frame": "id: 21\nevent: step_start\ndata: {\"seq\": 21, \"stepId\": \"step_meta_1\", \"toolName\": \"expand_tool_access\", \"title\": \"扩展工具集\", \"hidden\": true, \"isMeta\": true}\n\n",
+      "expectedEvent": "step_start",
+      "expectedSeq": 21
+    },
+    {
       "id": "valid-step-end",
       "description": "合法的 step_end 工具步骤完成帧",
       "expectValid": true,

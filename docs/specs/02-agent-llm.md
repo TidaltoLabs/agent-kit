@@ -318,3 +318,19 @@ slots:
   embedding.default: { kind: embedding, primary: "retrieval-svc/bge-m3" }
   rerank.default:    { kind: rerank,    primary: "retrieval-svc/bge-reranker", fail_open: true }
 ```
+
+---
+
+## 七、`v0.3.0` 校准：模型能力胶水层、多模态与跨模型切换契约
+
+为进一步落实 `pi-ai` 式通用模型底座定位，`v0.3.0` 在不破坏既往配置的前提下补齐三项核心能力：
+
+1. **声明式模型能力注册表（`ModelCapabilityRegistry`）**：
+   - 按 `精确行（窗口/已知缺陷） > 更长家族前缀（思考开关/推理字段/空 content 兜底/多模态能力） > 保守默认值（32K 窗口、不附加未知思考参数、不开启推理兜底）` 解析。
+   - 内置 `thinking_extra_body()` 与 `strip_thinking_keys()`，统一消除配置级 `extra_body` 与模型实际协议的漂移（如 `deepseek` `thinking.type` 与 `qwen` `chat_template_kwargs.enable_thinking`）。
+   - `OpenAiCompletionsAdapter` 支持 `thinking_control="auto"` 自动查表，同时保留显式 `compat` 覆写优先权。
+2. **全协议多模态内容块与跨模型无损切换（`prepare_handoff_messages`）**：
+   - `LlmContentBlock` 支持 `text` / `thinking` / `tool_call` / `tool_result` / `image` / `audio` / `file`，并补全四大协议转换器的多模态投影。
+   - 提供类 `pi-ai` 的 `prepare_handoff_messages`，处理跨供应商切换时的异构 `thinking` / `signature` 安全剥离、`tool_call_id` 合法化映射及不支持模态降级策略（`degrade_to_text` / `drop` / `raise`）。
+3. **运行时模型切换一等公民原语（`LlmRouter`）**：
+   - 提供 `switch_slot()`（进程内原子热切，适配服务端统控或桌面端用户选择）、`override_slot()`（基于 `ContextVar` 的并发隔离请求级覆写）、`list_models()`、`list_slots()` 与 `resolve_capability()`。
