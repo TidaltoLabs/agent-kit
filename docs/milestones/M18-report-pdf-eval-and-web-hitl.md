@@ -70,5 +70,5 @@ related:
 
 ## 九、验收记录
 
-- **Wave 0（`morphdoc-py` `0.1.1`, `588e349d83c47abfab8102b5d72779b82075d8c5`）**：独立审查员 `26baa76f` 两轮复审确认 **PASS**，15 passed，覆盖率 91.27%。
-- **Wave 3（`agent-plugins` `1.0.0b7`, `16e0055437697d53e7e40a6c9acb81f3a15650be`）**：独立审查员 `d9104449` 复审确认 **PASS（0 P0 / 0 P1 / 0 P2）**；`ruff` 0 错、`mypy` 50 文件 0 错、`uv run --no-sync pytest --cov` **76 passed**，总覆盖率 **90.34%**，`uv.lock` 保持洁净。
+- **Wave 0（`morphdoc-py` `0.1.1`, `588e349d83c47abfab8102b5d72779b82075d8c5`, tag `v0.1.1`）**：独立审查员 `26baa76f` 两轮复审确认 **PASS**，15 passed，覆盖率 91.27%，已通过 PyPI OIDC 公开发布（PEP 740 HTTP 200）。
+- **Wave 3（`agent-plugins` `1.0.0b7`, `f036a60a8b7a45d35697ee9a0450c5643f8f0cb7`, tag `v1.0.0-beta.7`）**：独立审查员 `d9104449` 复审确认 **PASS（0 P0 / 0 P1 / 0 P2）**；升齐 `tidaltolabs-morphdoc>=0.1.1` 与 `agent-core/agent-runtime>=1.0.0b7` 后实测 `ruff` 0 错、`mypy` 50 文件 0 错、76 passed（覆盖率 **90.34%**），已发布 PyPI。

@@ -71,8 +71,8 @@ related:
 ## 九、验收记录
 
 - **Wave 1 独立审查（`050ce745`）**：复审确认 **0 P0 / 0 P1 PASS**。
-- **各仓验证与本地提交（均未推 tag / 发包）**：
-  - `safe-sql` (`c776fa200739d86d6177baa0c3d52a8e966602c5`)：`ruff` 0 错、`mypy` 8 文件 0 错、`pytest` 23 passed，覆盖率 92.19%；
-  - `agent-core` (`2d4a93b673790fa0375a55147b0b79098daaa779`)：`ruff` 0 错、`mypy` 33 文件 0 错、`pytest` 58 passed，覆盖率 91.45%；
-  - `agent-runtime` (`b28b292be21daf64596ec8eaed8e6983ceaad011`)：`ruff` 0 错、`mypy` 24 文件 0 错、`pytest` 40 passed，覆盖率 85.83%；
-  - `agent-web-core` (`ff306034ea182ec31c53cb03451c27e9ef896292`, 含 `round`/`roundNum` 接缝与 P2 单测清理)：`pnpm run check` 6 文件 / 34 passed，语句覆盖率 90.19%。
+- **各仓验证与公开发布提交（OIDC Release 全通，PEP 740 HTTP 200）**：
+  - `safe-sql` (`5eb9a2aad73e99610d7b7b5bed24501b1de21c42`, tag `v1.0.0-beta.7`)：`ruff` 0 错、`mypy` 8 文件 0 错、`pytest` 23 passed，覆盖率 92.19%；
+  - `agent-core` (`b3f2cda18cb05111d7a3df054f5dbc8f5122c3e5`, tag `v1.0.0-beta.7`)：`ruff` 0 错、`mypy` 33 文件 0 错、`pytest` 58 passed，覆盖率 91.45%；
+  - `agent-runtime` (`bb76203a7e17aadd28f314df6be4f5a3aac74662`, tag `v1.0.0-beta.7`)：`agent-core>=1.0.0b7`、`ruff` 0 错、`mypy` 24 文件 0 错、`pytest` 40 passed，覆盖率 85.83%；
+  - `agent-web-core` (`b392c6f81b8a7a710e34b32a98c23fdbf8574ae3`, tag `v1.0.0-beta.7`)：`pnpm run check` 6 文件 / 34 passed，语句覆盖率 90.19%，已发布 npm `beta` 频道（`latest` 维持 `0.5.0`）。

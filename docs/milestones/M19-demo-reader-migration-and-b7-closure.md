@@ -67,9 +67,6 @@ related:
 
 ## 九、验收记录
 
-- **Wave 4A（`agent-web-demo` `1.0.0-beta.7`, `5dc6f57c402583ec40bea8e4e4f82cd09f45eca4`）**：在隔离临时目录基于最新 `@tidaltolabs/agent-{client,state}@1.0.0-beta.7` tarball 完成 `CI=true pnpm run check`（`vue-tsc --noEmit` 通过、12/12 `vitest` 全过、`vite build` 成功），工作区无 `file:` 或未发布下界残留。
-- **全生态 PEP 420 共存与跨仓 E2E**：临时 `venv` 安装本地 `morphdoc==0.1.1`、`safe-sql/agent-core/agent-runtime/agent-plugins==1.0.0b7` 与 PyPI `agent-protocol/agent-llm==1.0.0b6`，验证 9 个子包无遮蔽共存并完整跑通 SQL 投影 -> Excel 落盘原子交付 -> 报告清洗 -> Morphdoc 环回清洗链路（`E2E_COEXISTENCE_OK 9`）。
-- **终局双路交叉审查**：
-  - 终审员 A（Python 全栈 + `morphdoc-py`，`457420d2`）：**PASS（0 P0 / 0 P1）**（另有 2 项非阻塞发版/非默认策略提示）；
-  - 终审员 B（Web 双仓 + 总仓文档，`0255b174`）：修复 2 P1 + 3 P2 后复审确认 **PASS（0 P0 / 0 P1 / 0 P2）**；
-  - 总仓 `status.mjs` / `version-matrix.mjs` / `contract-check.mjs`（50/50 黄金夹具与双端常量往返）/ `git diff --check` 全量通过并本地提交收口。
+- **Wave 4A（`agent-web-demo` `1.0.0-beta.7`, `46139702cbb13ba949c4d7975fbcc97620afe4b0`, 已推 `main` 不打 Tag）**：`package.json` 与 `pnpm-lock.yaml` 直接锁定公网 npm `@tidaltolabs/agent-{client,state}@^1.0.0-beta.7` 并全绿通过 `pnpm run check`（`vue-tsc --noEmit` 通过、12/12 `vitest` 全过、`vite build` 成功）。
+- **公网 PEP 420 共存与 PEP 740 Provenance 验真**：干净隔离环境下拉取 PyPI 线上 `morphdoc==0.1.1`、`safe-sql[ast]==1.0.0b7`、`agent-protocol==1.0.0b6`、`agent-llm==1.0.0b6`、`agent-core==1.0.0b7`、`agent-runtime==1.0.0b7`、`agent-plugins[all]==1.0.0b7`，实测 `PUBLIC_SMOKE_OK 9`；5 个新发 PyPI 包（wheel + sdist）PEP 740 `/provenance` 均返回 HTTP 200；npm `beta` dist-tag 已指向 `1.0.0-beta.7`（`latest` 保留 `0.5.0`）。
+- **终局双路交叉审查与全仓推送收口**：Python 全栈（`457420d2`）与 Web/文档（`0255b174`）双路均确认 **0 P0 / 0 P1 PASS**，总仓 `status.mjs` / `version-matrix.mjs` / `contract-check.mjs`（50/50）/ `git diff --check` 全过并推送远端。

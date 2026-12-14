@@ -11,18 +11,18 @@ flowchart LR
     subgraph L0["L0 基础设施与契约层"]
         Proto["agent-protocol<br/>(Py 1.0.0b6 + TS 1.0.0-beta.6)"]
         Llm["agent-llm<br/>(Py 1.0.0b6)"]
-        SafeSql["safe-sql<br/>(Py 1.0.0b6)"]
+        SafeSql["safe-sql<br/>(Py 1.0.0b7)"]
     end
 
     subgraph L1["L1 核心内核与运行时层"]
-        Core["agent-core<br/>(ReconcileLoopKernel 1.0.0b6)"]
-        Runtime["agent-runtime<br/>(AgentSessionService 1.0.0b6)"]
-        WebCore["agent-web-core<br/>(@tidaltolabs/agent-client + state 1.0.0-beta.6)"]
+        Core["agent-core<br/>(ReconcileLoopKernel 1.0.0b7)"]
+        Runtime["agent-runtime<br/>(AgentSessionService 1.0.0b7)"]
+        WebCore["agent-web-core<br/>(@tidaltolabs/agent-client + state 1.0.0-beta.7)"]
     end
 
     subgraph L2["L2 插件与生态"]
-        Plugins["agent-plugins<br/>(8 extras 1.0.0b6)"]
-        MdKit["markdown-kit<br/>(echarts / mermaid / morphdoc / stream)"]
+        Plugins["agent-plugins<br/>(8 extras 1.0.0b7)"]
+        MdKit["markdown-kit<br/>(morphdoc 0.1.1 / echarts / mermaid / stream)"]
     end
 
     Proto -- "SSE 19帧 / 12态 TurnPhase / Snapshot / Audit" --> Core & Runtime & WebCore
@@ -84,7 +84,7 @@ flowchart LR
 ---
 
 ### 接缝 6：`safe-sql` ↔ 业务宿主与插件工具（固定查询与隐式投影安全边界）
-- `safe-sql`（`1.0.0b7` 本地验证中，线上 `1.0.0b6`）处于 L0 独立零强依赖位置，不依赖 `agent-protocol`/`agent-llm`/`agent-core`；`check_query_static(..., default_catalog: str | None = None)` 不硬编码 `"lakehouse"`。
+- `safe-sql`（`1.0.0b7`，与全仓统一发布线上）处于 L0 独立零强依赖位置，不依赖 `agent-protocol`/`agent-llm`/`agent-core`；`check_query_static(..., default_catalog: str | None = None)` 不硬编码 `"lakehouse"`。
 - 业务宿主的数据查询工具或独立 MCP 服务在执行固定查询前，统一通过 `validate_params_schema` → `validate_template` → `render_template`（词法态扫描 + 严格转义）产出确定性字面量 SQL；启用 `[ast]` 时通过 `check_query_static` 执行 `sqlglot` AST 递归沙箱校验（拦截子查询/CTE/UNION/`INTO OUTFILE` 中的非白名单表与敏感列，并改写三段反引号全限定 `EXPLAIN`）；并通过 `extract_select_physical_columns` / `inject_hidden_select_columns` 与 `excel/chunker.py` 提供方言级只读投影安全注入（防 `JOIN`/`ORDER BY` 聚合越权与重复注入）。
 
 ---
@@ -99,6 +99,5 @@ flowchart LR
 
 ## 三、跨版本演进与兼容性窗口
 
-- **当前线上发布基线 `v1.0.0-beta.6`**：全部 8 个子仓已完成 RC 前 API 清旧、`camelCase` 单一真源对齐与 `L0 -> L1 -> L2 -> Demo` OIDC 拓扑发布；npm `latest` 安全保留 `0.5.x` 稳定线，`safe-sql` 历史 `0.1.0` 稳定线不受影响。
-- **当前本地验收基线 `v1.0.0-beta.7`（`M16`–`M19`，待统一拓扑发布）**：在保留 `b6` 线上契约稳定性的前提下，完成流式零双倍内存落盘、`safe-sql` 投影原语、`RedisHitlDraftStore`（`D16 fail_open=False`）、`excel/chunker.py` + `spool_to_disk=True`（`D17`）、`D18` 防污染策略、`report/postprocess.py`、`D15` 主题优先级、多轮异步评测引擎与 Demo 在线阅读器升级（关联 `morphdoc-py 0.1.1`），并通过 9 包隔离 PEP 420 共存 E2E 验证（详细迁移对比见 [COMPATIBILITY.md](COMPATIBILITY.md)）。
+- **当前线上发布基线 `v1.0.0-beta.7`（`M16`–`M19`，关联 `morphdoc-py v0.1.1`）**：在保留 `b6` 线上契约稳定性的前提下，完成流式零双倍内存落盘、`safe-sql` 投影原语、`RedisHitlDraftStore`（`D16 fail_open=False`）、`excel/chunker.py` + `spool_to_disk=True`（`D17`）、`D18` 防污染策略、`report/postprocess.py`、`D15` 主题优先级、多轮异步评测引擎与 Demo 在线阅读器升级，已完成跨层依赖升齐（`agent-core/agent-runtime>=1.0.0b7`、`morphdoc>=0.1.1`、`@tidaltolabs/agent-*{^1.0.0-beta.7}`）与 PyPI / npm OIDC 拓扑发布，并通过 9 包公网隔离共存与 PEP 740 Provenance（HTTP 200）验收；npm `latest` 保留 `0.5.x`，`agent-protocol`/`agent-llm` 维持 `1.0.0b6`/`1.0.0-beta.6`（详细迁移对比见 [COMPATIBILITY.md](COMPATIBILITY.md)）。
 - **转正 `v1.0.0` 条件**：完成 `v1.0.0-beta.7` 及后续 RC 拓扑发版与下游业务联调验证稳定后，统一按拓扑顺序推送正式 `v1.0.0` Tag 并切换 npm `latest`。

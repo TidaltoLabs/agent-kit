@@ -71,4 +71,4 @@ related:
 ## 九、验收记录
 
 - **Wave 2 独立审查（`b4c17398`）**：修复 3 P1 + 6 P2 后复审确认 **0 P0 / 0 P1 PASS**。
-- **验证与本地提交（`agent-plugins`, Wave 2 commit `e8719f4`）**：`uv run --no-sync pytest --cov` 70 passed，总覆盖率 90.92%；`RedisHitlDraftStore` 5-`ARGV` Lua、`excel/chunker.py`、D16/D17/D18 全量闭环。
+- **公开发布验证（`agent-plugins`, `f036a60a8b7a45d35697ee9a0450c5643f8f0cb7`, tag `v1.0.0-beta.7`）**：对齐公网 PyPI 上游依赖并完成 `uv lock` + `uv sync`，全量 76 passed（覆盖率 90.34%）已发布 PyPI 并获 PEP 740 Provenance HTTP 200。
