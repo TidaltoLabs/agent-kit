@@ -6,7 +6,22 @@
 
 ## 一、子仓库基线指针
 
-> 当前 **`v1.0.0-beta.5`（`M10` `agent-llm` + `M11` `agent-core` / `agent-plugins` 增量拓扑发版，PyPI 3 新包 `1.0.0b5` 与其余 3 基线包 `1.0.0b4` 全部 PEP 740 Provenance HTTP 200，6 包公网隔离 PEP 420 共存验证通过）已完成双轮独立审查（0 P0 / 0 P1 / 0 遗留）、拓扑发布与总仓指针收口**（未改动包 `agent-protocol`/`safe-sql`/`agent-runtime`/`agent-web-core`/`agent-web-demo` 稳妥保持 `v1.0.0-beta.4`，npm `latest` 保留 `0.5.x`，`safe-sql` 历史 `0.1.0` 稳定线不受预发布影响）。
+> 当前 **`v1.0.0-beta.6`（RC 预冻结清扫里程碑 `M12`–`M15`）全部 8 个子仓库已在本地完成代码重构、隔离构建与全绿测试验证，等待确认后按 `L0 -> L1 -> L2 -> Demo` 拓扑推进远端打 tag 发布**。公网当前已发布的最新基线为 `v1.0.0-beta.5`（`agent-llm` / `agent-core` / `agent-plugins` `1.0.0b5`）与 `v1.0.0-beta.4`（其余 5 仓）；依据决策 `D14`/`5A`，各子仓在正式发版前暂不向未发版上游写死 `>=1.0.0b6`/`1.0.0-beta.6` 依赖下界（待拓扑发版期间随层同步刷齐）。
+
+### 1.1 本地收口基线（`v1.0.0-beta.6` · 待发版）
+
+| 子仓库 | 层级 | 运行时 | 本地版本号 | 状态 | 主要收口内容 |
+| --- | --- | --- | --- | --- | --- |
+| `agent-protocol` | L0 | Python + Node | `1.0.0b6` / `1.0.0-beta.6` | 🧪 本地已提交待发版 | 砍除 0.x 兼容与 `snake_case` wire shim，补齐 `SnapshotStepRecord` 4 字段、`HitlResolution`、`ProtocolErrorCode` 与对称严格整数/布尔校验 |
+| `agent-llm` | L0 | Python | `1.0.0b6` | 🧪 本地已提交待发版 | 清理僵尸 `*Compat`、`qwen_vllm`、`__malformed_arguments__`、签名垫片与 `ModelSpec` 魔数，暴露 `resolve_context_window` / `disable_retry` / `Routed*Client` |
+| `safe-sql` | L0 | Python | `1.0.0b6` | 🧪 本地已提交待发版 | `check_query_static()` 默认 `default_catalog=None` |
+| `agent-core` | L1 | Python | `1.0.0b6` | 🧪 本地已提交待发版 | 删 `engine.py`/`AgentLoopEngine` 与 17 魔法键；落地强类型 `AgentContext`、`StateReconciler` 二趟收敛、瞬态尾注、`DispatchPayloadStore` |
+| `agent-runtime` | L1 | Python | `1.0.0b6` | 🧪 本地已提交待发版 | 删 `raw_broker.py`、压平 Schema `v1`、清 5 处反射垫片与 `snake_case` 审计；落地 `RedisDispatchPayloadStore` 与 `AsyncJobManager` 资源池整合 |
+| `agent-web-core` | L1 | Node / TS | `1.0.0-beta.6` | 🧪 本地已提交待发版 | 清 `spaceCode`/`snake_case`/旧 `phase` 推导与正则 HITL 猜测；复用 `agent-protocol` `HitlResolution`/`HitlAction` 并补导 `TaskBoardControllerOptions` |
+| `agent-plugins` | L2 | Python | `1.0.0b6` | 🧪 本地已提交待发版 | 切换强类型 `AgentContext` 与 `camelCase` 遥测，删 `allow_fallback_on_error`/死方法/鸭子回退，统一 `_version.py` 并跳过多余剖析 |
+| `agent-web-demo` | Demo | Node / Vue 3 | `1.0.0-beta.6` (private) | 🧪 本地已提交待发版 | 补全全 7 剧本标准 `phase_changed` 与 `allowCustomInput`、解耦 `HitlPromptCard`、`createInitialTurnState` 与 `/capabilities` `1.0.0b6` 对齐 |
+
+### 1.2 当前公网已发布基线（`v1.0.0-beta.4` / `v1.0.0-beta.5`）
 
 | 子仓库 | 层级 | 运行时 | 状态 | 锁定基线提交 | 发布标签 | 说明 |
 | --- | --- | --- | --- | --- | --- | --- |

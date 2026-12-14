@@ -23,16 +23,37 @@ const jsonMode = args.includes("--json");
 const repos = parseRepoFilter(args);
 
 /**
- * 解析三段式语义化版本号（major.minor.patch）。
+ * 解析三段式语义化版本号及可选预发布段（如 `1.0.0-beta.6` / `1.0.0b6` / `1.0.0rc1`）。
  *
- * @param {string} ver - 原始版本号字符串（支持 ^ / ~ 前缀）
- * @returns {[number, number, number] | null} 解析成功返回数字三元组
+ * @param {string} ver - 原始版本号字符串（支持 ^ / ~ / >= / == 前缀）
+ * @returns {{ major: number, minor: number, patch: number, preType: number, preNum: number, key: string } | null} 解析结果
  */
 function parseSemver(ver) {
   const clean = String(ver).trim().replace(/^[\^~>=<\s]+/, "");
-  const match = /^(\d+)\.(\d+)\.(\d+)/.exec(clean);
+  const match = /^(\d+)\.(\d+)\.(\d+)(?:(?:-?(alpha|a|beta|b|rc))\.?(\d+))?/i.exec(clean);
   if (!match) return null;
-  return [Number(match[1]), Number(match[2]), Number(match[3])];
+  const tagRaw = (match[4] || "").toLowerCase();
+  const preTypeMap = { alpha: 1, a: 1, beta: 2, b: 2, rc: 3 };
+  const preType = tagRaw ? (preTypeMap[tagRaw] ?? 0) : 4;
+  const preNum = match[5] ? Number(match[5]) : 0;
+  return {
+    major: Number(match[1]),
+    minor: Number(match[2]),
+    patch: Number(match[3]),
+    preType,
+    preNum,
+    key: `${match[1]}.${match[2]}.${match[3]}-${preType}.${preNum}`
+  };
+}
+
+/**
+ * 比较两个解析后版本号的大小：a < b 返回 -1，相等返回 0，a > b 返回 1。
+ */
+function compareParsedSemver(a, b) {
+  for (const k of ["major", "minor", "patch", "preType", "preNum"]) {
+    if (a[k] !== b[k]) return a[k] < b[k] ? -1 : 1;
+  }
+  return 0;
 }
 
 /**
@@ -50,20 +71,21 @@ function evaluateSpec(spec, latest) {
   const curVer = parseSemver(latest);
   if (!reqVer || !curVer) return "需人工核对";
 
+  const cmp = compareParsedSemver(curVer, reqVer);
   if (!spec.startsWith("^") && !spec.startsWith("~")) {
-    return reqVer.join(".") === curVer.join(".") ? "对齐" : "版本滞后";
+    return cmp === 0 ? "对齐" : "版本滞后";
   }
 
   if (spec.startsWith("^")) {
-    const sameMajor = reqVer[0] === curVer[0] && (reqVer[0] > 0 || reqVer[1] === curVer[1]);
-    if (!sameMajor) return "版本滞后";
-    return reqVer.join(".") === curVer.join(".") ? "对齐" : "兼容但非最新";
+    const sameMajor = reqVer.major === curVer.major && (reqVer.major > 0 || reqVer.minor === curVer.minor);
+    if (!sameMajor || cmp < 0) return "版本滞后";
+    return cmp === 0 ? "对齐" : "兼容但非最新";
   }
 
-  if (reqVer[0] !== curVer[0] || reqVer[1] !== curVer[1]) {
+  if (reqVer.major !== curVer.major || reqVer.minor !== curVer.minor || cmp < 0) {
     return "版本滞后";
   }
-  return reqVer[2] === curVer[2] ? "对齐" : "兼容但非最新";
+  return cmp === 0 ? "对齐" : "兼容但非最新";
 }
 
 /**
@@ -193,20 +215,18 @@ function evaluatePySpec(spec, latest) {
   const reqVer = parseSemver(cleanSpec);
   const curVer = parseSemver(latest);
   if (!reqVer || !curVer) return "需人工核对";
+  const cmp = compareParsedSemver(curVer, reqVer);
   if (cleanSpec.startsWith("==")) {
-    return reqVer.join(".") === curVer.join(".") ? "对齐" : "版本滞后";
+    return cmp === 0 ? "对齐" : "版本滞后";
   }
   if (cleanSpec.startsWith(">=")) {
-    const ge =
-      curVer[0] > reqVer[0] ||
-      (curVer[0] === reqVer[0] && (curVer[1] > reqVer[1] || (curVer[1] === reqVer[1] && curVer[2] >= reqVer[2])));
-    if (!ge) return "版本滞后";
-    return reqVer.join(".") === curVer.join(".") ? "对齐" : "兼容但非最新";
+    if (cmp < 0) return "版本滞后";
+    return cmp === 0 ? "对齐" : "兼容但非最新";
   }
   if (cleanSpec.startsWith("~=")) {
-    const compat = curVer[0] === reqVer[0] && curVer[1] === reqVer[1] && curVer[2] >= reqVer[2];
+    const compat = curVer.major === reqVer.major && curVer.minor === reqVer.minor && cmp >= 0;
     if (!compat) return "版本滞后";
-    return reqVer.join(".") === curVer.join(".") ? "对齐" : "兼容但非最新";
+    return cmp === 0 ? "对齐" : "兼容但非最新";
   }
   return "需人工核对";
 }

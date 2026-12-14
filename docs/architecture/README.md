@@ -18,6 +18,7 @@ updated: 2026-12-14
 | **A01** | 真 LT（水平触发）状态机与全生态加固架构规格 | `v1.0.0-beta.2` 的表驱动 LT 控制平面、12 态状态机、19 类 SSE 事件、Schema v2 DDL 及跨仓不可违背约束长什么样 | `calibrated-v2` | [A01-true-lt-state-machine.md](A01-true-lt-state-machine.md) |
 | **A02** | `v1.0.0-beta.4` 全生态生产加固、安全阀适配与多轮 HITL 确认架构规格 | `v1.0.0-beta.4` 如何修补 12 P0 + 7 P1 实证缺陷、适配企业安全阀，并落地带强制自定义输入出口的多轮 HITL 确认流 | `active` | [A02-beta4-hardening-and-multi-round-hitl.md](A02-beta4-hardening-and-multi-round-hitl.md) |
 | **A03** | `agent-llm` 多模型/多协议适配组装与无损切换架构规格 | 如何通过双正交注册表、四层叠加、五步统一装配与四大协议双向标准化，实现「特化组装 + 原生兜底」与无损切模 | `active` | [A03-llm-model-adaptation-and-assembly.md](A03-llm-model-adaptation-and-assembly.md) |
+| **A04** | RC API 预冻结与全生态旧兼容清扫架构规格（`v1.0.0-beta.6`） | 如何在进入 `1.0.0-rc.1` 前彻底清除 0.x 双轨兼容、魔法键、跨包私有穿透与冗余门面，冻结公共契约边界 | `active` | [A04-rc-api-freeze-and-legacy-purge.md](A04-rc-api-freeze-and-legacy-purge.md) |
 
 > 历史底层分包规格同步保留在 [docs/specs/](../specs/01-agent-protocol.md) 与 [docs/SEAMS.md](../SEAMS.md)，已完成与 `v1.0.0-beta.2` 编码实际的对齐校准。
 
@@ -44,7 +45,7 @@ flowchart LR
 
 ---
 
-## 三、全局约束索引（`C01`–`C33`）
+## 三、全局约束索引（`C01`–`C40`）
 
 > 规则：`C<NN>` 一旦分配不得改变语义；下游里程碑引用约束号时以此表及 `A01` 为唯一权威。
 
@@ -83,3 +84,10 @@ flowchart LR
 | `C31` | **跨模型切换心智与签名重放安全**：同模型无损回放 `thinking.signature`/`thoughtSignature` 与同轮 `reasoning_content`；跨轮/异构切换自动剥离并记诊断 | 客观 / 工程 | `D09` + `A03` |
 | `C32` | **国内外主流模型与网关矩阵（守 `C21`）**：内置 CN/Intl 主流型号与网关（区分 Qwen vLLM vs DashScope），通用 `qwen` 坚守 `qwen_chat_template` + `reasoning_content` 与 32K 兜底 | 客观 / 工程 | `C21` + `A03` |
 | `C33` | **干跑组装与排障自证**：提供 `assemble_chat_request()` 与 `LlmRouter.explain_model()` 零网络开销输出最终载荷、命中链与诊断 | 工程 | `A03` |
+| `C34` | **零魔法键与强类型运行态上下文**：运行态收归 `AgentContext`/`TurnSpec`/`TurnState` 强类型字段，删 `sync_packs_and_extra_metadata` | 工程 | `D10` + `A04` |
+| `C35` | **零跨包私有属性穿透**：`agent-llm` 暴露 `resolve_context_window`/`list_slots`（窗口改 `Optional`）、`ToolRegistry` 暴露幂等 `key=`、`ContextGovernance`/`ReconcileLoopKernel` 公开只读属性 | 工程 | `D10` + `A04` |
+| `C36` | **`StateReconciler` 强契约与二趟有界收敛**：协议显式声明 `name`/`order`/`failure_policy`，`ReconcileResult.requeue` 在最多 2 趟内完成再收敛 | 工程 | `D11` + `A04` |
+| `C37` | **瞬态控制提示投影尾注**：`TurnState.ephemeral_tail_messages` 每步重置，预算等瞬态提示只在发包投影尾部拼接、零历史残留 | 工程 | `D11` + `A04` |
+| `C38` | **分布式异步载荷暂存端口**：抽象 `DispatchPayloadStore`（`stash`/`pop`），支持内存 TTL 默认实现与 Redis 跨 Pod 原子实现 | 工程 | `D12` + `A04` |
+| `C39` | **L0 协议单一 `camelCase` 与无 0.x 别名**：删除 `spaceCode`/候选升格/`GuardSource` 8 旧别名/`pending`/TS `snake_case`，统一 `SnapshotStepRecord`/`HitlResolution`、`camelCase` 遥测与 `safe-sql` 默认 `catalog=None` | 客观 / 工程 | `D13` + `A04` |
+| `C40` | **RC 冻结级 API 表面与唯一运行时栈**：清除全部 `__all__` 私有符号与 `AgentLoopEngine`/`RedisRawStreamBroker`/`*Compat`/`AuditHook`/`dict` 双轨；压平 Schema 为 `v1` 基线并补齐短路审计脱敏 | 工程 | `D14` + `A04` |

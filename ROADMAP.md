@@ -20,15 +20,16 @@ updated: 2026-12-14
 | **`v1.0.0-beta.3`** | **PyPI Provenance 全量修复与 CI 烟雾防缓存加固**：全 6 Python 仓显式启用 `attestations: true`（消除 PyPI `Loss of provenance`），`Smoke test wheel` 增加 `--refresh`，全生态同步发布并完成 6 包 PEP 420 共存核验 | PyPI `1.0.0b3`（全 6 包 Provenance OK / HTTP 200）<br>npm `beta` tag `1.0.0-beta.3`（不覆写 `0.5.x` `latest`）<br>`agent-web-demo` 对齐 `1.0.0-beta.3` | ✅ 已发布基线 |
 | **`v1.0.0-beta.4`** | **全生态生产实证加固（12 P0 + 7 P1）、安全阀适配与可自定义输入多轮 HITL 确认底座**：反哺修补全 7 发包仓实证缺陷，新增通用 `hitl_confirm` 与 Excel/Report 多轮确认积木（强制自定义输入防卡死），补齐企业宿主扩展钩子并完成全仓终局交叉复审 | PyPI `1.0.0b4`（全 6 包 Provenance OK / HTTP 200）<br>npm `beta` tag `1.0.0-beta.4`（不覆写 `0.5.x` `latest`）<br>`agent-web-demo` 对齐 `1.0.0-beta.4` | ✅ 已发布基线（`M06`–`M09`） |
 | **`v1.0.0-beta.5`** | **`agent-llm` 多模型适配组装（`M10`）+ `agent-core`/`agent-plugins` Subagent 前缀缓存复用与 Excel/HITL 扩展点（`M11`）**：建立 `ProviderPresetRegistry` × `ModelCapabilityRegistry` 双表四层叠加与四大协议双向标准化，并补齐子代理静态前缀复用/产物收集器及 Excel ET 捕获与 HITL LT 自纠偏扩展点 | PyPI `1.0.0b5`（`agent-llm` / `agent-core` / `agent-plugins`，Provenance HTTP 200；其余 3 包稳妥保持 `1.0.0b4`） | ✅ 已发布基线（`M10` / `M11`） |
-| **`v1.0.0` GA** | 下游宿主（如 `big-data-project` `M14`、`huanxi-menagement`）完成 `beta.4` / `beta.5` 联合联调并移除兼容垫片后，全生态切正 | PyPI 正式版 `1.0.0`<br>npm `latest` tag 切正至 `1.0.0` | ⏳ 规划中（依赖 `M09` / `M10` 与下游验收） |
+| **`v1.0.0-beta.6`** | **RC API 预冻结与全生态旧兼容大清扫（`M12`–`M15`）**：全面消除 `0.x -> 1.0` 过渡双轨、17 魔法键与跨包私有属性穿透；升格强类型 `AgentContext`、`StateReconciler` 二趟 `requeue`、`ephemeral_tail_messages`、`DispatchPayloadStore`、`resolve_context_window()`；删除 `AgentLoopEngine`、`RedisRawStreamBroker`、Schema `v1->v2` 迁移与协议旧别名；统一全 8 仓版本线 | 本地开发 `1.0.0b6` / `1.0.0-beta.6`（全生态 8 仓统一对齐，待审查验证后拍板发布） | 🔄 开发中（`M12`–`M15`） |
+| **`v1.0.0-rc.1` / GA** | 基于定型的 `beta.6` API 表面冻结 RC 候选，经下游宿主实证后全生态切正 `1.0.0` | PyPI `1.0.0` / npm `latest` `1.0.0` | ⏳ 规划中（依赖 `M15` 验收与发版） |
 
 > 覆盖率门禁与代码规范以总仓及各子仓 [AGENTS.md](AGENTS.md) 为唯一权威标准，本路线图不重复定义数字阈值。
 
 ---
 
-## 二、已落定核心架构决策（`D01`–`D09`）
+## 二、已落定核心架构决策（`D01`–`D14`）
 
-以下决策由架构评审拍板固化，作为 [A01 真 LT 状态机架构规格](docs/architecture/A01-true-lt-state-machine.md)（`M01`–`M05`）、[A02 `v1.0.0-beta.4` 生产加固与多轮 HITL 规格](docs/architecture/A02-beta4-hardening-and-multi-round-hitl.md)（`M06`–`M09`）与 [A03 `agent-llm` 多模型/多协议适配组装规格](docs/architecture/A03-llm-model-adaptation-and-assembly.md)（`M10`）的上游强制输入：
+以下决策由架构评审拍板固化，作为 [A01 真 LT 状态机架构规格](docs/architecture/A01-true-lt-state-machine.md)（`M01`–`M05`）、[A02 `v1.0.0-beta.4` 生产加固与多轮 HITL 规格](docs/architecture/A02-beta4-hardening-and-multi-round-hitl.md)（`M06`–`M09`）、[A03 `agent-llm` 多模型/多协议适配组装规格](docs/architecture/A03-llm-model-adaptation-and-assembly.md)（`M10`）与 [A04 RC API 预冻结清扫规格](docs/architecture/A04-rc-api-freeze-and-legacy-purge.md)（`M12`–`M15`）的上游强制输入：
 
 | 编号 | 决策事项 | 拍板决定 | 放弃的备选方案 | 承担的代价与约束 |
 | --- | --- | --- | --- | --- |
@@ -37,14 +38,19 @@ updated: 2026-12-14
 | **D03** | `safe-sql` 安全修复与全仓版本策略 | **纳入 `M01` 修复 4 处实证 AST/方言绕过，并自 `v1.0.0-beta.2` 起并入全仓统一版本号 `1.0.0b2` / `v1.0.0-beta.2`** | 原曾规划维持 `0.1.x` 独立稳定线（已由 `beta.2` 统一版本决议取代） | 同步升级 `safe-sql` 发版流水线支持 `vX.Y.Z-beta.N` 预发布映射，保持 `0.1.0` 既有稳定用户不受预发布干扰 |
 | **D04** | HITL 反馈防卡死自定义输入契约 | **所有需要反馈的 HITL 统一标配自定义输入出口**（`HitlRequestPayload.allow_custom_input=True` + `HitlFormField.allow_custom` + `HitlResolution.action/custom_input`） | 仅提供封闭预设选项，无匹配项时用户只能重新发问或被卡死 | 协议与双端夹具同步扩展，所有前端卡片需同时渲染预设项与自定义输入出口 |
 | **D05** | Excel / Report 多轮 HITL 确认双层解耦 | **在 `agent-plugins` 抽象 `HitlDraftStore` + `MultiRoundHitlConfirmHook` + Excel/Report 专用确认 Spec，经 `BeforeToolHook`/`TurnRouterHook` 实现零新静态工具与签批直通 0 LLM 推理** | 新增独立规划工具导致主循环 `tools` Schema 膨胀或破坏宿主 KV 前缀缓存 | 宿主按需实现持久化草案 Store（如 Redis TTL）并严格隔离敏感 SQL/票据于服务端 |
-| **D06** | 深度报告阶段容错解耦与签批大纲直通 | **`DeepReportExecutor` 拆分 `plan_fallback_on_error=True` 与 `draft_fallback_on_error=False`，支持 `locked_outline` 跳过 Stage A 与 `post_process_markdown`** | 单一 `allow_fallback_on_error` 绑死全流程，造成 Stage A 超时炸单或 Stage D 静默假报告 | 保留旧参数向后兼容，新增阶段级容错与后处理扩展点 |
+| **D06** | 深度报告阶段容错解耦与签批大纲直通 | **`DeepReportExecutor` 拆分 `plan_fallback_on_error=True` 与 `draft_fallback_on_error=False`，支持 `locked_outline` 跳过 Stage A 与 `post_process_markdown`** | 单一 `allow_fallback_on_error` 绑死全流程，造成 Stage A 超时炸单或 Stage D 静默假报告 | （`beta.4` 曾短暂保留旧参数兼容；已由 `A04` `C40` 与 `M14` 在 `1.0.0b6` 彻底删除，统一使用阶段级参数） |
 | **D07** | `agent-llm` 多模型适配与网关差异收敛架构 | **采用「双正交注册表（`ProviderPresetRegistry` × `ModelCapabilityRegistry`）+ 四层确定性叠加 + 声明式 `Compat` 主干 + 纯函数 `RequestTransform` 微钩子」**，未命中特化自动走对应 Wire 协议原生兜底 | 照搬 LiteLLM 170 子类重继承树、新建第三套平行模型表，或引入 `zcode` CEL 表达式引擎 | 需将 `ModelCapabilityRegistry` 扩展支持 `provider_preset` 与 `compat`/`transform_names` 字段并保持旧 API 全兼容 |
 | **D08** | 跨模型不兼容请求参数治理策略 | **分级处理 + 默认 `"warn"` 裁剪并记录 `diagnostics`**：传输/采样兼容参数可按 `warn`/`drop`/`raise` 裁剪或改写；强契约参数（`tools`/`response_format`/`tool_choice`）优先等价翻译，严禁静默丢弃 | 类似 LiteLLM 默认 `drop_params=True` 对所有字段静默吞没，或一律直接报 400 阻断切换 | 兼容所有消费方调用方式，日志与响应 `diagnostics` 明确记录每一次改写与裁剪 |
 | **D09** | 主流协议双向标准化与切换心智 | **统一 `openai-completions`/`openai-responses`/`anthropic-messages`/`google-genai` 接入五步装配管线**，内建同模型签名/同轮 `reasoning_content` 重放与异构切换安全剥离，暴露 `normalized_finish_reason` 与 `to_assistant_message()` | 仅改造 `openai-completions` 而放任其余三协议各自为政，或把签名清洗完全推给消费方手工调用 | 保留旧 `finish_reason` 原值兼容现有测试，通过新增属性与便携方法渐进提供标准化语义 |
+| **D10** | 零魔法键与零跨包私有穿透 | **全面清扫 `ctx.metadata`/`ctx.extras` 17 个魔法键与 `sync_packs_and_extra_metadata`，在 `AgentContext` 升格强类型运行态字段**；`agent-llm` `ModelSpec` 窗口改 `Optional` 并暴露 `resolve_context_window()`/`list_slots()`；`ToolRegistry` 暴露幂等 `key=` | 长期依赖动态字典键双轨同步、保留 `128_000` 魔数或跨包 `getattr(._*)` | 插件、运行时与部分单测须迁移到强类型属性与公开接口 |
+| **D11** | `StateReconciler` 二趟收敛与瞬态尾注 | **`StateReconciler` 协议显式声明 `name`/`order`/`failure_policy`，`ReconcileResult.requeue` 在 `max_reconcile_passes=2` 内触发再收敛**；`TurnState.ephemeral_tail_messages` 承载预算提示等瞬态信号（发包拼接、零历史残留） | 单趟扫描盲区叠加 `BudgetNudgeReconciler` 永久污染 `state.messages` | 第三方自定义 `StateReconciler` 需声明 `name` 与 `failure_policy`，Reconciler 最多重跑一趟 |
+| **D12** | 分布式异步载荷暂存与协议去双轨 | **抽象异步 `DispatchPayloadStore`（默认带 TTL 内存实现 + `agent-runtime` `RedisDispatchPayloadStore`）**；`agent-protocol` 统一单一 `camelCase`、补 `SnapshotStepRecord` 4 字段 & `HitlResolution`，删 `spaceCode`/候选升格/`GuardSource` 8 旧别名/`pending`；`safe-sql` 默认 `catalog=None` | 进程内 `OrderedDict` 硬编码、协议长期背负 0.x 历史别名与数仓硬编码目录 | 外部若仍依赖 0.x 旧别名或 `"lakehouse"` 隐式目录，须在升级 `1.0.0b6` 时显式适配 |
+| **D13** | 公共 API 洁净度与唯一运行时栈 | **1A+2A+3B 果断清扫**：删除 `AgentLoopEngine`/`engine.py`、`RedisRawStreamBroker`/`raw_broker.py`、僵尸 `*Compat`、`AuditHook`、`compaction` 0.x `dict` 双轨与全部 `__all__` `_` 私有导出；SQLAlchemy Schema 压平为 `v1` 基线并去冗余索引；`telemetry` 全栈对齐 `camelCase` | 带着过渡包装类、两套 Broker、迁移补丁与私有符号进入 `1.0.0-rc.1` 冻结期 | 从 `b1~b3` 老表直接跨版本升级的宿主需按 `v1` 基线重建表；旧类名/Hook 彻底移除 |
+| **D14** | `beta.6` 本地校验与确认后发版 | **5A**：严格遵循 `L0->L1->L2->Demo` 使用本地临时目录构建的 wheel/tarball 产物隔离验证，完成全仓审查->修复->复审（0 遗留）并本地提交后，等待用户最终拍板再按拓扑推动远端发版 | 边改边写死未发布版本号或提前推进远端 tag | 隔离验测完成后发版前再一次性刷齐跨仓下界与锁文件 |
 
 ---
 
-## 三、里程碑总表（`v1.0.0-beta.2`、`v1.0.0-beta.4` & `v1.0.0-beta.5`）
+## 三、里程碑总表（`v1.0.0-beta.2`、`v1.0.0-beta.4`、`v1.0.0-beta.5` & `v1.0.0-beta.6`）
 
 | 编号 | 名称 | 目标版本 | 涉及子仓 | 依赖 | 并行批次 | 一句话目标（可演示 / 可度量） | 状态 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -59,6 +65,10 @@ updated: 2026-12-14
 | [M09](docs/milestones/M09-demo-full-review-and-beta4-release.md) | 样板对齐、全仓终局交叉审查与 `v1.0.0-beta.4` 拓扑发版 | `v1.0.0-beta.4` | `agent-web-demo`<br>`agent-kit` | `M06`–`M08` | **beta.4 · Wave 4** | 对齐 `agent-web-demo` 多轮 HITL 样板，完成全仓终局交叉审查+修复+复审并拓扑发布 `v1.0.0-beta.4` | ✅ 已验收发布 |
 | [M10](docs/milestones/M10-llm-model-adaptation-and-assembly.md) | `agent-llm` 多模型/多协议适配组装与无损切换升级 | `1.0.0b5` | `agent-llm` | `v1.0.0-beta.4` | **beta.5 · Wave 1** | 落地 `ProviderPresetRegistry` × `ModelCapabilityRegistry` 四层叠加、五步统一装配与四大协议双向标准化并拓扑发布 `v1.0.0-beta.5` | ✅ 已验收发布 |
 | [M11](docs/milestones/M11-subagent-prefix-cache-and-excel-export-extensions.md) | Subagent 前缀缓存复用与 Excel/HITL 通用扩展点内收 | `1.0.0b5` | `agent-core`<br>`agent-plugins` | `v1.0.0-beta.4` | **beta.5 · Wave 2** | 落地 `SubagentRunner` 静态前缀 KV 复用与 `SubagentArtifactCollector`，以及 `excel/policies`（捕获策略/快车道粒度守卫）与 `MultiRoundHitlConfirmHook` 自纠偏 `draft_inspector` 并拓扑发布 `v1.0.0-beta.5` | ✅ 已验收发布 |
+| [M12](docs/milestones/M12-l0-rc-cleanup.md) | L0 三仓 RC 预冻结清扫与能力升格 | `1.0.0b6`<br>`1.0.0-beta.6` | `agent-protocol`<br>`agent-llm`<br>`safe-sql` | `v1.0.0-beta.5` | **beta.6 · Wave 1** | 砍除协议 0.x 兼容、统一 `camelCase`/`SnapshotStepRecord`/`HitlResolution`、`agent-llm` 暴露 `resolve_context_window` 去魔数与僵尸类、`safe-sql` 默认 `catalog=None` | 🧪 本地已实测，待拍板发版 |
+| [M13](docs/milestones/M13-l1-lt-and-runtime-rc-cleanup.md) | L1 核心内核、运行时与无头前端收口 | `1.0.0b6`<br>`1.0.0-beta.6` | `agent-core`<br>`agent-runtime`<br>`agent-web-core` | `M12` | **beta.6 · Wave 2** | `AgentContext` 强类型化去 17 魔法键、`StateReconciler` 二趟收敛、瞬态尾注、`DispatchPayloadStore`、删 `engine.py`/`raw_broker.py`、Schema 压平 `v1`、前端去旧推导 | 🧪 本地已实测，待拍板发版 |
+| [M14](docs/milestones/M14-l2-plugins-rc-cleanup.md) | L2 官方插件生态 RC 适配与清旧 | `1.0.0b6` | `agent-plugins` | `M12`, `M13` | **beta.6 · Wave 3** | 全 8 插件切换强类型 `AgentContext` 与 `camelCase` 遥测，清除 `allow_fallback_on_error`、旧鸭子回退、死方法与硬编码版本 | 🧪 本地已实测，待拍板发版 |
+| [M15](docs/milestones/M15-demo-and-b6-review-closure.md) | Demo 对齐、全生态交叉审查与本地收口 | `v1.0.0-beta.6` | `agent-web-demo`<br>`agent-kit` | `M12`–`M14` | **beta.6 · Wave 4** | 补齐 4 个 Mock 剧本标准 12 态 `phase_changed` 与 HITL 契约，全生态隔离联调并完成审查+修复+复审至 0 遗留，本地提交待发版 | 🧪 本地已实测，待拍板发版 |
 
 ---
 

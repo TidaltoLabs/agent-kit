@@ -68,7 +68,7 @@
     },
     {
       "id": "valid-evidence-table",
-      "description": "合法的 evidence_table 结构化表格证据帧（兼容 scopeCode/scopeName 通用作用域）",
+      "description": "合法的 evidence_table 结构化表格证据帧（携带 scopeCode/scopeName 通用作用域）",
       "expectValid": true,
       "frame": "id: 8\nevent: evidence_table\ndata: {\"seq\": 8, \"tableId\": \"tbl_1\", \"title\": \"汇总明细\", \"scopeCode\": \"org.oil1\", \"scopeName\": \"第一采油厂\", \"columns\": [\"部门\", \"数值\"], \"rows\": [[\"研发\", 42]], \"totalRows\": 1, \"truncated\": false}\n\n",
       "expectedEvent": "evidence_table",
@@ -148,7 +148,7 @@
     },
     {
       "id": "valid-hitl-disambiguation",
-      "description": "合法的 hitl_request 实体消歧帧（携带 entityType 与候选升格字段）",
+      "description": "合法的 hitl_request 实体消歧帧（携带 entityType 与选项列表）",
       "expectValid": true,
       "frame": "id: 18\nevent: hitl_request\ndata: {\"seq\": 18, \"requestId\": \"hitl_dis_1\", \"kind\": \"disambiguation\", \"entityType\": \"组织机构\", \"prompt\": \"请选择具体厂区\", \"options\": [{\"id\": \"org_1\", \"label\": \"第一采油厂\"}]}\n\n",
       "expectedEvent": "hitl_request",
@@ -253,9 +253,9 @@
     },
     {
       "id": "invalid-step-start-string-ismeta",
-      "description": "step_start.is_meta 传入字符串必须被双端拒绝",
+      "description": "step_start.isMeta 传入字符串必须被双端拒绝",
       "expectValid": false,
-      "frame": "id: 18\nevent: step_start\ndata: {\"seq\": 18, \"stepId\": \"s1\", \"toolName\": \"t\", \"title\": \"t\", \"is_meta\": \"false\"}\n\n",
+      "frame": "id: 18\nevent: step_start\ndata: {\"seq\": 18, \"stepId\": \"s1\", \"toolName\": \"t\", \"title\": \"t\", \"isMeta\": \"false\"}\n\n",
       "expectedError": "INVALID_JSON_PAYLOAD"
     },
     {

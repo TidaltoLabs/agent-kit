@@ -7,7 +7,7 @@ updated: 2026-12-14
 
 # 里程碑索引
 
-> 目录级导航。里程碑与版本号映射的**唯一权威**在 [ROADMAP.md](../../ROADMAP.md)，上游约束依据在 [A01 真 LT 状态机架构规格](../architecture/A01-true-lt-state-machine.md)、[A02 beta.4 加固与多轮 HITL 规格](../architecture/A02-beta4-hardening-and-multi-round-hitl.md) 与 [A03 多模型适配组装规格](../architecture/A03-llm-model-adaptation-and-assembly.md)。
+> 目录级导航。里程碑与版本号映射的**唯一权威**在 [ROADMAP.md](../../ROADMAP.md)，上游约束依据在 [A01 真 LT 状态机架构规格](../architecture/A01-true-lt-state-machine.md)、[A02 beta.4 加固与多轮 HITL 规格](../architecture/A02-beta4-hardening-and-multi-round-hitl.md)、[A03 多模型适配组装规格](../architecture/A03-llm-model-adaptation-and-assembly.md) 与 [A04 RC API 预冻结清扫规格](../architecture/A04-rc-api-freeze-and-legacy-purge.md)。
 
 | 编号 | 名称 | 目标版本 | 状态 | 依赖 | 并行批次 | 一句话目标 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -22,6 +22,10 @@ updated: 2026-12-14
 | [M09](M09-demo-full-review-and-beta4-release.md) | 样板对齐、全仓终局交叉审查与 `v1.0.0-beta.4` 拓扑发版 | `v1.0.0-beta.4` | ✅ | `M06`–`M08` | **beta.4 · Wave 4** | 对齐 `agent-web-demo` 多轮 HITL 样板、完成全仓终局交叉审查与复审并拓扑发布 `v1.0.0-beta.4` |
 | [M10](M10-llm-model-adaptation-and-assembly.md) | `agent-llm` 多模型/多协议适配组装与无损切换升级 | `1.0.0b5` | ✅ | `v1.0.0-beta.4` | **beta.5 · Wave 1** | 落地「网关预设 × 能力四层叠加 × 五步统一装配」与四大协议双向标准化及原生兜底，已发布 `v1.0.0-beta.5` |
 | [M11](M11-subagent-prefix-cache-and-excel-export-extensions.md) | Subagent 前缀缓存复用与 Excel/HITL 通用扩展点内收 | `1.0.0b5` | ✅ | `v1.0.0-beta.4` | **beta.5 · Wave 2** | 落地 `SubagentRunner` 静态前缀复用/防递归钩子/产物收集器，以及 Excel ET 捕获与快车道守卫 + HITL LT `draft_inspector` 自纠偏扩展点，已发布 `v1.0.0-beta.5` |
+| [M12](M12-l0-rc-cleanup.md) | L0 三仓 RC 预冻结清扫与能力升格 | `1.0.0b6` / `1.0.0-beta.6` | 🧪 | `v1.0.0-beta.5` | **beta.6 · Wave 1** | 砍除协议 0.x 兼容、统一 camelCase/StepRecord/HitlResolution、`agent-llm` 暴露 `resolve_context_window` 去魔数与僵尸类、`safe-sql` 默认 `catalog=None` |
+| [M13](M13-l1-lt-and-runtime-rc-cleanup.md) | L1 核心内核、运行时与无头前端收口 | `1.0.0b6` / `1.0.0-beta.6` | 🧪 | `M12` | **beta.6 · Wave 2** | `AgentContext` 强类型化去 17 魔法键、`StateReconciler` 二趟收敛、瞬态尾注、`DispatchPayloadStore`、删 `engine.py`/`raw_broker.py`、压平 Schema v1、前端去旧推导 |
+| [M14](M14-l2-plugins-rc-cleanup.md) | L2 官方插件生态 RC 适配与清旧 | `1.0.0b6` | 🧪 | `M12`, `M13` | **beta.6 · Wave 3** | 全 8 插件切换强类型 `AgentContext` 与 `camelCase` 遥测，清除 `allow_fallback_on_error`、旧鸭子回退、死方法与硬编码版本 |
+| [M15](M15-demo-and-b6-review-closure.md) | Demo 对齐、全仓终局交叉审查与本地收口 | `v1.0.0-beta.6` | 🧪 | `M12`–`M14` | **beta.6 · Wave 4** | 补齐 4 个 Mock 剧本标准 12 态 `phase_changed` 与 HITL 契约，全生态隔离联调并完成审查+修复+复审至 0 遗留，本地提交待发版 |
 
 > 状态约定：⏳ 未开工 / 🔄 进行中 / 🧪 编码与 E2E 已实测（待终审发版） / ✅ 已验收
 

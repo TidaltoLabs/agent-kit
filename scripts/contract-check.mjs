@@ -117,7 +117,7 @@ function validateFixtureFrame(raw) {
     }
   }
   if (eventName === "step_start") {
-    for (const flagKey of ["hidden", "isMeta", "is_meta"]) {
+    for (const flagKey of ["hidden", "isMeta"]) {
       if (payload[flagKey] !== undefined && typeof payload[flagKey] !== "boolean") {
         return { ok: false, event: eventName, seq: payload.seq, error: "INVALID_JSON_PAYLOAD" };
       }
@@ -127,7 +127,7 @@ function validateFixtureFrame(raw) {
     return { ok: false, event: eventName, seq: payload.seq, error: "INVALID_JSON_PAYLOAD" };
   }
   if (eventName === "hitl_request") {
-    for (const flagKey of ["allowCustomInput", "allow_custom_input"]) {
+    for (const flagKey of ["allowCustomInput"]) {
       if (payload[flagKey] !== undefined && typeof payload[flagKey] !== "boolean") {
         return { ok: false, event: eventName, seq: payload.seq, error: "INVALID_JSON_PAYLOAD" };
       }
