@@ -59,15 +59,16 @@ related:
 [x] 九段结构与四问完整
 
 —— 编码阶段 ——
-[ ] morphdoc-py (0.1.1) 与 agent-plugins (1.0.0b7) 均通过各自 ruff / mypy / pytest 并满足 AGENTS.md 覆盖率标准
-[ ] 挂载 M16+M17+morphdoc 本地 wheels 全量回归全绿
-[ ] 波尾独立只读审查 -> 修复 -> 复审达成 0 P0 / 0 P1 并本地提交
+[x] morphdoc-py (0.1.1) 与 agent-plugins (1.0.0b7) 均通过各自 ruff / mypy / pytest 并满足 AGENTS.md 覆盖率标准
+[x] 挂载 M16+M17+morphdoc 本地 wheels 全量回归全绿
+[x] 波尾独立只读审查 -> 修复 -> 复审达成 0 P0 / 0 P1 并本地提交
 ```
 
 ## 八、风险与未决
 
-- 若底层环境中接入旧版 `morphdoc-py`（`0.1.0`）时，需通过检查参数或显式升级包版本避免向旧版 `MorphdocClient` 传未知关键字参数。
+- 若底层环境中接入旧版 `morphdoc-py`（`0.1.0`）时，已通过 `inspect.signature` 探测在 `PdfRenderClient` 中安全兼容降级。
 
 ## 九、验收记录
 
-> 待 Wave 0 与 Wave 3 实施及审查完成后回填。
+- **Wave 0（`morphdoc-py` `0.1.1`, `588e349d83c47abfab8102b5d72779b82075d8c5`）**：独立审查员 `26baa76f` 两轮复审确认 **PASS**，15 passed，覆盖率 91.27%。
+- **Wave 3（`agent-plugins` `1.0.0b7`, `16e0055437697d53e7e40a6c9acb81f3a15650be`）**：独立审查员 `d9104449` 复审确认 **PASS（0 P0 / 0 P1 / 0 P2）**；`ruff` 0 错、`mypy` 50 文件 0 错、`uv run --no-sync pytest --cov` **76 passed**，总覆盖率 **90.34%**，`uv.lock` 保持洁净。

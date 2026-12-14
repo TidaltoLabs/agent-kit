@@ -59,9 +59,9 @@ related:
 [x] 九段结构与四问完整
 
 —— 编码阶段 ——
-[ ] safe-sql / agent-core / agent-runtime 均满足 AGENTS.md ruff / mypy / pytest 覆盖率标准
-[ ] agent-web-core 通过 pnpm run check（build / typecheck / test）
-[ ] 波尾独立只读审查 -> 修复 -> 复审达成 0 P0 / 0 P1，4 仓均已在本地提交
+[x] safe-sql / agent-core / agent-runtime 均满足 AGENTS.md ruff / mypy / pytest 覆盖率标准
+[x] agent-web-core 通过 pnpm run check（build / typecheck / test）
+[x] 波尾独立只读审查 -> 修复 -> 复审达成 0 P0 / 0 P1，4 仓均已在本地提交
 ```
 
 ## 八、风险与未决
@@ -70,4 +70,9 @@ related:
 
 ## 九、验收记录
 
-> 待 Wave 1 实施与波尾审查完成后回填。
+- **Wave 1 独立审查（`050ce745`）**：复审确认 **0 P0 / 0 P1 PASS**。
+- **各仓验证与本地提交（均未推 tag / 发包）**：
+  - `safe-sql` (`c776fa200739d86d6177baa0c3d52a8e966602c5`)：`ruff` 0 错、`mypy` 8 文件 0 错、`pytest` 23 passed，覆盖率 92.19%；
+  - `agent-core` (`2d4a93b673790fa0375a55147b0b79098daaa779`)：`ruff` 0 错、`mypy` 33 文件 0 错、`pytest` 58 passed，覆盖率 91.45%；
+  - `agent-runtime` (`b28b292be21daf64596ec8eaed8e6983ceaad011`)：`ruff` 0 错、`mypy` 24 文件 0 错、`pytest` 40 passed，覆盖率 85.83%；
+  - `agent-web-core` (`ff306034ea182ec31c53cb03451c27e9ef896292`, 含 `round`/`roundNum` 接缝与 P2 单测清理)：`pnpm run check` 6 文件 / 34 passed，语句覆盖率 90.19%。

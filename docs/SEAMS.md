@@ -42,10 +42,10 @@ flowchart LR
 ### 接缝 1：`agent-protocol` ↔ `agent-core` / `agent-runtime` / `agent-web-core`（19 类事件帧与 12 态实时跃迁轨）
 - **载体规范**：`SseEventFrame`（19 类 `ALLOWED_EVENTS`，含第 19 类 `phase_changed`，单调正整数 `seq`）与 `TurnSnapshot`（`TurnPhase` 12 态 + `ALLOWED_TRANSITIONS` + `TransitionRecord` 列表）。
 - **流向闭环**：
-  1. `agent-core` 的 `ReconcileLoopKernel`（唯一内核，已于 `v1.0.0-beta.6` 移除过渡门面 `AgentLoopEngine`，8 个非终态表驱动 `PhaseHandler`）基于 `is_allowed_transition` / `validate_transition` 严格推进 12 态 `TurnPhase` 并实时发射 `phase_changed` 帧（含统一 `finalize -> parked_hitl` 收口、`ReconcileResult.requeue` 二趟收敛、`ephemeral_tail_messages` 瞬态投影尾注与主/子代理同构）；由 `ToolSpec.is_hidden_in_ui` 填入 `StepStartPayload.hidden`/`is_meta`；全部 `telemetry` 与 `done.telemetry` 统一采用 `camelCase`。
-  2. `agent-runtime` 的 `AgentSessionService` 通过 `TurnFrameAccumulator` 聚合实时 `phase_changed`（已移除 `raw_broker.py` 与 `snake_case` 兜底，SQLAlchemy DDL 压平为单一 1.0 基线 `AGENT_SCHEMA_LATEST_VERSION = 1`），并在 `_flush_assistant()` 中落盘 12 态 `TurnSnapshot`，同步将 `phase`、`transition_count` 与 `camelCase` 审计字段（含 `breakerTrippedScopes`）写入 `TurnAuditRecord`（通过 `DispatchPayloadStore`/`RedisDispatchPayloadStore` 跨 Pod 隔离异步敏感载荷）。
+  1. `agent-core` 的 `ReconcileLoopKernel`（唯一内核，已于 `v1.0.0-beta.6` 移除过渡门面 `AgentLoopEngine`，8 个非终态表驱动 `PhaseHandler`）基于 `is_allowed_transition` / `validate_transition` 严格推进 12 态 `TurnPhase` 并实时发射 `phase_changed` 帧（含统一 `finalize -> parked_hitl` 收口、`TurnFinalizeOutcome.terminal_phase_override` 与 `AgentContext.emitted_task_uids` 去重、`ReconcileResult.requeue` 二趟收敛、`ephemeral_tail_messages` 瞬态投影尾注与主/子代理同构）；由 `ToolSpec.is_hidden_in_ui` 填入 `StepStartPayload.hidden`/`is_meta`；`ArtifactResult(file_path, delete_source_after_save)` 支持零双倍内存临时文件流式交付；全部 `telemetry` 与 `done.telemetry` 统一采用 `camelCase`。
+  2. `agent-runtime` 的 `AgentSessionService` 通过 `TurnFrameAccumulator` 聚合实时 `phase_changed`（已移除 `raw_broker.py` 与 `snake_case` 兜底，SQLAlchemy DDL 压平为单一 1.0 基线 `AGENT_SCHEMA_LATEST_VERSION = 1`），并在 `_flush_assistant()` 中落盘 12 态 `TurnSnapshot`；`LocalFsArtifactStore.save_file` 提供 `asyncio.shield` 线程收敛、失败孤儿回滚清理与源临时文件原子移除，同步将 `phase`、`transition_count` 与 `camelCase` 审计字段写入 `TurnAuditRecord`。
   3. `agent-protocol` 在 `1.0.0-beta.6` 彻底移除 `spaceCode`/`spaceName`/`tables`、`promote_hitl_fields`、8 个旧 `GuardSource` 别名、`TaskStatus="pending"` 与 TS `snake_case` wire shim；双端补齐 `SnapshotStepRecord` 4 字段、`HitlResolution`、`ProtocolErrorCode` 与对称 `StrictInt`/`StrictBool` / JS 整数与布尔强校验；落库模型保留 `PersistedProtocolModel(extra="ignore")`。
-  4. `agent-web-core` 的 `@tidaltolabs/agent-state` 严格仅由第 19 类 `phase_changed`（与 `done`/`error` 终态转换）推进 `TurnViewState.phase` 与 `transitions`（已移除旧 `advancePhaseToActTools`、`telemetry.phase`/`telemetry.transitions` 兜底、`spaceCode`、`snake_case` 与正则 HITL 猜测，直接复用并重导出 `@tidaltolabs/agent-protocol` `HitlResolution`/`HitlAction` 及 `TaskBoardControllerOptions`）；`TaskBoardController.bindConversation()` 隔离跨会话实时任务帧；F5 刷新时强制 `afterSeq=0` 回放防丢屏，`getVisibleSteps(state)` 自动过滤 `hidden`/`isMeta` 元工具。
+  4. `agent-web-core` 的 `@tidaltolabs/agent-state` 严格仅由第 19 类 `phase_changed`（与 `done`/`error` 终态转换）推进 `TurnViewState.phase` 与 `transitions`（直接复用并重导出 `@tidaltolabs/agent-protocol` `HitlResolution`/`HitlAction` 及 `TaskBoardControllerOptions`）；`hitl-form` 模块统一提供 `createInitialHitlFormValues`、`getHitlRevisionMeta`（兼容 `roundNum` 与 `agent-plugins` 下发的 `round`）、`validateHitlFormValues`、`stripProtectedHitlKeys` 与 `buildSafeHitlResolution`；`groupSubagentAuditSteps` 支持多并发子代理归组；`TaskBoardController.bindConversation()` 隔离跨会话实时任务帧；F5 刷新时强制 `afterSeq=0` 回放，`getVisibleSteps(state)` 自动过滤 `hidden`/`isMeta`。
 - **变更锁定**：任何新增事件类型、字段名或错误码，必须同步更新 `agent-protocol`（Python + TS）、总仓 `fixtures/protocol-v1/sse-events.json`，并通过 `pnpm run contract`（当前 50/50 用例及双端常量/往返全通）。
 
 ---
@@ -83,21 +83,22 @@ flowchart LR
 
 ---
 
-### 接缝 6：`safe-sql` ↔ 业务宿主与插件工具（固定查询安全边界）
-- `safe-sql`（`1.0.0b6`，自 `v1.0.0-beta.2` 起并入全仓统一版本号）处于 L0 独立零强依赖位置，不依赖 `agent-protocol`/`agent-llm`/`agent-core`；自 `1.0.0b6` 起 `check_query_static(..., default_catalog: str | None = None)` 不再硬编码 `"lakehouse"`。
-- 业务宿主的数据查询工具或独立 MCP 服务在执行固定查询前，统一通过 `validate_params_schema` → `validate_template` → `render_template`（词法态扫描 + 严格转义）产出确定性字面量 SQL；启用 `[ast]` 时通过 `check_query_static` 执行 `sqlglot` AST 递归沙箱校验（拦截子查询/CTE/UNION/`INTO OUTFILE` 中的非白名单表与敏感列，并改写三段反引号全限定 `EXPLAIN`）。
+### 接缝 6：`safe-sql` ↔ 业务宿主与插件工具（固定查询与隐式投影安全边界）
+- `safe-sql`（`1.0.0b7` 本地验证中，线上 `1.0.0b6`）处于 L0 独立零强依赖位置，不依赖 `agent-protocol`/`agent-llm`/`agent-core`；`check_query_static(..., default_catalog: str | None = None)` 不硬编码 `"lakehouse"`。
+- 业务宿主的数据查询工具或独立 MCP 服务在执行固定查询前，统一通过 `validate_params_schema` → `validate_template` → `render_template`（词法态扫描 + 严格转义）产出确定性字面量 SQL；启用 `[ast]` 时通过 `check_query_static` 执行 `sqlglot` AST 递归沙箱校验（拦截子查询/CTE/UNION/`INTO OUTFILE` 中的非白名单表与敏感列，并改写三段反引号全限定 `EXPLAIN`）；并通过 `extract_select_physical_columns` / `inject_hidden_select_columns` 与 `excel/chunker.py` 提供方言级只读投影安全注入（防 `JOIN`/`ORDER BY` 聚合越权与重复注入）。
 
 ---
 
-### 接缝 7：`TidaltoLabs/agent-kit` ↔ `TidaltoLabs/markdown-kit`（能力正交边界）
+### 接缝 7：`TidaltoLabs/agent-kit` ↔ `TidaltoLabs/markdown-kit`（能力正交与预览导出边界）
 - **零重复造轮子原则**：图表围栏、结构图校验、流式 Markdown 渲染与分页 PDF 排版完全由 `TidaltoLabs/markdown-kit` 公开包承接：
-  - `agent-plugins[report]` 消费 PyPI `tidaltolabs-markdown-echarts` 与 `tidaltolabs-markdown-mermaid`；
-  - `agent-plugins[pdf]` 底层委托 PyPI `tidaltolabs-morphdoc`（`PdfRenderClient.list_themes() -> list[ReportThemeSummary]` 与 16 字段 `PdfRenderRequest` camelCase/snake_case 透传）并对接 `TidaltoLabs/morphdoc-server` HTTP 服务契约（替代早期的 `paging-pdf` 直连假设）；
-  - `agent-web-demo` 消费 npm `@tidaltolabs/markdown-stream`、`@tidaltolabs/markdown-mermaid` 与 `@tidaltolabs/table-export`。
+  - `agent-plugins[report]` 消费 PyPI `tidaltolabs-markdown-echarts` 与 `tidaltolabs-markdown-mermaid`，配合 `report/postprocess.py` 严格 CommonMark 围栏清洗、全零 `dataset.source` 剔除与 0-LLM 大纲修订；
+  - `agent-plugins[pdf]` 底层委托 PyPI `tidaltolabs-morphdoc`（`>=0.1.0`，推荐 `0.1.1` 内置 `strip_loopback_assets=True` 剥离 `/renderer/assets/` 环回资源），并按 `D15` 优先级 `locked_theme > request.theme > default_theme > "formal-report"` 对接 `morphdoc-server`；
+  - `agent-web-demo` 消费 npm `@tidaltolabs/markdown-stream`、`@tidaltolabs/markdown-mermaid` 与 `@tidaltolabs/table-export`，并示范纯 Vue 3 `ReportReaderDrawer.vue` 对接 `/tasks/:id/report/{preview,paged-preview,pdf}` 与 `/tasks/:id/artifact/download` 端点。
 
 ---
 
 ## 三、跨版本演进与兼容性窗口
 
-- **当前 `v1.0.0-beta.6`（RC 预冻结清扫 + 两轮零基 RC 全量 9 P0 + 33 P1 + 27 P2 修补）已定版发布基线（PyPI `1.0.0b6` / npm `1.0.0-beta.6`）**：全部 8 个子仓已完成 RC 前 API 清旧、强类型化、`camelCase` 单一真源对齐与全链路 P0/P1/P2 接缝加固，完成全部上游下界提升（`>=1.0.0b6`/`1.0.0-beta.6`）并按 `L0 -> L1 -> L2 -> Demo` 拓扑通过 OIDC 发布定版，同时通过 50/50 跨端契约、PyPI 6 包公网隔离共存与 PEP 740 Provenance 校验；npm `latest` 安全保留 `0.5.x` 稳定线，`safe-sql` 历史 `0.1.0` 稳定线不受预发布影响。
-- **转正 `v1.0.0` 条件**：完成 `v1.0.0-beta.6` 全生态拓扑发版且后续 RC 联调稳定后，统一按拓扑顺序推送正式 `v1.0.0` Tag 并切换 npm `latest`。
+- **当前线上发布基线 `v1.0.0-beta.6`**：全部 8 个子仓已完成 RC 前 API 清旧、`camelCase` 单一真源对齐与 `L0 -> L1 -> L2 -> Demo` OIDC 拓扑发布；npm `latest` 安全保留 `0.5.x` 稳定线，`safe-sql` 历史 `0.1.0` 稳定线不受影响。
+- **当前本地验收基线 `v1.0.0-beta.7`（`M16`–`M19`，待统一拓扑发布）**：在保留 `b6` 线上契约稳定性的前提下，完成流式零双倍内存落盘、`safe-sql` 投影原语、`RedisHitlDraftStore`（`D16 fail_open=False`）、`excel/chunker.py` + `spool_to_disk=True`（`D17`）、`D18` 防污染策略、`report/postprocess.py`、`D15` 主题优先级、多轮异步评测引擎与 Demo 在线阅读器升级（关联 `morphdoc-py 0.1.1`），并通过 9 包隔离 PEP 420 共存 E2E 验证（详细迁移对比见 [COMPATIBILITY.md](COMPATIBILITY.md)）。
+- **转正 `v1.0.0` 条件**：完成 `v1.0.0-beta.7` 及后续 RC 拓扑发版与下游业务联调验证稳定后，统一按拓扑顺序推送正式 `v1.0.0` Tag 并切换 npm `latest`。

@@ -59,15 +59,16 @@ related:
 [x] 九段结构与四问完整
 
 —— 编码阶段 ——
-[ ] 挂载 M16 本地 wheels 后 ruff / mypy / pytest 全绿并满足 AGENTS.md 覆盖率标准
-[ ] 直调 ExcelExportExecutor 的既有测试全部按 D17 迁移通过
-[ ] 波尾独立只读审查 -> 修复 -> 复审达成 0 P0 / 0 P1
+[x] 挂载 M16 本地 wheels 后 ruff / mypy / pytest 全绿并满足 AGENTS.md 覆盖率标准
+[x] 直调 ExcelExportExecutor 的既有测试全部按 D17 迁移通过
+[x] 波尾独立只读审查 -> 修复 -> 复审达成 0 P0 / 0 P1
 ```
 
 ## 八、风险与未决
 
-- 业务方从 `1.0.0b5` 升级至 `1.0.0b7` 时，除默认 `spool_to_disk=True` 外，还将遇到 `b6` 引入的 `RichCoverageProfiler` 全量 `camelCase` 键名与强类型 `ctx.latest_user_text` 差异，需在 `M19` 迁移文档中集中说明。
+- 业务方从 `1.0.0b5` 升级至 `1.0.0b7` 时，除默认 `spool_to_disk=True` 外，还将遇到 `b6` 引入的 `RichCoverageProfiler` 全量 `camelCase` 键名与强类型 `ctx.latest_user_text` 差异，已于 [COMPATIBILITY.md](../COMPATIBILITY.md) 第六节集中说明。
 
 ## 九、验收记录
 
-> 待 Wave 2 实施与波尾审查完成后回填。
+- **Wave 2 独立审查（`b4c17398`）**：修复 3 P1 + 6 P2 后复审确认 **0 P0 / 0 P1 PASS**。
+- **验证与本地提交（`agent-plugins`, Wave 2 commit `e8719f4`）**：`uv run --no-sync pytest --cov` 70 passed，总覆盖率 90.92%；`RedisHitlDraftStore` 5-`ARGV` Lua、`excel/chunker.py`、D16/D17/D18 全量闭环。

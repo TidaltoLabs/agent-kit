@@ -55,10 +55,10 @@ related:
 [x] 九段结构与四问完整
 
 —— 编码阶段 ——
-[ ] agent-web-demo 通过 pnpm run check（vue-tsc / vitest / vite build）
-[ ] 全部改动仓各自测试与 AGENTS.md 检查全绿，且隔离共存 E2E 通过
-[ ] 终局双路只读审查 -> 修复 -> 复审达成 0 P0 / 0 P1
-[ ] 总仓文档、MIGRATION 清单与子模块指针已在本地提交
+[x] agent-web-demo 通过 pnpm run check（vue-tsc / vitest / vite build）
+[x] 全部改动仓各自测试与 AGENTS.md 检查全绿，且隔离共存 E2E 通过
+[x] 终局双路只读审查 -> 修复 -> 复审达成 0 P0 / 0 P1
+[x] 总仓文档、MIGRATION 清单与子模块指针已在本地提交
 ```
 
 ## 八、风险与未决
@@ -67,4 +67,9 @@ related:
 
 ## 九、验收记录
 
-> 待 Wave 4 实施、隔离共存测试与终局交叉复审完成后回填。
+- **Wave 4A（`agent-web-demo` `1.0.0-beta.7`, `5dc6f57c402583ec40bea8e4e4f82cd09f45eca4`）**：在隔离临时目录基于最新 `@tidaltolabs/agent-{client,state}@1.0.0-beta.7` tarball 完成 `CI=true pnpm run check`（`vue-tsc --noEmit` 通过、12/12 `vitest` 全过、`vite build` 成功），工作区无 `file:` 或未发布下界残留。
+- **全生态 PEP 420 共存与跨仓 E2E**：临时 `venv` 安装本地 `morphdoc==0.1.1`、`safe-sql/agent-core/agent-runtime/agent-plugins==1.0.0b7` 与 PyPI `agent-protocol/agent-llm==1.0.0b6`，验证 9 个子包无遮蔽共存并完整跑通 SQL 投影 -> Excel 落盘原子交付 -> 报告清洗 -> Morphdoc 环回清洗链路（`E2E_COEXISTENCE_OK 9`）。
+- **终局双路交叉审查**：
+  - 终审员 A（Python 全栈 + `morphdoc-py`，`457420d2`）：**PASS（0 P0 / 0 P1）**（另有 2 项非阻塞发版/非默认策略提示）；
+  - 终审员 B（Web 双仓 + 总仓文档，`0255b174`）：修复 2 P1 + 3 P2 后复审确认 **PASS（0 P0 / 0 P1 / 0 P2）**；
+  - 总仓 `status.mjs` / `version-matrix.mjs` / `contract-check.mjs`（50/50 黄金夹具与双端常量往返）/ `git diff --check` 全量通过并本地提交收口。
