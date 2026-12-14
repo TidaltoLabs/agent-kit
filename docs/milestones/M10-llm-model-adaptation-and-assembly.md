@@ -1,9 +1,9 @@
 ---
 title: M10 · agent-llm 多模型/多协议适配组装与无损切换升级
 type: milestone
-status: active
+status: completed
 milestone: M10
-version_range: 1.0.0-beta.5 / 1.0.0b5（本地开发，暂不发版）
+version_range: 1.0.0-beta.5 / 1.0.0b5（已发布上线）
 updated: 2026-12-14
 related:
   - "[[ROADMAP]]"
@@ -114,4 +114,4 @@ related:
 
 - `agent-llm` 本仓校验（2026-12-14）：`uv run --extra dev ruff check .` 通过、`uv run --extra dev mypy src tests`（33 个源文件）零错通过、`uv run --extra dev pytest --cov=tidaltolabs.agent_llm --cov-fail-under=85 -q` **46 passed**，总覆盖率 **89.86%**（`pyproject.toml`、`__init__.py`、`uv.lock`、`CHANGELOG.md` 已同步至 `1.0.0b5` / `Unreleased`）；
 - 下游 `agent-core` 零退化回归：`cd repos/agent-core && uv run --with-editable /Volumes/Projects/agent-kit/repos/agent-llm --extra dev pytest -q` **53 passed** 零退化通过；
-- 独立与深度代码审查及补全状态：先后完成两轮审查，最终针对深度审查指出的 **4 P1 + 5 P2**（URL 尾斜杠与 Anthropic `/v1` 消重、末尾 `thinking` 块跳过 `cache_control`、Gemini 文本级 `thoughtSignature` 往返闭环、动态 `override_slot` 诊断识别、无来源签名剥离、Azure 构造校验、网关硬约束、`map_httpx_errors` / `parse_json_object` 去重与流式盲区补测）全部修补并闭环验证，**0 P0 / 0 P1 / 0 遗留**（仅本地提交，暂不打 tag、不发版）。
+- 正式发版记录（2026-12-14）：已按 `L0 → L1 → L2` 拓扑随 `v1.0.0-beta.5` 正式发布 `tidaltolabs-agent-llm==1.0.0b5`（`eacb96a`）至 PyPI（PEP 740 Provenance HTTP 200），并与 `agent-core==1.0.0b5`、`agent-plugins==1.0.0b5` 及 `1.0.0b4` 其余三包完成公网隔离 6 包 PEP 420 共存冒烟验证。

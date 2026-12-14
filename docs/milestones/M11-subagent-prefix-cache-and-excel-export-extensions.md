@@ -1,14 +1,14 @@
 ---
 title: M11 Subagent 前缀缓存复用与 Excel/HITL 通用扩展点内收
 type: milestone
-status: active
+status: completed
 target_version: 1.0.0b5
 updated: 2026-12-14
 ---
 
 # M11：Subagent 前缀缓存复用与 Excel / HITL 通用扩展点内收
 
-> **目标版本**：`1.0.0b5`（跟随 `v1.0.0-beta.5` 协同 `M10 agent-llm` 统一发版；本阶段仅在本地完成开发、单测与双轮独立审查，**暂不打 tag、不推 PyPI**）
+> **目标版本**：`1.0.0b5`（已随 `v1.0.0-beta.5` 与 `M10 agent-llm` 按 `L0 → L1 → L2` 拓扑正式发布至 PyPI，PEP 740 Provenance HTTP 200）
 > **涉及子仓**：`repos/agent-core`、`repos/agent-plugins`
 
 ---
@@ -43,4 +43,4 @@ updated: 2026-12-14
 - [x] `agent-core` 全量 `pytest`（53 passed）+ `ruff` + `mypy`（20 源文件）全绿（含前缀缓存复用、递归防穿透、ToolGraph/监听器/协调器继承与产物收集器单测）；
 - [x] `agent-plugins` 全量 `pytest`（62 passed）+ `ruff` + `mypy`（31 源文件）全绿（含括号深度/CTE 粒度分析、导出捕获策略、快车道粒度守卫、HITL `draft_inspector` 自纠偏与 C17/C18 兜底单测）；
 - [x] 独立代码审查（3 P0 + 6 P1 + 6 P2 全部修复）+ 二次复审确认 **0 P0 / 0 P1 / 0 遗留**；
-- [x] 保持本地 `1.0.0b5` 未发版态（未打 tag、未推 PyPI），等待与 `M10` (`agent-llm`) 协同执行 `v1.0.0-beta.5` 拓扑发版。
+- [x] 已协同 `M10` (`agent-llm`) 完成 `v1.0.0-beta.5`（`agent-llm@eacb96a` → `agent-core@ee7d393` → `agent-plugins@ddf93ff`）拓扑发布，6 包公网隔离 PEP 420 共存与 PEP 740 Provenance（HTTP 200）全通。
