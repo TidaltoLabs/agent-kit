@@ -20,16 +20,17 @@ updated: 2026-12-14
 | **`v1.0.0-beta.3`** | **PyPI Provenance 全量修复与 CI 烟雾防缓存加固**：全 6 Python 仓显式启用 `attestations: true`（消除 PyPI `Loss of provenance`），`Smoke test wheel` 增加 `--refresh`，全生态同步发布并完成 6 包 PEP 420 共存核验 | PyPI `1.0.0b3`（全 6 包 Provenance OK / HTTP 200）<br>npm `beta` tag `1.0.0-beta.3`（不覆写 `0.5.x` `latest`）<br>`agent-web-demo` 对齐 `1.0.0-beta.3` | ✅ 已发布基线 |
 | **`v1.0.0-beta.4`** | **全生态生产实证加固（12 P0 + 7 P1）、安全阀适配与可自定义输入多轮 HITL 确认底座**：反哺修补全 7 发包仓实证缺陷，新增通用 `hitl_confirm` 与 Excel/Report 多轮确认积木（强制自定义输入防卡死），补齐企业宿主扩展钩子并完成全仓终局交叉复审 | PyPI `1.0.0b4`（全 6 包 Provenance OK / HTTP 200）<br>npm `beta` tag `1.0.0-beta.4`（不覆写 `0.5.x` `latest`）<br>`agent-web-demo` 对齐 `1.0.0-beta.4` | ✅ 已发布基线（`M06`–`M09`） |
 | **`v1.0.0-beta.5`** | **`agent-llm` 多模型适配组装（`M10`）+ `agent-core`/`agent-plugins` Subagent 前缀缓存复用与 Excel/HITL 扩展点（`M11`）**：建立 `ProviderPresetRegistry` × `ModelCapabilityRegistry` 双表四层叠加与四大协议双向标准化，并补齐子代理静态前缀复用/产物收集器及 Excel ET 捕获与 HITL LT 自纠偏扩展点 | PyPI `1.0.0b5`（`agent-llm` / `agent-core` / `agent-plugins`，Provenance HTTP 200；其余 3 包稳妥保持 `1.0.0b4`） | ✅ 已发布基线（`M10` / `M11`） |
-| **`v1.0.0-beta.6`** | **RC API 预冻结与全生态旧兼容大清扫（`M12`–`M15` + 零基 RC 审查 P0–P2 全量修补）**：全面消除 `0.x -> 1.0` 过渡双轨、17 魔法键与跨包私有属性穿透；升格强类型 `AgentContext`、`StateReconciler` 二趟 `requeue`、`ephemeral_tail_messages`、`DispatchPayloadStore`、`resolve_context_window()`；删除 `AgentLoopEngine`、`RedisRawStreamBroker`、Schema `v1->v2` 迁移与协议旧别名；完成跨包 P0/P1/P2 接缝修补并统一全 8 仓版本线 | 本地已提交 `1.0.0b6` / `1.0.0-beta.6`（全生态 8 仓统一对齐，40/40 黄金契约全通，待再次零基深审后拍板发版） | 🧪 本地已提交待复审与发版（`M12`–`M15`） |
-| **`v1.0.0-rc.1` / GA** | 基于定型的 `beta.6` API 表面冻结 RC 候选，经下游宿主实证后全生态切正 `1.0.0` | PyPI `1.0.0` / npm `latest` `1.0.0` | ⏳ 规划中（依赖 `M15` 验收与发版） |
+| **`v1.0.0-beta.6`** | **RC API 预冻结与全生态旧兼容大清扫（`M12`–`M15` + 零基 RC 审查 P0–P2 全量修补）**：全面消除 `0.x -> 1.0` 过渡双轨、17 魔法键与跨包私有属性穿透；升格强类型 `AgentContext`、`StateReconciler` 二趟 `requeue`、`ephemeral_tail_messages`、`DispatchPayloadStore`、`resolve_context_window()`；删除 `AgentLoopEngine`、`RedisRawStreamBroker`、Schema `v1->v2` 迁移与协议旧别名；完成跨包 P0/P1/P2 接缝修补并统一全 8 仓版本线 | PyPI `1.0.0b6`（全 6 包 Provenance HTTP 200）<br>npm `beta` tag `1.0.0-beta.6`（不覆写 `0.5.x` `latest`）<br>`agent-web-demo` 对齐 `1.0.0-beta.6` | ✅ 已验收发布（`M12`–`M15`） |
+| **`v1.0.0-beta.7`** | **Excel/Report 工业级全链路、零内存落盘与分布式 HITL 内收（`M16`–`M19` + `morphdoc-py v0.1.1`）**：`ArtifactResult(file_path)` 零内存落盘与原子双清理、`safe-sql` 多方言只读投影原语、`RedisHitlDraftStore` 与 0-LLM 修订、`StreamingDualSheetWorkbookWriter` 原生多 Sheet、`excel/chunker.py` 零依赖自适应分块、`report/postprocess.py` 严格 CommonMark 状态机、`morphdoc-py` 预览环回剥离、前端 `hitl-form`/`audit-steps`/阅读抽屉样板及多轮异步评测引擎 | 规划与本地实施中（`1.0.0b7` / `1.0.0-beta.7`，`morphdoc-py 0.1.1` 前置基座） | 🔄 实施推进中（`M16`–`M19`） |
+| **`v1.0.0-rc.1` / GA** | 基于定型的 `beta.7` API 表面冻结 RC 候选，经下游宿主实证后全生态切正 `1.0.0` | PyPI `1.0.0` / npm `latest` `1.0.0` | ⏳ 规划中（依赖 `M19` 验收与发版） |
 
 > 覆盖率门禁与代码规范以总仓及各子仓 [AGENTS.md](AGENTS.md) 为唯一权威标准，本路线图不重复定义数字阈值。
 
 ---
 
-## 二、已落定核心架构决策（`D01`–`D14`）
+## 二、已落定核心架构决策（`D01`–`D19`）
 
-以下决策由架构评审拍板固化，作为 [A01 真 LT 状态机架构规格](docs/architecture/A01-true-lt-state-machine.md)（`M01`–`M05`）、[A02 `v1.0.0-beta.4` 生产加固与多轮 HITL 规格](docs/architecture/A02-beta4-hardening-and-multi-round-hitl.md)（`M06`–`M09`）、[A03 `agent-llm` 多模型/多协议适配组装规格](docs/architecture/A03-llm-model-adaptation-and-assembly.md)（`M10`）与 [A04 RC API 预冻结清扫规格](docs/architecture/A04-rc-api-freeze-and-legacy-purge.md)（`M12`–`M15`）的上游强制输入：
+以下决策由架构评审拍板固化，作为 [A01 真 LT 状态机架构规格](docs/architecture/A01-true-lt-state-machine.md)（`M01`–`M05`）、[A02 `v1.0.0-beta.4` 生产加固与多轮 HITL 规格](docs/architecture/A02-beta4-hardening-and-multi-round-hitl.md)（`M06`–`M09`）、[A03 `agent-llm` 多模型/多协议适配组装规格](docs/architecture/A03-llm-model-adaptation-and-assembly.md)（`M10`）、[A04 RC API 预冻结清扫规格](docs/architecture/A04-rc-api-freeze-and-legacy-purge.md)（`M12`–`M15`）与 [A05 Excel/Report 工业级全链路与分布式 HITL 规格](docs/architecture/A05-excel-report-hitl-pipeline-and-streaming.md)（`M16`–`M19`）的上游强制输入：
 
 | 编号 | 决策事项 | 拍板决定 | 放弃的备选方案 | 承担的代价与约束 |
 | --- | --- | --- | --- | --- |
@@ -47,10 +48,15 @@ updated: 2026-12-14
 | **D12** | 分布式异步载荷暂存与协议去双轨 | **抽象异步 `DispatchPayloadStore`（默认带 TTL 内存实现 + `agent-runtime` `RedisDispatchPayloadStore`）**；`agent-protocol` 统一单一 `camelCase`、补 `SnapshotStepRecord` 4 字段 & `HitlResolution`，删 `spaceCode`/候选升格/`GuardSource` 8 旧别名/`pending`；`safe-sql` 默认 `catalog=None` | 进程内 `OrderedDict` 硬编码、协议长期背负 0.x 历史别名与数仓硬编码目录 | 外部若仍依赖 0.x 旧别名或 `"lakehouse"` 隐式目录，须在升级 `1.0.0b6` 时显式适配 |
 | **D13** | 公共 API 洁净度与唯一运行时栈 | **1A+2A+3B 果断清扫**：删除 `AgentLoopEngine`/`engine.py`、`RedisRawStreamBroker`/`raw_broker.py`、僵尸 `*Compat`、`AuditHook`、`compaction` 0.x `dict` 双轨与全部 `__all__` `_` 私有导出；SQLAlchemy Schema 压平为 `v1` 基线并去冗余索引；`telemetry` 全栈对齐 `camelCase` | 带着过渡包装类、两套 Broker、迁移补丁与私有符号进入 `1.0.0-rc.1` 冻结期 | 从 `b1~b3` 老表直接跨版本升级的宿主需按 `v1` 基线重建表；旧类名/Hook 彻底移除 |
 | **D14** | `beta.6` 本地校验与确认后发版 | **5A**：严格遵循 `L0->L1->L2->Demo` 使用本地临时目录构建的 wheel/tarball 产物隔离验证，完成全仓审查->修复->复审（0 遗留）并本地提交后，等待用户最终拍板再按拓扑推动远端发版 | 边改边写死未发布版本号或提前推进远端 tag | 隔离验测完成后发版前再一次性刷齐跨仓下界与锁文件 |
+| **D15** | `PdfRenderRequest.theme` 优先级语义 | **将 `PdfRenderRequest.theme` 改型为 `str \| None = None`**，严格保持 `locked_theme > request.theme > default_theme > "formal-report"` 优先级 | 维持 `theme: str = "formal-report"` 导致未传时遮蔽 `default_theme` | 显式传 `None` 或省略字段时优先采用客户端预设主题 |
+| **D16** | `RedisHitlDraftStore` 故障默认策略 | **默认 `fail_open: bool = False`（Fail-Closed）**，阻断 Redis 故障时多 Pod 静默退回单机内存引发的草案丢失或二次绕过 | 默认自动降级 `InMemoryHitlDraftStore` | 本地无 Redis 开发可显式配置 `fail_open=True, fallback_store=...` |
+| **D17** | `ExcelExportExecutor` 零内存落盘默认态 | **新增 `spool_to_disk: bool = True` 默认写盘**，返回 `ArtifactResult(file_path=..., delete_source_after_save=True)` 并经 `AsyncJobManager` 原子双清理 | 默认保持 `io.BytesIO` 整块返回造成百万行导出 OOM | 直调 `ExcelExportExecutor.run()` 且直接读取 `res.content` 的旧测试需同步适配 |
+| **D18** | `DefaultExportSqlCapturePolicy` 防污染开关默认态 | **纯防污染开关（`reject_packed_single_column`/`protect_range_against_narrow_probe`/`protect_multicolumn_against_scalar`）默认 `True`**；高敏语义开关（`promote_multicolumn_sample_to_detail`/`allow_initial_probe_fallback`）默认 `False` | 全部默认设为 `True` 改变 `b6` 已有样本识别语义 | 启用 `LIMIT` 剥离导出与自纠偏的宿主需显式开启后两项 |
+| **D19** | `morphdoc-py v0.1.1` 跨仓协同节奏 | **先行在 `markdown-kit` 完成 `morphdoc-py v0.1.1` 编码、测试与本地 wheel 构建供 `agent-plugins` 隔离验证**，待发版窗口按 `morphdoc-py v0.1.1 -> beta.7` 顺序发布 | 在 `agent-plugins/pyproject.toml` 提前硬写未发布下界 | 隔离验测阶段保持现有下界声明，正式发版前再升下界 |
 
 ---
 
-## 三、里程碑总表（`v1.0.0-beta.2`、`v1.0.0-beta.4`、`v1.0.0-beta.5` & `v1.0.0-beta.6`）
+## 三、里程碑总表（`v1.0.0-beta.2`、`v1.0.0-beta.4`、`v1.0.0-beta.5`、`v1.0.0-beta.6` & `v1.0.0-beta.7`）
 
 | 编号 | 名称 | 目标版本 | 涉及子仓 | 依赖 | 并行批次 | 一句话目标（可演示 / 可度量） | 状态 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -69,6 +75,10 @@ updated: 2026-12-14
 | [M13](docs/milestones/M13-l1-lt-and-runtime-rc-cleanup.md) | L1 核心内核、运行时与无头前端收口 | `1.0.0b6`<br>`1.0.0-beta.6` | `agent-core`<br>`agent-runtime`<br>`agent-web-core` | `M12` | **beta.6 · Wave 2** | `AgentContext` 强类型化去 17 魔法键、`StateReconciler` 二趟收敛、瞬态尾注、`DispatchPayloadStore`、删 `engine.py`/`raw_broker.py`、Schema 压平 `v1`、前端去旧推导与会话隔离 | ✅ 已验收发布 |
 | [M14](docs/milestones/M14-l2-plugins-rc-cleanup.md) | L2 官方插件生态 RC 适配与清旧 | `1.0.0b6` | `agent-plugins` | `M12`, `M13` | **beta.6 · Wave 3** | 全 8 插件切换强类型 `AgentContext` 与 `camelCase` 遥测，清除 `allow_fallback_on_error`、旧鸭子回退、死方法与硬编码版本，对齐 Morphdoc/Eval/Gateway 接缝 | ✅ 已验收发布 |
 | [M15](docs/milestones/M15-demo-and-b6-review-closure.md) | Demo 对齐、全生态交叉审查与拓扑定版 | `v1.0.0-beta.6` | `agent-web-demo`<br>`agent-kit` | `M12`–`M14` | **beta.6 · Wave 4** | 补齐 4 个 Mock 剧本标准 12 态 `phase_changed`、`multiSelect`/404 结构化错误与会话隔离；完成两轮零基 RC 审查全量 9 P0 + 33 P1 + 27 P2 修补与 50/50 跨端契约验证，并按拓扑顺序完成全生态发布定版 | ✅ 已验收发布 |
+| [M16](docs/milestones/M16-l0-l1-streaming-ast-and-hitl-seams.md) | L0/L1 流式零内存落盘、SQL 投影原语与 HITL 内核/前端接缝 | `1.0.0b7`<br>`1.0.0-beta.7` | `safe-sql`<br>`agent-core`<br>`agent-runtime`<br>`agent-web-core` | `v1.0.0-beta.6` | **beta.7 · Wave 1** | 落地 `safe-sql[ast]` 多方言只读投影原语、`ArtifactResult(file_path)` + `AsyncJobManager` 原子双清理、`emitted_task_uids`/`terminal_phase_override` 接缝及前端 `hitl-form`/`audit-steps` | ⏳ 待施工 |
+| [M17](docs/milestones/M17-excel-pipeline-and-redis-hitl.md) | L2 分布式 HITL 原子控制平面与 Excel 工业级全链路 | `1.0.0b7` | `agent-plugins` | `M16` | **beta.7 · Wave 2** | 落地 `RedisHitlDraftStore`（5-`ARGV` Lua）+ 0-LLM `on_revise`、原生多 Sheet 懒切换、零依赖自适应 `excel/chunker.py`、防探针污染、真实行数 HITL 与临时文件落盘 | ⏳ 待施工 |
+| [M18](docs/milestones/M18-report-pdf-eval-and-web-hitl.md) | Report/PDF 严格 CommonMark 闭环、环回剥离与多轮异步评测 | `1.0.0b7` (+`morphdoc-py 0.1.1`) | `morphdoc-py`<br>`agent-plugins` | `M16`, `M17` | **beta.7 · Wave 0 & 3** | 落地 `morphdoc-py` 环回资产清洗、`report/postprocess.py` 严格围栏状态机、大纲 0-LLM 修订、`PdfRenderClient` 主题锁与双传输多轮异步评测套件 | ⏳ 待施工 |
+| [M19](docs/milestones/M19-demo-reader-migration-and-b7-closure.md) | Demo 在线阅读器样板、升级迁移指南与 `beta.7` 终局交叉审查收口 | `v1.0.0-beta.7` | `agent-web-demo`<br>`agent-kit` | `M16`–`M18` | **beta.7 · Wave 4** | 升级 `HitlPromptCard.vue` 消除修订死锁、新增纯 Vue 3 `ReportReaderDrawer.vue` 样板、补充 `b5->b7` 升级清单并完成全生态隔离共存与双路终审收口 | ⏳ 待施工 |
 
 ---
 
