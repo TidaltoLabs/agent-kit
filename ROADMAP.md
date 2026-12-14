@@ -68,7 +68,7 @@ updated: 2026-12-14
 | [M12](docs/milestones/M12-l0-rc-cleanup.md) | L0 三仓 RC 预冻结清扫与能力升格 | `1.0.0b6`<br>`1.0.0-beta.6` | `agent-protocol`<br>`agent-llm`<br>`safe-sql` | `v1.0.0-beta.5` | **beta.6 · Wave 1** | 砍除协议 0.x 兼容、统一 `camelCase`/`SnapshotStepRecord`/`HitlResolution`、`agent-llm` 暴露 `resolve_context_window` 去魔数与僵尸类、`safe-sql` 默认 `catalog=None` | 🧪 本地已提交待复审与发版 |
 | [M13](docs/milestones/M13-l1-lt-and-runtime-rc-cleanup.md) | L1 核心内核、运行时与无头前端收口 | `1.0.0b6`<br>`1.0.0-beta.6` | `agent-core`<br>`agent-runtime`<br>`agent-web-core` | `M12` | **beta.6 · Wave 2** | `AgentContext` 强类型化去 17 魔法键、`StateReconciler` 二趟收敛、瞬态尾注、`DispatchPayloadStore`、删 `engine.py`/`raw_broker.py`、Schema 压平 `v1`、前端去旧推导与会话隔离 | 🧪 本地已提交待复审与发版 |
 | [M14](docs/milestones/M14-l2-plugins-rc-cleanup.md) | L2 官方插件生态 RC 适配与清旧 | `1.0.0b6` | `agent-plugins` | `M12`, `M13` | **beta.6 · Wave 3** | 全 8 插件切换强类型 `AgentContext` 与 `camelCase` 遥测，清除 `allow_fallback_on_error`、旧鸭子回退、死方法与硬编码版本，对齐 Morphdoc/Eval/Gateway 接缝 | 🧪 本地已提交待复审与发版 |
-| [M15](docs/milestones/M15-demo-and-b6-review-closure.md) | Demo 对齐、全生态交叉审查与本地收口 | `v1.0.0-beta.6` | `agent-web-demo`<br>`agent-kit` | `M12`–`M14` | **beta.6 · Wave 4** | 补齐 4 个 Mock 剧本标准 12 态 `phase_changed`、`multiSelect`/404 结构化错误与会话隔离，全生态隔离联调并完成零基 P0/P1/P2 修补，本地提交待二次深审与发版 | 🧪 本地已提交待复审与发版 |
+| [M15](docs/milestones/M15-demo-and-b6-review-closure.md) | Demo 对齐、全生态交叉审查与本地收口 | `v1.0.0-beta.6` | `agent-web-demo`<br>`agent-kit` | `M12`–`M14` | **beta.6 · Wave 4** | 补齐 4 个 Mock 剧本标准 12 态 `phase_changed`、`multiSelect`/404 结构化错误与会话隔离；完成两轮零基 RC 审查全量 9 P0 + 33 P1 + 27 P2 修补与 50/50 跨语言契约（含双端常量与往返）验证，本地提交待发版前拓扑升下界与打 tag | 🧪 本地已提交待发版 |
 
 ---
 

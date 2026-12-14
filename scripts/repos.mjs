@@ -84,7 +84,8 @@ export const REPOS = [
     runtime: "python",
     verifyScript: "pytest",
     publishable: true,
-    description: "可插拔官方能力包：[report] / [excel] / [pdf] / [scheduler] / [eval]"
+    pyExtras: ["report", "excel", "pdf", "scheduler", "eval", "im", "gateway", "safety"],
+    description: "可插拔官方能力包：[report] / [excel] / [pdf] / [scheduler] / [eval] / [im] / [gateway] / [safety]"
   },
   {
     name: "agent-web-demo",

@@ -46,7 +46,7 @@ flowchart LR
   2. `agent-runtime` 的 `AgentSessionService` 通过 `TurnFrameAccumulator` 聚合实时 `phase_changed`（已移除 `raw_broker.py` 与 `snake_case` 兜底，SQLAlchemy DDL 压平为单一 1.0 基线 `AGENT_SCHEMA_LATEST_VERSION = 1`），并在 `_flush_assistant()` 中落盘 12 态 `TurnSnapshot`，同步将 `phase`、`transition_count` 与 `camelCase` 审计字段（含 `breakerTrippedScopes`）写入 `TurnAuditRecord`（通过 `DispatchPayloadStore`/`RedisDispatchPayloadStore` 跨 Pod 隔离异步敏感载荷）。
   3. `agent-protocol` 在 `1.0.0-beta.6` 彻底移除 `spaceCode`/`spaceName`/`tables`、`promote_hitl_fields`、8 个旧 `GuardSource` 别名、`TaskStatus="pending"` 与 TS `snake_case` wire shim；双端补齐 `SnapshotStepRecord` 4 字段、`HitlResolution`、`ProtocolErrorCode` 与对称 `StrictInt`/`StrictBool` / JS 整数与布尔强校验；落库模型保留 `PersistedProtocolModel(extra="ignore")`。
   4. `agent-web-core` 的 `@tidaltolabs/agent-state` 严格仅由第 19 类 `phase_changed`（与 `done`/`error` 终态转换）推进 `TurnViewState.phase` 与 `transitions`（已移除旧 `advancePhaseToActTools`、`telemetry.phase`/`telemetry.transitions` 兜底、`spaceCode`、`snake_case` 与正则 HITL 猜测，直接复用并重导出 `@tidaltolabs/agent-protocol` `HitlResolution`/`HitlAction` 及 `TaskBoardControllerOptions`）；`TaskBoardController.bindConversation()` 隔离跨会话实时任务帧；F5 刷新时强制 `afterSeq=0` 回放防丢屏，`getVisibleSteps(state)` 自动过滤 `hidden`/`isMeta` 元工具。
-- **变更锁定**：任何新增事件类型、字段名或错误码，必须同步更新 `agent-protocol`（Python + TS）、总仓 `fixtures/protocol-v1/sse-events.json`，并通过 `pnpm run contract`（当前 40/40 用例全通）。
+- **变更锁定**：任何新增事件类型、字段名或错误码，必须同步更新 `agent-protocol`（Python + TS）、总仓 `fixtures/protocol-v1/sse-events.json`，并通过 `pnpm run contract`（当前 50/50 用例及双端常量/往返全通）。
 
 ---
 
@@ -99,5 +99,5 @@ flowchart LR
 
 ## 三、跨版本演进与兼容性窗口
 
-- **当前 `v1.0.0-beta.6`（RC 预冻结清扫 + 零基 RC 全量 P0/P1/P2 修补）全生态基线（PyPI `1.0.0b6` / npm `1.0.0-beta.6`）**：全部 8 个子仓已完成 RC 前 API 清旧、强类型化、`camelCase` 单一真源对齐与全链路 P0/P1/P2 接缝加固，通过全量本地隔离测试、40/40 契约夹具校验与三方交叉复审，本地已提交待二次零基深审与发版；npm `latest` 安全保留 `0.5.x` 稳定线，`safe-sql` 历史 `0.1.0` 稳定线不受预发布影响。
+- **当前 `v1.0.0-beta.6`（RC 预冻结清扫 + 两轮零基 RC 全量 9 P0 + 33 P1 + 27 P2 修补）全生态本地基线（PyPI `1.0.0b6` / npm `1.0.0-beta.6`）**：全部 8 个子仓已完成 RC 前 API 清旧、强类型化、`camelCase` 单一真源对齐与全链路 P0/P1/P2 接缝加固，通过全量本地隔离测试、50/50 契约夹具与双端常量/往返校验，已在本地 `main` 提交待正式拓扑发版前同步提升下游依赖下界；npm `latest` 安全保留 `0.5.x` 稳定线，`safe-sql` 历史 `0.1.0` 稳定线不受预发布影响。
 - **转正 `v1.0.0` 条件**：完成 `v1.0.0-beta.6` 全生态拓扑发版且后续 RC 联调稳定后，统一按拓扑顺序推送正式 `v1.0.0` Tag 并切换 npm `latest`。

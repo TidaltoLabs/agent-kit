@@ -6,20 +6,20 @@
 
 ## 一、子仓库基线指针
 
-> 当前 **`v1.0.0-beta.6`（RC 预冻结清扫里程碑 `M12`–`M15` + 零基 RC 深度审查 P0/P1/P2 全量修补）全部 8 个子仓库已在本地完成代码重构、隔离构建与全绿测试验证，本地已提交待复审与确认后按 `L0 -> L1 -> L2 -> Demo` 拓扑推进远端打 tag 发布**。公网当前已发布的最新基线为 `v1.0.0-beta.5`（`agent-llm` / `agent-core` / `agent-plugins` `1.0.0b5`）与 `v1.0.0-beta.4`（其余 5 仓）；依据决策 `D14`/`5A`，各子仓在正式发版前暂不向未发版上游写死 `>=1.0.0b6`/`1.0.0-beta.6` 依赖下界（待拓扑发版期间随层同步刷齐）。
+> 当前 **`v1.0.0-beta.6`（RC 预冻结清扫里程碑 `M12`–`M15` + 两轮零基 RC 深度审查 9 P0 + 33 P1 + 27 P2 全量修补）全部 8 个子仓库已在本地 `main` 分支完成重构、跨仓隔离构建与全绿测试验证，等待正式发版指令再按 `L0 -> L1 -> L2 -> Demo` 拓扑推动远端打 tag 发布**。公网当前已发布的最新基线为 `v1.0.0-beta.5`（`agent-llm` / `agent-core` / `agent-plugins` `1.0.0b5`）与 `v1.0.0-beta.4`（其余 5 仓）；依据决策 `D14`/`5A`，各子仓在正式发版前暂保持下游依赖下界指向已发布的 `>=1.0.0b4`/`>=1.0.0b5`（`beta.4`/`beta.5`），**正式发版 `beta.6` 前须随拓扑层逐个提升并锁定下界至 `1.0.0b6` / `1.0.0-beta.6`**。
 
-### 1.1 本地收口基线（`v1.0.0-beta.6` · 本地已提交待复审与发版）
+### 1.1 本地收口基线（`v1.0.0-beta.6` · 本地 `main` 已提交待发版）
 
-| 子仓库 | 层级 | 运行时 | 本地版本号 | 状态 | 主要收口内容 |
-| --- | --- | --- | --- | --- | --- |
-| `agent-protocol` | L0 | Python + Node | `1.0.0b6` / `1.0.0-beta.6` | 🧪 本地已提交待复审 | 砍除 0.x 兼容与 `snake_case` wire shim，补齐 `SnapshotStepRecord` 4 字段、`HitlResolution`、`ProtocolErrorCode` 与对称严格整数/布尔校验（40/40 黄金夹具全通） |
-| `agent-llm` | L0 | Python | `1.0.0b6` | 🧪 本地已提交待复审 | 清理僵尸 `*Compat`、`qwen_vllm`、`__malformed_arguments__`、签名垫片与 `ModelSpec` 魔数，暴露 `resolve_context_window` / `disable_retry` / `Routed*Client` |
-| `safe-sql` | L0 | Python | `1.0.0b6` | 🧪 本地已提交待复审 | `check_query_static()` 默认 `default_catalog=None` 并完成全量 AST/方言安全回归 |
-| `agent-core` | L1 | Python | `1.0.0b6` | 🧪 本地已提交待复审 | 删 `engine.py`/`AgentLoopEngine` 与 17 魔法键；落地强类型 `AgentContext`、`StateReconciler` 二趟收敛、瞬态尾注、`DispatchPayloadStore` 与 P0-P2 接缝修补 |
-| `agent-runtime` | L1 | Python | `1.0.0b6` | 🧪 本地已提交待复审 | 删 `raw_broker.py`、压平 Schema `v1`、清 5 处反射垫片与 `snake_case` 审计；统一 `X-Error-Code` 结构化 4xx、`selectedOptionIds`、`breakerTrippedScopes`、`RedisDispatchPayloadStore` 与异步任务孤儿回滚清理 |
-| `agent-web-core` | L1 | Node / TS | `1.0.0-beta.6` | 🧪 本地已提交待复审 | 清 `spaceCode`/`snake_case`/旧 `phase` 推导与正则 HITL 猜测；复用 `agent-protocol` `HitlResolution`/`HitlAction`、结构化错误提取与 `TaskBoardController.bindConversation` 会话隔离 |
-| `agent-plugins` | L2 | Python | `1.0.0b6` | 🧪 本地已提交待复审 | 切换强类型 `AgentContext` 与 `camelCase` 遥测，对齐 `PdfRenderClient.list_themes() -> list[ReportThemeSummary]` 与 16 字段 `PdfRenderRequest`，清死代码并对齐 Gateway/Eval/IM 接缝 |
-| `agent-web-demo` | Demo | Node / Vue 3 | `1.0.0-beta.6` (private) | 🧪 本地已提交待复审 | 补全全 7 剧本标准 `phase_changed` 与 `allowCustomInput`、落地 `HitlPromptCard` `multiSelect` / `resolveMulti`、404 结构化 `X-Error-Code` 与 `TaskBoardController.bindConversation` 会话隔离 |
+| 子仓库 | 层级 | 运行时 | 本地版本号 | 本地基线提交 | 状态 | 主要收口内容 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `agent-protocol` | L0 | Python + Node | `1.0.0b6` / `1.0.0-beta.6` | `338d407` | 🧪 本地已提交待发版 | 去 0.x 兼容与 `snake_case` wire shim；修补自由字典空串/null 误剥、嵌套 `snake_case`、严格整数/ISO-8601 与 `seq` 冻结；双端 50/50 黄金夹具+常量/往返全通 |
+| `agent-llm` | L0 | Python | `1.0.0b6` | `64a7bbe` | 🧪 本地已提交待发版 | 暴露 `resolve_context_window` 去魔数与僵尸类；修补 `openai_completions`/`google_genai` 流内错包检查、4 层能力覆写、thinking/tool_choice 冲突、多协议探活与配置校验 |
+| `safe-sql` | L0 | Python | `1.0.0b6` | `2c0a9c1` | 🧪 本地已提交待发版 | `check_query_static()` 默认 `default_catalog=None`；修补 `LATERAL` / 非白名单 `From`/`Join` 逃逸、`render_literal` 非有限值与 Unix socket 脱敏 |
+| `agent-core` | L1 | Python | `1.0.0b6` | `5df30b1` | 🧪 本地已提交待发版 | 强类型 `AgentContext` 去 17 魔法键、`StateReconciler` 二趟收敛、`DispatchPayloadStore`；修补 80K KV 前缀守卫与瞬态尾注按步清理、`ExitForceContinue` 越界与 `max_len` 裁剪 |
+| `agent-runtime` | L1 | Python | `1.0.0b6` | `e63e207` | 🧪 本地已提交待发版 | 压平 Schema `v1`、`X-Error-Code`、异步敏感载荷隔离；修补 Redis Stream 原子 Lua 发布、`terminal_handled` 防双终态、并发选定模式权限、SQLite 锁重试与异步取消清理 |
+| `agent-web-core` | L1 | Node / TS | `1.0.0-beta.6` | `09186d5` | 🧪 本地已提交待发版 | 复用协议 `HitlResolution`/`HitlAction` 与结构化错误提取；修补新 `runId` 状态重置、取消态同步、表单多选/取消载荷、`TaskBoardController` 防旧响应覆写与重连耗尽显式报错 |
+| `agent-plugins` | L2 | Python | `1.0.0b6` | `cc7762c` | 🧪 本地已提交待发版 | 全 8 插件强类型适配；修补安全复核总超时与 HITL 检测、HitlDraft 深拷贝、调度校验、PDF 上下文管理/取消、报告/Excel 参数与工作表名、`camelCase` 摘要、Eval 归并与 Gateway Cluster hash tag |
+| `agent-web-demo` | Demo | Node / Vue 3 | `1.0.0-beta.6` (private) | `1e68022` | 🧪 本地已提交待发版 | 全 7 剧本标准 12 态、`multiSelect`/404 结构化错误与会话隔离；修补切换空会话状态重置、多选面板取消出口、非流式 `cleanContent` 展示与 `/tasks` 会话过滤 |
 
 ### 1.2 当前公网已发布基线（`v1.0.0-beta.4` / `v1.0.0-beta.5`）
 

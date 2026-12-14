@@ -310,6 +310,78 @@
       "expectValid": false,
       "frame": "id: 34\nevent: hitl_request\ndata: {\"seq\": 34, \"requestId\": \"req_bad_opts\", \"kind\": \"clarification\", \"prompt\": \"p\", \"options\": \"bad\"}\n\n",
       "expectedError": "INVALID_JSON_PAYLOAD"
+    },
+    {
+      "id": "valid-hitl-field-default-type",
+      "description": "hitl_request 表单字段省略 fieldType 时，TS 与 Python 双端均解析为默认 \"text\"",
+      "expectValid": true,
+      "frame": "id: 35\nevent: hitl_request\ndata: {\"seq\": 35, \"requestId\": \"req_def_ft\", \"kind\": \"form\", \"prompt\": \"填写参数\", \"options\": [], \"fields\": [{\"name\": \"topic\", \"label\": \"专题\"}]}\n\n",
+      "expectedEvent": "hitl_request",
+      "expectedSeq": 35
+    },
+    {
+      "id": "valid-evidence-table-null-cell",
+      "description": "evidence_table 含 null、0、false、空串单元格时双端及往返均须完整保留",
+      "expectValid": true,
+      "frame": "id: 36\nevent: evidence_table\ndata: {\"seq\": 36, \"tableId\": \"tbl_null\", \"title\": \"核查明细\", \"columns\": [\"指标\", \"数值\", \"达标\", \"备注\"], \"rows\": [[\"营收\", 0, false, null], [\"\", null, true, \"\"]], \"totalRows\": 2}\n\n",
+      "expectedEvent": "evidence_table",
+      "expectedSeq": 36
+    },
+    {
+      "id": "invalid-seq-zero",
+      "description": "seq 为 0 时必须被双端以 MISSING_SEQ 拒绝",
+      "expectValid": false,
+      "frame": "id: 37\nevent: content_delta\ndata: {\"seq\": 0, \"delta\": \"hi\"}\n\n",
+      "expectedError": "MISSING_SEQ"
+    },
+    {
+      "id": "invalid-seq-bool",
+      "description": "seq 为布尔 true 时必须被双端以 MISSING_SEQ 拒绝（防止 True == 1）",
+      "expectValid": false,
+      "frame": "id: 38\nevent: content_delta\ndata: {\"seq\": true, \"delta\": \"hi\"}\n\n",
+      "expectedError": "MISSING_SEQ"
+    },
+    {
+      "id": "invalid-async-progress-over-100",
+      "description": "async_task_updated.progressPct 超出 0..100 范围必须被双端拒绝",
+      "expectValid": false,
+      "frame": "id: 39\nevent: async_task_updated\ndata: {\"seq\": 39, \"taskUid\": \"tsk_1\", \"status\": \"running\", \"progressPct\": 101}\n\n",
+      "expectedError": "INVALID_JSON_PAYLOAD"
+    },
+    {
+      "id": "invalid-async-pending-status",
+      "description": "async_task_updated.status 使用已废弃 pending 必须被双端拒绝",
+      "expectValid": false,
+      "frame": "id: 40\nevent: async_task_updated\ndata: {\"seq\": 40, \"taskUid\": \"tsk_2\", \"status\": \"pending\"}\n\n",
+      "expectedError": "INVALID_JSON_PAYLOAD"
+    },
+    {
+      "id": "invalid-step-retry-attempt-zero",
+      "description": "step_retry.attempt 为 0 必须被双端拒绝",
+      "expectValid": false,
+      "frame": "id: 41\nevent: step_retry\ndata: {\"seq\": 41, \"stepId\": \"s1\", \"toolName\": \"q\", \"attempt\": 0, \"reason\": \"timeout\"}\n\n",
+      "expectedError": "INVALID_JSON_PAYLOAD"
+    },
+    {
+      "id": "invalid-done-finish-reason",
+      "description": "done.finishReason 为非法枚举值必须被双端拒绝",
+      "expectValid": false,
+      "frame": "id: 42\nevent: done\ndata: {\"seq\": 42, \"finishReason\": \"bogus\"}\n\n",
+      "expectedError": "INVALID_JSON_PAYLOAD"
+    },
+    {
+      "id": "invalid-hitl-field-snake-case",
+      "description": "hitl_request 嵌套 fields[] 出现 snake_case 键名必须被双端拒绝",
+      "expectValid": false,
+      "frame": "id: 43\nevent: hitl_request\ndata: {\"seq\": 43, \"requestId\": \"r_snake\", \"kind\": \"form\", \"prompt\": \"p\", \"fields\": [{\"name\": \"f\", \"label\": \"l\", \"field_type\": \"text\"}]}\n\n",
+      "expectedError": "INVALID_JSON_PAYLOAD"
+    },
+    {
+      "id": "invalid-async-artifact-snake-case",
+      "description": "async_task_updated 嵌套 artifact 出现 snake_case 键名必须被双端拒绝",
+      "expectValid": false,
+      "frame": "id: 44\nevent: async_task_updated\ndata: {\"seq\": 44, \"taskUid\": \"t_snake\", \"status\": \"succeeded\", \"artifact\": {\"artifactUid\": \"a1\", \"filename\": \"f.pdf\", \"mime_type\": \"application/pdf\", \"sizeBytes\": 10, \"storageKey\": \"k\"}}\n\n",
+      "expectedError": "INVALID_JSON_PAYLOAD"
     }
   ]
 }

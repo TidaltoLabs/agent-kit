@@ -117,10 +117,10 @@ function collectPackageFiles(repoDir) {
 }
 
 /**
- * 轻量解析 Python pyproject.toml 中 `[project]` 段的 name、version 与 tidaltolabs-* 依赖。
+ * 轻量解析 Python pyproject.toml 中 `[project]` 与 `[project.optional-dependencies]` 的包名、版本与依赖。
  *
  * @param {string} pyprojectPath - pyproject.toml 文件路径
- * @returns {{ name: string, version: string, dependencies: string[] } | null} 解析结果
+ * @returns {{ name: string, version: string, dependencies: string[], optionalDependencies: Array<{ group: string, deps: string[] }> } | null} 解析结果
  */
 function parsePyprojectManifest(pyprojectPath) {
   if (!existsSync(pyprojectPath)) return null;
@@ -141,10 +141,25 @@ function parsePyprojectManifest(pyprojectPath) {
     }
   }
 
+  const optionalDependencies = [];
+  const optSectionMatch = /(?:^|\n)\[project\.optional-dependencies\]\s*\n([\s\S]*?)(?=\n\[|$)/.exec(content);
+  if (optSectionMatch) {
+    const optBlock = optSectionMatch[1];
+    for (const grpMatch of optBlock.matchAll(/^([a-zA-Z0-9_-]+)\s*=\s*\[([\s\S]*?)\]/gm)) {
+      const group = grpMatch[1].trim();
+      const deps = [];
+      for (const itemMatch of grpMatch[2].matchAll(/["']([^"']+)["']/g)) {
+        deps.push(itemMatch[1].trim());
+      }
+      optionalDependencies.push({ group, deps });
+    }
+  }
+
   return {
     name: nameMatch[1].trim(),
     version: verMatch[1].trim(),
-    dependencies
+    dependencies,
+    optionalDependencies
   };
 }
 
@@ -212,23 +227,46 @@ function evaluatePySpec(spec, latest) {
   if (!latest) return "未在总仓找到";
   const cleanSpec = String(spec).trim();
   if (cleanSpec === "*" || cleanSpec === latest) return "对齐";
-  const reqVer = parseSemver(cleanSpec);
   const curVer = parseSemver(latest);
-  if (!reqVer || !curVer) return "需人工核对";
-  const cmp = compareParsedSemver(curVer, reqVer);
-  if (cleanSpec.startsWith("==")) {
-    return cmp === 0 ? "对齐" : "版本滞后";
+  if (!curVer) return "需人工核对";
+
+  const clauses = cleanSpec.split(",").map((s) => s.trim()).filter(Boolean);
+  if (clauses.length === 0) return "需人工核对";
+
+  let exactMatch = false;
+  let lowerExact = false;
+
+  for (const clause of clauses) {
+    const opMatch = /^(>=|<=|==|!=|~=|>|<)\s*(.+)$/.exec(clause);
+    const op = opMatch ? opMatch[1] : "==";
+    const rawVer = opMatch ? opMatch[2].trim() : clause;
+    const reqVer = parseSemver(rawVer);
+    if (!reqVer) return "需人工核对";
+
+    const cmp = compareParsedSemver(curVer, reqVer);
+    if (op === "==") {
+      if (cmp !== 0) return "版本滞后";
+      exactMatch = true;
+    } else if (op === "!=") {
+      if (cmp === 0) return "版本滞后";
+    } else if (op === ">=") {
+      if (cmp < 0) return "版本滞后";
+      if (cmp === 0) lowerExact = true;
+    } else if (op === ">") {
+      if (cmp <= 0) return "版本滞后";
+    } else if (op === "<=") {
+      if (cmp > 0) return "版本滞后";
+    } else if (op === "<") {
+      if (cmp >= 0) return "版本滞后";
+    } else if (op === "~=") {
+      const compat = curVer.major === reqVer.major && curVer.minor === reqVer.minor && cmp >= 0;
+      if (!compat) return "版本滞后";
+      if (cmp === 0) lowerExact = true;
+    }
   }
-  if (cleanSpec.startsWith(">=")) {
-    if (cmp < 0) return "版本滞后";
-    return cmp === 0 ? "对齐" : "兼容但非最新";
-  }
-  if (cleanSpec.startsWith("~=")) {
-    const compat = curVer.major === reqVer.major && curVer.minor === reqVer.minor && cmp >= 0;
-    if (!compat) return "版本滞后";
-    return cmp === 0 ? "对齐" : "兼容但非最新";
-  }
-  return "需人工核对";
+
+  if (exactMatch || lowerExact) return "对齐";
+  return "兼容但非最新";
 }
 
 for (const { repo, pkg } of manifests) {
@@ -253,23 +291,32 @@ for (const { repo, pkg } of manifests) {
 }
 
 for (const { repo, pyPkg } of pyManifests) {
-  for (const depSpec of pyPkg.dependencies) {
-    const m = /^(tidaltolabs-[a-z0-9-]+)\s*(.*)$/i.exec(depSpec);
-    if (!m) continue;
-    const depName = m[1];
-    const spec = m[2].trim() || "*";
-    const isSibling = SIBLING_ECOSYSTEM_RE.test(depName);
-    const latest = publishedPyMap.get(depName) ?? null;
-    const status = isSibling ? "跨生态(markdown-kit)" : evaluatePySpec(spec, latest);
-    crossRepoDeps.push({
-      consumerRepo: repo,
-      consumerPkg: pyPkg.name,
-      field: "dependencies",
-      targetPkg: depName,
-      declaredSpec: spec,
-      ecosystemVersion: isSibling ? "markdown-kit" : (latest ?? "-"),
-      status
-    });
+  const groups = [
+    { field: "dependencies", deps: pyPkg.dependencies },
+    ...pyPkg.optionalDependencies.map((opt) => ({
+      field: `optional-dependencies.${opt.group}`,
+      deps: opt.deps
+    }))
+  ];
+  for (const { field, deps } of groups) {
+    for (const depSpec of deps) {
+      const m = /^(tidaltolabs-[a-z0-9-]+)\s*(.*)$/i.exec(depSpec);
+      if (!m) continue;
+      const depName = m[1];
+      const spec = m[2].trim() || "*";
+      const isSibling = SIBLING_ECOSYSTEM_RE.test(depName);
+      const latest = publishedPyMap.get(depName) ?? null;
+      const status = isSibling ? "跨生态(markdown-kit)" : evaluatePySpec(spec, latest);
+      crossRepoDeps.push({
+        consumerRepo: repo,
+        consumerPkg: pyPkg.name,
+        field,
+        targetPkg: depName,
+        declaredSpec: spec,
+        ecosystemVersion: isSibling ? "markdown-kit" : (latest ?? "-"),
+        status
+      });
+    }
   }
 }
 
