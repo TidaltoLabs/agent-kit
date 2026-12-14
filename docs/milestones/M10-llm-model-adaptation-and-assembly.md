@@ -112,6 +112,6 @@ related:
 
 ## 九、验收记录
 
-- `agent-llm` 本仓校验（2026-12-14）：`uv run --extra dev ruff check .` 通过、`uv run --extra dev mypy src tests`（33 个源文件）零错通过、`uv run --extra dev pytest --cov=tidaltolabs.agent_llm --cov-fail-under=85 -q` **45 passed**，总覆盖率 **89.11%**（`pyproject.toml`、`__init__.py`、`uv.lock`、`CHANGELOG.md` 已同步至 `1.0.0b5` / `Unreleased`）；
-- 下游 `agent-core` 零退化回归：`cd repos/agent-core && uv run --with-editable /Volumes/Projects/agent-kit/repos/agent-llm --extra dev pytest -q` **48 passed**，工作区保持干净；
-- 独立代码审查与复审状态：独立只读子代理首轮审查发现 0 P0 / 1 P1 / 5 P2，修复并补齐回归用例后，原审查子代理完成逐行复审与门禁实测，最终达成 **0 P0 / 0 P1 / 0 遗留**（仅本地提交，暂不打 tag、不发版）。
+- `agent-llm` 本仓校验（2026-12-14）：`uv run --extra dev ruff check .` 通过、`uv run --extra dev mypy src tests`（33 个源文件）零错通过、`uv run --extra dev pytest --cov=tidaltolabs.agent_llm --cov-fail-under=85 -q` **46 passed**，总覆盖率 **89.86%**（`pyproject.toml`、`__init__.py`、`uv.lock`、`CHANGELOG.md` 已同步至 `1.0.0b5` / `Unreleased`）；
+- 下游 `agent-core` 零退化回归：`cd repos/agent-core && uv run --with-editable /Volumes/Projects/agent-kit/repos/agent-llm --extra dev pytest -q` **53 passed** 零退化通过；
+- 独立与深度代码审查及补全状态：先后完成两轮审查，最终针对深度审查指出的 **4 P1 + 5 P2**（URL 尾斜杠与 Anthropic `/v1` 消重、末尾 `thinking` 块跳过 `cache_control`、Gemini 文本级 `thoughtSignature` 往返闭环、动态 `override_slot` 诊断识别、无来源签名剥离、Azure 构造校验、网关硬约束、`map_httpx_errors` / `parse_json_object` 去重与流式盲区补测）全部修补并闭环验证，**0 P0 / 0 P1 / 0 遗留**（仅本地提交，暂不打 tag、不发版）。

@@ -21,6 +21,7 @@ updated: 2026-12-14
 | [M08](M08-l2-plugins-safety-and-multi-round-hitl.md) | L2 官方插件加固、安全阀适配与 Excel/Report 多轮 HITL 确认底座 | `1.0.0b4` | ✅ | `M06`, `M07` | **beta.4 · Wave 3** | 落地 `hitl_confirm` + Excel/Report 多轮确认（防卡死自定义输入）、报告阶段解耦、`safety` 抗绕过与 `gateway`/`eval` 闭环 |
 | [M09](M09-demo-full-review-and-beta4-release.md) | 样板对齐、全仓终局交叉审查与 `v1.0.0-beta.4` 拓扑发版 | `v1.0.0-beta.4` | ✅ | `M06`–`M08` | **beta.4 · Wave 4** | 对齐 `agent-web-demo` 多轮 HITL 样板、完成全仓终局交叉审查与复审并拓扑发布 `v1.0.0-beta.4` |
 | [M10](M10-llm-model-adaptation-and-assembly.md) | `agent-llm` 多模型/多协议适配组装与无损切换升级 | `1.0.0b5`（暂不发版） | 🧪 | `v1.0.0-beta.4` | **beta.5 · Wave 1** | 落地「网关预设 × 能力四层叠加 × 五步统一装配」与四大协议双向标准化及原生兜底，本地升版待 `beta.5` 统一发布 |
+| [M11](M11-subagent-prefix-cache-and-excel-export-extensions.md) | Subagent 前缀缓存复用与 Excel/HITL 通用扩展点内收 | `1.0.0b5`（暂不发版） | 🧪 | `v1.0.0-beta.4` | **beta.5 · Wave 2** | 落地 `SubagentRunner` 静态前缀复用/防递归钩子/产物收集器，以及 Excel ET 捕获与快车道守卫 + HITL LT `draft_inspector` 自纠偏扩展点 |
 
 > 状态约定：⏳ 未开工 / 🔄 进行中 / 🧪 编码与 E2E 已实测（待终审发版） / ✅ 已验收
 
