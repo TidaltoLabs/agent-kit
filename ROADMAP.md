@@ -2,7 +2,7 @@
 title: TidaltoLabs Agent Kit 演进路线图
 type: roadmap
 status: active
-updated: 2026-12-13
+updated: 2026-12-14
 ---
 
 # TidaltoLabs Agent Kit 演进路线图
@@ -19,15 +19,16 @@ updated: 2026-12-13
 | **`v1.0.0-beta.2`** | **真 LT 状态机闭环与全生态版本统一加固**：重构内核为表驱动 `PhaseHandler` + `ALLOWED_TRANSITIONS`、打通 `phase_changed` 实时流式观测、完成 LT/接缝终局收口与 `safe-sql` 全仓统一版本至 `1.0.0b2`、对齐 `agent-web-demo` | PyPI `1.0.0b2`（全 6 包含 `safe-sql`）<br>npm `beta` tag `1.0.0-beta.2`（不覆写 `0.5.x` `latest`）<br>`agent-web-demo` 升级对齐参考基线 | ✅ 已发布基线 |
 | **`v1.0.0-beta.3`** | **PyPI Provenance 全量修复与 CI 烟雾防缓存加固**：全 6 Python 仓显式启用 `attestations: true`（消除 PyPI `Loss of provenance`），`Smoke test wheel` 增加 `--refresh`，全生态同步发布并完成 6 包 PEP 420 共存核验 | PyPI `1.0.0b3`（全 6 包 Provenance OK / HTTP 200）<br>npm `beta` tag `1.0.0-beta.3`（不覆写 `0.5.x` `latest`）<br>`agent-web-demo` 对齐 `1.0.0-beta.3` | ✅ 已发布基线 |
 | **`v1.0.0-beta.4`** | **全生态生产实证加固（12 P0 + 7 P1）、安全阀适配与可自定义输入多轮 HITL 确认底座**：反哺修补全 7 发包仓实证缺陷，新增通用 `hitl_confirm` 与 Excel/Report 多轮确认积木（强制自定义输入防卡死），补齐企业宿主扩展钩子并完成全仓终局交叉复审 | PyPI `1.0.0b4`（全 6 包 Provenance OK / HTTP 200）<br>npm `beta` tag `1.0.0-beta.4`（不覆写 `0.5.x` `latest`）<br>`agent-web-demo` 对齐 `1.0.0-beta.4` | ✅ 已发布基线（`M06`–`M09`） |
-| **`v1.0.0` GA** | 下游宿主（如 `big-data-project` `M14`、`huanxi-menagement`）完成 `beta.4` 联合联调并移除兼容垫片后，全生态切正 | PyPI 正式版 `1.0.0`<br>npm `latest` tag 切正至 `1.0.0` | ⏳ 规划中（依赖 `M09` 与下游验收） |
+| **`v1.0.0-beta.5`** | **`agent-llm` 多模型/多协议适配组装与无损切换专项（并预留 `beta.5` 后续其他包更新）**：建立 `ProviderPresetRegistry` × `ModelCapabilityRegistry` 双表四层叠加、五步统一装配管线、国内外主流模型矩阵、未知模型纯协议兜底、四大协议双向标准化与干跑排障，先在本地开发升版，待后续与其他包一起统一拓扑发版 | 本地开发基线 `1.0.0b5`（`agent-llm` 暂不打 tag、不发 PyPI，后续跟随 `beta.5` 统一发布） | 🧪 本地已实测（`M10` 待发版） |
+| **`v1.0.0` GA** | 下游宿主（如 `big-data-project` `M14`、`huanxi-menagement`）完成 `beta.4` / `beta.5` 联合联调并移除兼容垫片后，全生态切正 | PyPI 正式版 `1.0.0`<br>npm `latest` tag 切正至 `1.0.0` | ⏳ 规划中（依赖 `M09` / `M10` 与下游验收） |
 
 > 覆盖率门禁与代码规范以总仓及各子仓 [AGENTS.md](AGENTS.md) 为唯一权威标准，本路线图不重复定义数字阈值。
 
 ---
 
-## 二、已落定核心架构决策（`D01`–`D06`）
+## 二、已落定核心架构决策（`D01`–`D09`）
 
-以下决策由架构评审拍板固化，作为 [A01 真 LT 状态机架构规格](docs/architecture/A01-true-lt-state-machine.md)（`M01`–`M05`）与 [A02 `v1.0.0-beta.4` 生产加固与多轮 HITL 规格](docs/architecture/A02-beta4-hardening-and-multi-round-hitl.md)（`M06`–`M09`）的上游强制输入：
+以下决策由架构评审拍板固化，作为 [A01 真 LT 状态机架构规格](docs/architecture/A01-true-lt-state-machine.md)（`M01`–`M05`）、[A02 `v1.0.0-beta.4` 生产加固与多轮 HITL 规格](docs/architecture/A02-beta4-hardening-and-multi-round-hitl.md)（`M06`–`M09`）与 [A03 `agent-llm` 多模型/多协议适配组装规格](docs/architecture/A03-llm-model-adaptation-and-assembly.md)（`M10`）的上游强制输入：
 
 | 编号 | 决策事项 | 拍板决定 | 放弃的备选方案 | 承担的代价与约束 |
 | --- | --- | --- | --- | --- |
@@ -37,10 +38,13 @@ updated: 2026-12-13
 | **D04** | HITL 反馈防卡死自定义输入契约 | **所有需要反馈的 HITL 统一标配自定义输入出口**（`HitlRequestPayload.allow_custom_input=True` + `HitlFormField.allow_custom` + `HitlResolution.action/custom_input`） | 仅提供封闭预设选项，无匹配项时用户只能重新发问或被卡死 | 协议与双端夹具同步扩展，所有前端卡片需同时渲染预设项与自定义输入出口 |
 | **D05** | Excel / Report 多轮 HITL 确认双层解耦 | **在 `agent-plugins` 抽象 `HitlDraftStore` + `MultiRoundHitlConfirmHook` + Excel/Report 专用确认 Spec，经 `BeforeToolHook`/`TurnRouterHook` 实现零新静态工具与签批直通 0 LLM 推理** | 新增独立规划工具导致主循环 `tools` Schema 膨胀或破坏宿主 KV 前缀缓存 | 宿主按需实现持久化草案 Store（如 Redis TTL）并严格隔离敏感 SQL/票据于服务端 |
 | **D06** | 深度报告阶段容错解耦与签批大纲直通 | **`DeepReportExecutor` 拆分 `plan_fallback_on_error=True` 与 `draft_fallback_on_error=False`，支持 `locked_outline` 跳过 Stage A 与 `post_process_markdown`** | 单一 `allow_fallback_on_error` 绑死全流程，造成 Stage A 超时炸单或 Stage D 静默假报告 | 保留旧参数向后兼容，新增阶段级容错与后处理扩展点 |
+| **D07** | `agent-llm` 多模型适配与网关差异收敛架构 | **采用「双正交注册表（`ProviderPresetRegistry` × `ModelCapabilityRegistry`）+ 四层确定性叠加 + 声明式 `Compat` 主干 + 纯函数 `RequestTransform` 微钩子」**，未命中特化自动走对应 Wire 协议原生兜底 | 照搬 LiteLLM 170 子类重继承树、新建第三套平行模型表，或引入 `zcode` CEL 表达式引擎 | 需将 `ModelCapabilityRegistry` 扩展支持 `provider_preset` 与 `compat`/`transform_names` 字段并保持旧 API 全兼容 |
+| **D08** | 跨模型不兼容请求参数治理策略 | **分级处理 + 默认 `"warn"` 裁剪并记录 `diagnostics`**：传输/采样兼容参数可按 `warn`/`drop`/`raise` 裁剪或改写；强契约参数（`tools`/`response_format`/`tool_choice`）优先等价翻译，严禁静默丢弃 | 类似 LiteLLM 默认 `drop_params=True` 对所有字段静默吞没，或一律直接报 400 阻断切换 | 兼容所有消费方调用方式，日志与响应 `diagnostics` 明确记录每一次改写与裁剪 |
+| **D09** | 主流协议双向标准化与切换心智 | **统一 `openai-completions`/`openai-responses`/`anthropic-messages`/`google-genai` 接入五步装配管线**，内建同模型签名/同轮 `reasoning_content` 重放与异构切换安全剥离，暴露 `normalized_finish_reason` 与 `to_assistant_message()` | 仅改造 `openai-completions` 而放任其余三协议各自为政，或把签名清洗完全推给消费方手工调用 | 保留旧 `finish_reason` 原值兼容现有测试，通过新增属性与便携方法渐进提供标准化语义 |
 
 ---
 
-## 三、里程碑总表（`v1.0.0-beta.2` & `v1.0.0-beta.4`）
+## 三、里程碑总表（`v1.0.0-beta.2`、`v1.0.0-beta.4` & `v1.0.0-beta.5`）
 
 | 编号 | 名称 | 目标版本 | 涉及子仓 | 依赖 | 并行批次 | 一句话目标（可演示 / 可度量） | 状态 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -53,6 +57,7 @@ updated: 2026-12-13
 | [M07](docs/milestones/M07-l1-lt-and-web-hardening.md) | L1 LT 内核、运行时可靠性与无头前端全面加固 | `1.0.0b4` / `1.0.0-beta.4` | `agent-core`<br>`agent-runtime`<br>`agent-web-core` | `M06` | **beta.4 · Wave 2** | 守护 KV 缓存与终态观测、修复 Broker 锁泄漏/409 竞态与无头前端真实断流续流、双端归约对齐与企业钩子 | ✅ 已验收发布 |
 | [M08](docs/milestones/M08-l2-plugins-safety-and-multi-round-hitl.md) | L2 官方插件加固、安全阀适配与 Excel/Report 多轮 HITL 确认底座 | `1.0.0b4` | `agent-plugins` | `M06`, `M07` | **beta.4 · Wave 3** | 落地通用 `hitl_confirm` + Excel/Report 多轮确认（强制自定义输入出口）、报告阶段容错解耦、`safety` 抗绕过与 `gateway`/`eval` 闭环 | ✅ 已验收发布 |
 | [M09](docs/milestones/M09-demo-full-review-and-beta4-release.md) | 样板对齐、全仓终局交叉审查与 `v1.0.0-beta.4` 拓扑发版 | `v1.0.0-beta.4` | `agent-web-demo`<br>`agent-kit` | `M06`–`M08` | **beta.4 · Wave 4** | 对齐 `agent-web-demo` 多轮 HITL 样板，完成全仓终局交叉审查+修复+复审并拓扑发布 `v1.0.0-beta.4` | ✅ 已验收发布 |
+| [M10](docs/milestones/M10-llm-model-adaptation-and-assembly.md) | `agent-llm` 多模型/多协议适配组装与无损切换升级 | `1.0.0b5`<br>（暂不发版） | `agent-llm` | `v1.0.0-beta.4` | **beta.5 · Wave 1** | 落地 `ProviderPresetRegistry` × `ModelCapabilityRegistry` 四层叠加、五步统一装配与四大协议双向标准化，本地升版待 `beta.5` 统一发布 | 🧪 本地已实测 |
 
 ---
 

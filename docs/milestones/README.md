@@ -2,12 +2,12 @@
 title: 里程碑索引
 type: milestone-index
 status: active
-updated: 2026-12-13
+updated: 2026-12-14
 ---
 
 # 里程碑索引
 
-> 目录级导航。里程碑与版本号映射的**唯一权威**在 [ROADMAP.md](../../ROADMAP.md)，上游约束依据在 [A01 真 LT 状态机架构规格](../architecture/A01-true-lt-state-machine.md) 与 [A02 beta.4 加固与多轮 HITL 规格](../architecture/A02-beta4-hardening-and-multi-round-hitl.md)。
+> 目录级导航。里程碑与版本号映射的**唯一权威**在 [ROADMAP.md](../../ROADMAP.md)，上游约束依据在 [A01 真 LT 状态机架构规格](../architecture/A01-true-lt-state-machine.md)、[A02 beta.4 加固与多轮 HITL 规格](../architecture/A02-beta4-hardening-and-multi-round-hitl.md) 与 [A03 多模型适配组装规格](../architecture/A03-llm-model-adaptation-and-assembly.md)。
 
 | 编号 | 名称 | 目标版本 | 状态 | 依赖 | 并行批次 | 一句话目标 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -20,6 +20,7 @@ updated: 2026-12-13
 | [M07](M07-l1-lt-and-web-hardening.md) | L1 LT 内核、运行时可靠性与无头前端全面加固 | `1.0.0b4` / `1.0.0-beta.4` | ✅ | `M06` | **beta.4 · Wave 2** | 守护 KV 缓存与终态观测、修复 Broker 锁泄漏/409 竞态与无头前端真实断流续流、双端归约对齐与企业钩子 |
 | [M08](M08-l2-plugins-safety-and-multi-round-hitl.md) | L2 官方插件加固、安全阀适配与 Excel/Report 多轮 HITL 确认底座 | `1.0.0b4` | ✅ | `M06`, `M07` | **beta.4 · Wave 3** | 落地 `hitl_confirm` + Excel/Report 多轮确认（防卡死自定义输入）、报告阶段解耦、`safety` 抗绕过与 `gateway`/`eval` 闭环 |
 | [M09](M09-demo-full-review-and-beta4-release.md) | 样板对齐、全仓终局交叉审查与 `v1.0.0-beta.4` 拓扑发版 | `v1.0.0-beta.4` | ✅ | `M06`–`M08` | **beta.4 · Wave 4** | 对齐 `agent-web-demo` 多轮 HITL 样板、完成全仓终局交叉审查与复审并拓扑发布 `v1.0.0-beta.4` |
+| [M10](M10-llm-model-adaptation-and-assembly.md) | `agent-llm` 多模型/多协议适配组装与无损切换升级 | `1.0.0b5`（暂不发版） | 🧪 | `v1.0.0-beta.4` | **beta.5 · Wave 1** | 落地「网关预设 × 能力四层叠加 × 五步统一装配」与四大协议双向标准化及原生兜底，本地升版待 `beta.5` 统一发布 |
 
 > 状态约定：⏳ 未开工 / 🔄 进行中 / 🧪 编码与 E2E 已实测（待终审发版） / ✅ 已验收
 

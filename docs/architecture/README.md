@@ -2,12 +2,12 @@
 title: 架构文档索引
 type: architecture-index
 status: active
-updated: 2026-12-13
+updated: 2026-12-14
 ---
 
 # 架构文档索引
 
-本目录沉淀 `TidaltoLabs/agent-kit` 的全局架构规格与跨包强制约束（`A<N>` 与 `C<NN>` 编号体系），供各子仓重构及工程里程碑（`M01`–`M09`）直接引用校验。
+本目录沉淀 `TidaltoLabs/agent-kit` 的全局架构规格与跨包强制约束（`A<N>` 与 `C<NN>` 编号体系），供各子仓重构及工程里程碑（`M01`–`M10`）直接引用校验。
 
 ---
 
@@ -17,6 +17,7 @@ updated: 2026-12-13
 | --- | --- | --- | --- | --- |
 | **A01** | 真 LT（水平触发）状态机与全生态加固架构规格 | `v1.0.0-beta.2` 的表驱动 LT 控制平面、12 态状态机、19 类 SSE 事件、Schema v2 DDL 及跨仓不可违背约束长什么样 | `calibrated-v2` | [A01-true-lt-state-machine.md](A01-true-lt-state-machine.md) |
 | **A02** | `v1.0.0-beta.4` 全生态生产加固、安全阀适配与多轮 HITL 确认架构规格 | `v1.0.0-beta.4` 如何修补 12 P0 + 7 P1 实证缺陷、适配企业安全阀，并落地带强制自定义输入出口的多轮 HITL 确认流 | `active` | [A02-beta4-hardening-and-multi-round-hitl.md](A02-beta4-hardening-and-multi-round-hitl.md) |
+| **A03** | `agent-llm` 多模型/多协议适配组装与无损切换架构规格 | 如何通过双正交注册表、四层叠加、五步统一装配与四大协议双向标准化，实现「特化组装 + 原生兜底」与无损切模 | `active` | [A03-llm-model-adaptation-and-assembly.md](A03-llm-model-adaptation-and-assembly.md) |
 
 > 历史底层分包规格同步保留在 [docs/specs/](../specs/01-agent-protocol.md) 与 [docs/SEAMS.md](../SEAMS.md)，已完成与 `v1.0.0-beta.2` 编码实际的对齐校准。
 
@@ -43,7 +44,7 @@ flowchart LR
 
 ---
 
-## 三、全局约束索引（`C01`–`C26`）
+## 三、全局约束索引（`C01`–`C33`）
 
 > 规则：`C<NN>` 一旦分配不得改变语义；下游里程碑引用约束号时以此表及 `A01` 为唯一权威。
 
@@ -75,3 +76,10 @@ flowchart LR
 | `C24` | **运行时 Broker 原子锁回滚、CAS 终态与非阻塞收口**：`RedisRawStreamBroker` 启动回滚锁/先清锁再发终态/`RunNotFoundError`、`service.py` 异步摘要与准确计数、`TaskLedgerStore` 终态 CAS | 客观 / 工程 | `A02` |
 | `C25` | **无头前端真实断流续流、双端归约对齐与企业扩展**：`AgentClient` 捕获读流网络错+透传 `credentials`+`unwrapResponse`/`endpoints`、`reduceTurnFrame` 终态收敛与归一化、修复控制器竞态 | 客观 / 工程 | `A02` |
 | `C26` | **安全闸抗绕过、插件并发与评测追踪闭环**：`safety` `NFKD+casefold`/重叠滑窗/超时/`modes`、`gateway` 幂等与信号量清理、`excel` 异步化、`eval` `main_only`/`reply_sha256` | 工程 | `A02` |
+| `C27` | **双正交注册表与四层叠加**：仅 `ProviderPresetRegistry` 与 `ModelCapabilityRegistry`（`协议基线 -> 通用模型 -> 网关×模型特化 -> ModelSpec 覆写`），禁建第三套模型表 | 工程 | `D07` + `A03` |
+| `C28` | **声明式 Compat 主干与纯协议兜底**：95% 靠声明式画像 + 5% 纯函数微钩子；未命中特化的未知/私有模型自动走纯标准协议组装，禁注私有字段 | 工程 | `D07` + `A03` |
+| `C29` | **分级参数治理**：支持 `warn`/`drop`/`raise`（默认 `warn` 记录诊断），强契约参数（`tools`/`response_format`/`tool_choice`）优先等价翻译，严禁静默丢弃 | 客观 / 工程 | `D08` + `A03` |
+| `C30` | **四大主流协议双向标准化**：`openai-completions`/`openai-responses`/`anthropic-messages`/`google-genai` 统一五步装配、`normalized_finish_reason`、签名提取与 `StreamError`/JSON 容错 | 客观 / 工程 | `D09` + `A03` |
+| `C31` | **跨模型切换心智与签名重放安全**：同模型无损回放 `thinking.signature`/`thoughtSignature` 与同轮 `reasoning_content`；跨轮/异构切换自动剥离并记诊断 | 客观 / 工程 | `D09` + `A03` |
+| `C32` | **国内外主流模型与网关矩阵（守 `C21`）**：内置 CN/Intl 主流型号与网关（区分 Qwen vLLM vs DashScope），通用 `qwen` 坚守 `qwen_chat_template` + `reasoning_content` 与 32K 兜底 | 客观 / 工程 | `C21` + `A03` |
+| `C33` | **干跑组装与排障自证**：提供 `assemble_chat_request()` 与 `LlmRouter.explain_model()` 零网络开销输出最终载荷、命中链与诊断 | 工程 | `A03` |
