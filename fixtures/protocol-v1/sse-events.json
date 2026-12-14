@@ -288,6 +288,28 @@
       "expectValid": false,
       "frame": "id: 31\nevent: hitl_request\ndata: {\"seq\": 31, \"requestId\": \"req_bad\", \"kind\": \"form\", \"prompt\": \"p\", \"allowCustomInput\": \"true\"}\n\n",
       "expectedError": "INVALID_JSON_PAYLOAD"
+    },
+    {
+      "id": "valid-done-telemetry-b6",
+      "description": "done 帧携带 b6 统一 telemetry（含 breakerTrippedScopes/modelSlot/providerId/routedPacks）必须被双端接受",
+      "expectValid": true,
+      "frame": "id: 32\nevent: done\ndata: {\"seq\": 32, \"finishReason\": \"stop\", \"telemetry\": {\"system1Ready\": true, \"guardVerdict\": \"allow\", \"guardSource\": \"decision_model\", \"guardLatencyMs\": 14, \"modelSlot\": \"chat.main\", \"providerId\": \"p_main\", \"llmCalls\": 2, \"fastLaneRoute\": \"direct_report\", \"routedPacks\": [\"report\"], \"compactedLayers\": [], \"breakerTrippedScopes\": [\"scope_a\"]}}\n\n",
+      "expectedEvent": "done",
+      "expectedSeq": 32
+    },
+    {
+      "id": "invalid-wire-snake-case",
+      "description": "SSE wire 禁止退回 snake_case 字段（hitl_request 携带 request_id）必须被双端拒绝",
+      "expectValid": false,
+      "frame": "id: 33\nevent: hitl_request\ndata: {\"seq\": 33, \"request_id\": \"r1\", \"kind\": \"approval\", \"prompt\": \"p\"}\n\n",
+      "expectedError": "INVALID_JSON_PAYLOAD"
+    },
+    {
+      "id": "invalid-hitl-nonarray-options",
+      "description": "hitl_request.options 为非数组字符串时必须被双端拒绝",
+      "expectValid": false,
+      "frame": "id: 34\nevent: hitl_request\ndata: {\"seq\": 34, \"requestId\": \"req_bad_opts\", \"kind\": \"clarification\", \"prompt\": \"p\", \"options\": \"bad\"}\n\n",
+      "expectedError": "INVALID_JSON_PAYLOAD"
     }
   ]
 }

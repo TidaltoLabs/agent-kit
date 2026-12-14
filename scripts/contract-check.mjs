@@ -127,7 +127,13 @@ function validateFixtureFrame(raw) {
     return { ok: false, event: eventName, seq: payload.seq, error: "INVALID_JSON_PAYLOAD" };
   }
   if (eventName === "hitl_request") {
-    for (const flagKey of ["allowCustomInput"]) {
+    if (typeof payload.requestId !== "string" || payload.requestId.trim() === "") {
+      return { ok: false, event: eventName, seq: payload.seq, error: "INVALID_JSON_PAYLOAD" };
+    }
+    if (payload.options !== undefined && !Array.isArray(payload.options)) {
+      return { ok: false, event: eventName, seq: payload.seq, error: "INVALID_JSON_PAYLOAD" };
+    }
+    for (const flagKey of ["allowCustomInput", "multiSelect"]) {
       if (payload[flagKey] !== undefined && typeof payload[flagKey] !== "boolean") {
         return { ok: false, event: eventName, seq: payload.seq, error: "INVALID_JSON_PAYLOAD" };
       }

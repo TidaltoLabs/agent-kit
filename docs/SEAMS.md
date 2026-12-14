@@ -43,10 +43,10 @@ flowchart LR
 - **载体规范**：`SseEventFrame`（19 类 `ALLOWED_EVENTS`，含第 19 类 `phase_changed`，单调正整数 `seq`）与 `TurnSnapshot`（`TurnPhase` 12 态 + `ALLOWED_TRANSITIONS` + `TransitionRecord` 列表）。
 - **流向闭环**：
   1. `agent-core` 的 `ReconcileLoopKernel`（唯一内核，已于 `v1.0.0-beta.6` 移除过渡门面 `AgentLoopEngine`，8 个非终态表驱动 `PhaseHandler`）基于 `is_allowed_transition` / `validate_transition` 严格推进 12 态 `TurnPhase` 并实时发射 `phase_changed` 帧（含统一 `finalize -> parked_hitl` 收口、`ReconcileResult.requeue` 二趟收敛、`ephemeral_tail_messages` 瞬态投影尾注与主/子代理同构）；由 `ToolSpec.is_hidden_in_ui` 填入 `StepStartPayload.hidden`/`is_meta`；全部 `telemetry` 与 `done.telemetry` 统一采用 `camelCase`。
-  2. `agent-runtime` 的 `AgentSessionService` 通过 `TurnFrameAccumulator` 聚合实时 `phase_changed`（已移除 `raw_broker.py` 与 `snake_case` 兜底，SQLAlchemy DDL 压平为单一 1.0 基线 `AGENT_SCHEMA_LATEST_VERSION = 1`），并在 `_flush_assistant()` 中落盘 12 态 `TurnSnapshot`，同步将 `phase`、`transition_count` 与 `camelCase` 审计字段写入 `TurnAuditRecord`（通过 `DispatchPayloadStore`/`RedisDispatchPayloadStore` 跨 Pod 隔离异步敏感载荷）。
+  2. `agent-runtime` 的 `AgentSessionService` 通过 `TurnFrameAccumulator` 聚合实时 `phase_changed`（已移除 `raw_broker.py` 与 `snake_case` 兜底，SQLAlchemy DDL 压平为单一 1.0 基线 `AGENT_SCHEMA_LATEST_VERSION = 1`），并在 `_flush_assistant()` 中落盘 12 态 `TurnSnapshot`，同步将 `phase`、`transition_count` 与 `camelCase` 审计字段（含 `breakerTrippedScopes`）写入 `TurnAuditRecord`（通过 `DispatchPayloadStore`/`RedisDispatchPayloadStore` 跨 Pod 隔离异步敏感载荷）。
   3. `agent-protocol` 在 `1.0.0-beta.6` 彻底移除 `spaceCode`/`spaceName`/`tables`、`promote_hitl_fields`、8 个旧 `GuardSource` 别名、`TaskStatus="pending"` 与 TS `snake_case` wire shim；双端补齐 `SnapshotStepRecord` 4 字段、`HitlResolution`、`ProtocolErrorCode` 与对称 `StrictInt`/`StrictBool` / JS 整数与布尔强校验；落库模型保留 `PersistedProtocolModel(extra="ignore")`。
-  4. `agent-web-core` 的 `@tidaltolabs/agent-state` 严格仅由第 19 类 `phase_changed`（与 `done`/`error` 终态转换）推进 `TurnViewState.phase` 与 `transitions`（已移除旧 `advancePhaseToActTools`、`telemetry.phase`/`telemetry.transitions` 兜底、`spaceCode`、`snake_case` 与正则 HITL 猜测，直接复用并重导出 `@tidaltolabs/agent-protocol` `HitlResolution`/`HitlAction` 及 `TaskBoardControllerOptions`）；F5 刷新时强制 `afterSeq=0` 回放防丢屏，`getVisibleSteps(state)` 自动过滤 `hidden`/`isMeta` 元工具。
-- **变更锁定**：任何新增事件类型、字段名或错误码，必须同步更新 `agent-protocol`（Python + TS）、总仓 `fixtures/protocol-v1/sse-events.json`，并通过 `pnpm run contract`。
+  4. `agent-web-core` 的 `@tidaltolabs/agent-state` 严格仅由第 19 类 `phase_changed`（与 `done`/`error` 终态转换）推进 `TurnViewState.phase` 与 `transitions`（已移除旧 `advancePhaseToActTools`、`telemetry.phase`/`telemetry.transitions` 兜底、`spaceCode`、`snake_case` 与正则 HITL 猜测，直接复用并重导出 `@tidaltolabs/agent-protocol` `HitlResolution`/`HitlAction` 及 `TaskBoardControllerOptions`）；`TaskBoardController.bindConversation()` 隔离跨会话实时任务帧；F5 刷新时强制 `afterSeq=0` 回放防丢屏，`getVisibleSteps(state)` 自动过滤 `hidden`/`isMeta` 元工具。
+- **变更锁定**：任何新增事件类型、字段名或错误码，必须同步更新 `agent-protocol`（Python + TS）、总仓 `fixtures/protocol-v1/sse-events.json`，并通过 `pnpm run contract`（当前 40/40 用例全通）。
 
 ---
 
@@ -62,7 +62,7 @@ flowchart LR
 
 ### 接缝 3：`agent-core` ↔ `agent-runtime`（无状态内核驱动与有状态持久化边界）
 - **控制反转边界**：`agent-core` 零依赖 Web 框架与数据库驱动，仅提供 `AgentRuntimeApp.run_turn(...)` 异步生成器接口；`agent-runtime` 通过强类型 `AgentContext`（`is_cancelled_fn` 注入 `await ctx.is_cancelled()`、`DispatchPayloadStore`/`RedisDispatchPayloadStore`、`ToolRegistry.add_audit_listener(..., key=...)`）、`before_step` 与 `on_step_persisted` 与内核协作。
-- **REST/SSE 与审计边界**：`agent-runtime` 通过 `fastapi.create_fastapi_router` 暴露标准化 REST/SSE 端点，并通过 `AuditStore`（及 SQLAlchemy 压平后单一 `v1` 8 表模型）沉淀脱敏后的 `TurnAuditRecord` 与 `ToolAuditRecord`。`agent-core.HitlResolution` dataclass 在 Python 内核层保持轻量化（默认 `approved=True`），HTTP 入站由 `agent-runtime` Pydantic 校验层承接向 `agent-protocol.HitlResolution` 语义投影。
+- **REST/SSE 与审计边界**：`agent-runtime` 通过 `fastapi.create_fastapi_router` 暴露标准化 REST/SSE 端点（`HitlResolutionBody` 兼容 `selectedOptionIds` 与可空 `approved`/`action`），并通过 `AuditStore`（及 SQLAlchemy 压平后单一 `v1` 8 表模型）沉淀脱敏后的 `TurnAuditRecord` 与 `ToolAuditRecord`。`agent-core.HitlResolution` dataclass 在 Python 内核层保持轻量化（默认 `approved=True`），HTTP 入站由 `agent-runtime` Pydantic 校验层承接向 `agent-protocol.HitlResolution` 语义投影。
 
 ---
 
@@ -92,12 +92,12 @@ flowchart LR
 ### 接缝 7：`TidaltoLabs/agent-kit` ↔ `TidaltoLabs/markdown-kit`（能力正交边界）
 - **零重复造轮子原则**：图表围栏、结构图校验、流式 Markdown 渲染与分页 PDF 排版完全由 `TidaltoLabs/markdown-kit` 公开包承接：
   - `agent-plugins[report]` 消费 PyPI `tidaltolabs-markdown-echarts` 与 `tidaltolabs-markdown-mermaid`；
-  - `agent-plugins[pdf]` 底层委托 PyPI `tidaltolabs-morphdoc` 并对接 `TidaltoLabs/morphdoc-server` HTTP 服务契约（替代早期的 `paging-pdf` 直连假设）；
+  - `agent-plugins[pdf]` 底层委托 PyPI `tidaltolabs-morphdoc`（`PdfRenderClient.list_themes() -> list[ReportThemeSummary]` 与 16 字段 `PdfRenderRequest` camelCase/snake_case 透传）并对接 `TidaltoLabs/morphdoc-server` HTTP 服务契约（替代早期的 `paging-pdf` 直连假设）；
   - `agent-web-demo` 消费 npm `@tidaltolabs/markdown-stream`、`@tidaltolabs/markdown-mermaid` 与 `@tidaltolabs/table-export`。
 
 ---
 
 ## 三、跨版本演进与兼容性窗口
 
-- **当前 `v1.0.0-beta.6`（RC 预冻结清扫）全生态基线（PyPI `1.0.0b6` / npm `1.0.0-beta.6`）**：全部 8 个子仓已完成 RC 前 API 清旧、强类型化与 `camelCase` 单一真源对齐，通过全量本地隔离测试与三方交叉复审；npm `latest` 安全保留 `0.5.x` 稳定线，`safe-sql` 历史 `0.1.0` 稳定线不受预发布影响。
+- **当前 `v1.0.0-beta.6`（RC 预冻结清扫 + 零基 RC 全量 P0/P1/P2 修补）全生态基线（PyPI `1.0.0b6` / npm `1.0.0-beta.6`）**：全部 8 个子仓已完成 RC 前 API 清旧、强类型化、`camelCase` 单一真源对齐与全链路 P0/P1/P2 接缝加固，通过全量本地隔离测试、40/40 契约夹具校验与三方交叉复审，本地已提交待二次零基深审与发版；npm `latest` 安全保留 `0.5.x` 稳定线，`safe-sql` 历史 `0.1.0` 稳定线不受预发布影响。
 - **转正 `v1.0.0` 条件**：完成 `v1.0.0-beta.6` 全生态拓扑发版且后续 RC 联调稳定后，统一按拓扑顺序推送正式 `v1.0.0` Tag 并切换 npm `latest`。
