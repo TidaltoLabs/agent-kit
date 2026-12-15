@@ -382,6 +382,37 @@
       "expectValid": false,
       "frame": "id: 44\nevent: async_task_updated\ndata: {\"seq\": 44, \"taskUid\": \"t_snake\", \"status\": \"succeeded\", \"artifact\": {\"artifactUid\": \"a1\", \"filename\": \"f.pdf\", \"mime_type\": \"application/pdf\", \"sizeBytes\": 10, \"storageKey\": \"k\"}}\n\n",
       "expectedError": "INVALID_JSON_PAYLOAD"
+    },
+    {
+      "id": "valid-step-start-category-and-end-result-summary",
+      "description": "step_start 携带 stepIndex/phase/category 必须被双端解析与往返保留",
+      "expectValid": true,
+      "frame": "id: 45\nevent: step_start\ndata: {\"seq\": 45, \"stepId\": \"s45\", \"toolName\": \"ws_run_sql\", \"title\": \"执行明细查询\", \"stepIndex\": 2, \"phase\": \"execute_query\", \"category\": \"data_query\"}\n\n",
+      "expectedEvent": "step_start",
+      "expectedSeq": 45
+    },
+    {
+      "id": "valid-step-end-result-summary",
+      "description": "step_end 携带 resultSummary 对象必须被双端解析与往返保留",
+      "expectValid": true,
+      "frame": "id: 46\nevent: step_end\ndata: {\"seq\": 46, \"stepId\": \"s45\", \"status\": \"ok\", \"latencyMs\": 35, \"ok\": true, \"resultSummary\": {\"rowCount\": 120, \"truncated\": false}}\n\n",
+      "expectedEvent": "step_end",
+      "expectedSeq": 46
+    },
+    {
+      "id": "valid-subagent-step-isomorphic-fields",
+      "description": "subagent_step 携带 Depth=0/1 同构四字段（stepIndex/phase/category/resultSummary）必须被双端接受",
+      "expectValid": true,
+      "frame": "id: 47\nevent: subagent_step\ndata: {\"seq\": 47, \"parentStepId\": \"step_1\", \"subagentId\": \"sub_2\", \"subagentTitle\": \"专项分析\", \"stepId\": \"sub_2_s1_1\", \"status\": \"ok\", \"title\": \"核对标准口径\", \"stepIndex\": 1, \"phase\": \"discover\", \"category\": \"metadata\", \"toolName\": \"ws_describe_asset\", \"latencyMs\": 24, \"ok\": true, \"resultSummary\": {\"columns\": 12}}\n\n",
+      "expectedEvent": "subagent_step",
+      "expectedSeq": 47
+    },
+    {
+      "id": "invalid-subagent-step-snake-case",
+      "description": "subagent_step 携带 snake_case step_index 键名必须被双端拒绝",
+      "expectValid": false,
+      "frame": "id: 48\nevent: subagent_step\ndata: {\"seq\": 48, \"parentStepId\": \"step_1\", \"subagentId\": \"sub_2\", \"subagentTitle\": \"专项分析\", \"stepId\": \"sub_2_s1_1\", \"status\": \"ok\", \"title\": \"核对标准口径\", \"step_index\": 1}\n\n",
+      "expectedError": "INVALID_JSON_PAYLOAD"
     }
   ]
 }

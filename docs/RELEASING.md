@@ -32,7 +32,15 @@
 
 ## 二、拓扑发版顺序（`L0 -> L1 -> L2`）
 
-因隔离 wheel / tarball 验证及公共依赖解析要求上游包已在 PyPI / npm 索引可见，任何跨层发版必须严格按以下拓扑波次推进（确认上一波 PyPI / npm CDN 刷新后，再推进下一波）：
+因隔离 wheel / tarball 验证及公共依赖解析要求上游包已在 PyPI / npm 索引可见，任何跨层发版必须严格按以下拓扑波次推进（确认上一波 PyPI / npm CDN 刷新后，再推进下一波）；且**自 `v1.0.0-beta.8` 起，全 8 仓严格执行锁步统一版本号发版规则**——每次发版必须覆盖下方列表中的所有 7 个发包仓并同步对齐 `agent-web-demo`（即使单仓无功能改动也须同步更新版本号与 `CHANGELOG.md` 并推 Tag）：
+
+### 2.1 CDN 传播轮询确认（禁止盲推下一波）
+
+1. **PyPI Fastly CDN 传播验证**：上一波 Python 包 GitHub Actions 完成后，必须轮询 `https://pypi.org/pypi/<pkg>/json` 并以无缓存隔离解析实测通过，方可推下一波 Tag（防止下游 CI `Smoke test wheel` 因 Fastly 边缘延迟退回旧版本）：
+   ```bash
+   uv run --isolated --no-project --refresh --no-cache --default-index https://pypi.org/simple --with "<pkg>==<ver>" python -c "import tidaltolabs"
+   ```
+2. **npm Registry 传播验证**：上一波 npm 包发布后，轮询 `curl -sH "Cache-Control: no-cache" https://registry.npmjs.org/<encoded_pkg>` 确认 `dist-tags.beta`（或 `latest`）已指向目标版本后再推进 `agent-web-core` / `agent-web-demo`。
 
 | 波次 | 仓库 | 产出包 | 说明 |
 | --- | --- | --- | --- |

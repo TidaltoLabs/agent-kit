@@ -156,6 +156,18 @@ function validateFixtureFrame(raw) {
       }
     }
   }
+  if (eventName === "subagent_step") {
+    if ("step_index" in payload || "result_summary" in payload) {
+      return { ok: false, event: eventName, seq: payload.seq, rawPayload: null, error: "INVALID_JSON_PAYLOAD" };
+    }
+    if (
+      payload.stepIndex !== undefined &&
+      payload.stepIndex !== null &&
+      (typeof payload.stepIndex !== "number" || !Number.isInteger(payload.stepIndex) || payload.stepIndex < 0)
+    ) {
+      return { ok: false, event: eventName, seq: payload.seq, rawPayload: null, error: "INVALID_JSON_PAYLOAD" };
+    }
+  }
   if (eventName === "step_retry") {
     if (typeof payload.attempt !== "number" || !Number.isInteger(payload.attempt) || payload.attempt < 1) {
       return { ok: false, event: eventName, seq: payload.seq, rawPayload: null, error: "INVALID_JSON_PAYLOAD" };

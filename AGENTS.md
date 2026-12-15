@@ -22,8 +22,9 @@
 
 1. **L0（协议、模型与 SQL 安全基座）**：`agent-protocol`、`agent-llm`、`safe-sql`
    - 若涉及 SSE v1 事件帧、Canonical 消息块、`TurnPhase`/`TransitionRecord`/`TurnSnapshot` 或 HITL/Task/Audit 契约变更，须保持 `agent-protocol` 的 Python 与 TypeScript 双端结构与黄金夹具同步更新。
-   - 推送语义化正式 tag `vX.Y.Z` 或预发布 tag `vX.Y.Z-beta.N`（如 `v1.0.0-beta.2`）触发 GitHub Actions OIDC 发布：
-     - Python 全部 6 仓（含 `safe-sql`，自 `v1.0.0-beta.2` 起全仓统一版本号）由 tag `v1.0.0-beta.2` 映射至 PEP 440 版本 `1.0.0b2`（PyPI Pre-release，保留历史 `safe-sql 0.1.0` 稳定线）。
+   - **全 8 仓严格锁步统一版本纪律（自 `v1.0.0-beta.8` 起生效）**：每次 `agent-kit` 发布版本（预发布 `vX.Y.Z-beta.N`、`vX.Y.Z-rc.N` 或正式版 `vX.Y.Z`）时，**全部 7 个发包子仓（6 个 Python PyPI 仓 + 3 个 npm 包对应仓）及 `agent-web-demo` 必须锁步统一升版、刷新 `CHANGELOG.md`、对齐跨仓依赖下界并同步推送 Tag 发布**（即使个别子仓当轮无功能代码修改也须同步发版，严禁再保留参差不齐的混用版本号）。
+   - 推送语义化正式 tag `vX.Y.Z` 或预发布 tag `vX.Y.Z-beta.N`（如 `v1.0.0-beta.8`）触发 GitHub Actions OIDC 发布：
+     - Python 全部 6 仓（含 `safe-sql`，自 `v1.0.0-beta.2` 起全仓统一版本号）由 tag `v1.0.0-beta.8` 映射至 PEP 440 版本 `1.0.0b8`（PyPI Pre-release，保留历史 `safe-sql 0.1.0` 稳定线）。
      - Node 仓（`agent-protocol`、`agent-web-core`）由带 `-` 的 pre-release tag 自动写入 npm `beta` dist-tag（`npm publish --tag beta`），避免覆盖 `latest` 稳定线。
 2. **L1（水平触发控制平面、运行时与前端无头核心）**：`agent-core`、`agent-runtime`、`agent-web-core`
    - `agent-core` 严禁耦合具体 Web 框架（如 FastAPI）、ORM 模型或特定云厂商存储。
