@@ -6,18 +6,18 @@
 
 ## 一、子仓库基线指针
 
-> 当前 **`v1.0.0-beta.8`（`M20`–`M23`，前置关联 `markdown-kit/@tidaltolabs/markdown-mermaid@0.1.1` `9ad9504fa2b5126f02994c5172be99fafd323213`）全 8 仓已严格遵循 `D22` 锁步统一版本号纪律与 `markdown-mermaid v0.1.1 -> L0 -> L1 -> L2 -> Demo` 拓扑顺序同步对齐下游依赖下界、刷新锁文件、完成 GitHub Actions OIDC 公开发布，并通过公网 9 包 PEP 420 共存冒烟、全部 12 份产物 PyPI PEP 740 Provenance（HTTP 200）与 npm `beta` dist-tag 全量验收！**
+> 当前 **`v1.0.0-beta.8`（`M20`–`M23`，前置关联 `markdown-kit/@tidaltolabs/markdown-mermaid@0.1.1` `9ad9504fa2b5126f02994c5172be99fafd323213`）全 8 仓已严格遵循 `D22` 锁步统一版本号纪律与 `markdown-mermaid v0.1.1 -> L0 -> L1 -> L2 -> Demo` 拓扑顺序同步对齐下游依赖下界、刷新锁文件、完成 GitHub Actions OIDC 公开发布，并通过公网 9 包 PEP 420 共存冒烟、全部 12 份产物 PyPI PEP 740 Provenance（HTTP 200）与 npm `beta` dist-tag 全量验收！**（各子仓在 `v1.0.0-beta.8` 发版标签之后已追加纯 `.md` 详尽开发文档提交，代码与发布包内容零变更。）
 
 | 子仓库 | 层级 | 运行时 | 状态 | 锁定基线提交 | 发布标签 | 主要收口内容 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `agent-protocol` | L0 | Python + Node | ✅ 已发布（`1.0.0b8` / `1.0.0-beta.8`） | `60148c1537eb57bb8f56e9b2a2fc407d44d97588` | `v1.0.0-beta.8` | Py+TS `SubagentStepPayload` & `SnapshotSubagentStepRecord` 补齐 `stepIndex`/`phase`/`category`/`resultSummary` 与双端累加/禁 snake_case（Py 22 passed / TS 17 passed / 契约 54/54） |
-| `agent-llm` | L0 | Python | ✅ 已发布（`1.0.0b8`） | `59eb4ab13d545e601766331b6c4fe2608a4605a4` | `v1.0.0-beta.8` | 遵循全 8 仓严格锁步统一版本号纪律（`D22`）同步升版并刷新 `CHANGELOG.md`（49 passed, 88.99%） |
-| `safe-sql` | L0 | Python | ✅ 已发布（`1.0.0b8`） | `08a850007802264f31fe8899f5eeedafb62f02d6` | `v1.0.0-beta.8` | 公开无下划线 `find_quoted_placeholders()`（严守 `D13` 不导出 `_NO_EXAMPLE`；24 passed, 92.42%） |
-| `agent-core` | L1 | Python | ✅ 已发布（`1.0.0b8`） | `6124b36ee9bd860a1acc8135cb6638dd18151bea` | `v1.0.0-beta.8` | 锁定 `agent-protocol/agent-llm>=1.0.0b8`；`_SubagentEventProjector` 保留 `stepIndex=0` 边界与 `phase`/`category`/`resultSummary` 实时透传（59 passed, 91.48%） |
-| `agent-runtime` | L1 | Python | ✅ 已发布（`1.0.0b8`） | `4c6659dc77ba1f4adc6a8cd2e72e81b67cae8cfd` | `v1.0.0-beta.8` | 锁定 `agent-protocol/agent-core>=1.0.0b8`；`RedisStreamBroker` 懒解析与不锁死自动恢复、`RunMeta.metadata`、`ttl_provider`、`RunAccessError(403)` 属主取消（41 passed, 85.88%） |
-| `agent-web-core` | L1 | Node / TS | ✅ 已发布（`1.0.0-beta.8`） | `ac3b374f45b00c9af5271ee15401d9bc3f9f6fc4` | `v1.0.0-beta.8` | 锁定 `@tidaltolabs/agent-protocol@1.0.0-beta.8`；`SubagentStepView` 4 字段归约与水合/脱水全链路同构、`AuditStepInput.pack` 兜底（6 files / 35 passed, 90.19% stmts） |
-| `agent-plugins` | L2 | Python | ✅ 已发布（`1.0.0b8`） | `85bf909a78d66a9e4c734e3204cd65adf9f56ddc` | `v1.0.0-beta.8` | 锁定全部 L0/L1 `>=1.0.0b8`；原位 `GROUP BY` 分块引擎与 3 缺陷修复、`StreamingDualSheetWorkbookWriter`/`ExcelExportExecutor` 全扩展、`policies.py` `P2-2` 与 `pdf/client.py` 去反射（81 passed, 90.16%） |
-| `agent-web-demo` | Demo | Node / Vue 3 | ✅ 已对齐线上 `beta.8` | `9f35241008bca04b5356b70809cfdd565b59e59d` | `private` | 锁定公网 `@tidaltolabs/agent-{protocol,client,state}@^1.0.0-beta.8` 与 `@tidaltolabs/markdown-mermaid@^0.1.1`；Mock 演示与断言 `subagent_step` 4 字段，通过 `vue-tsc` + 12/12 `vitest` + `vite build` |
+| `agent-protocol` | L0 | Python + Node | ✅ 已发布（`1.0.0b8` / `1.0.0-beta.8`） | `54bc023c24e69e31256ee90f40a405ac6d4e9c43` | `v1.0.0-beta.8` | Py+TS `SubagentStepPayload` & `SnapshotSubagentStepRecord` 补齐 `stepIndex`/`phase`/`category`/`resultSummary` 与双端累加/禁 snake_case（Py 22 passed / TS 17 passed / 契约 54/54） |
+| `agent-llm` | L0 | Python | ✅ 已发布（`1.0.0b8`） | `1db2ed66b6781b5881d683386972c63a342d7f99` | `v1.0.0-beta.8` | 遵循全 8 仓严格锁步统一版本号纪律（`D22`）同步升版并刷新 `CHANGELOG.md`（49 passed, 88.99%） |
+| `safe-sql` | L0 | Python | ✅ 已发布（`1.0.0b8`） | `c8d1da2a882c785c83561f60d04676bde4dd198b` | `v1.0.0-beta.8` | 公开无下划线 `find_quoted_placeholders()`（严守 `D13` 不导出 `_NO_EXAMPLE`；24 passed, 92.42%） |
+| `agent-core` | L1 | Python | ✅ 已发布（`1.0.0b8`） | `f18517b34c3aa624e3546a5103746f480a801d1e` | `v1.0.0-beta.8` | 锁定 `agent-protocol/agent-llm>=1.0.0b8`；`_SubagentEventProjector` 保留 `stepIndex=0` 边界与 `phase`/`category`/`resultSummary` 实时透传（59 passed, 91.48%） |
+| `agent-runtime` | L1 | Python | ✅ 已发布（`1.0.0b8`） | `3b01c2ccf8ba0f0a8864d2e95b59f4d14e800320` | `v1.0.0-beta.8` | 锁定 `agent-protocol/agent-core>=1.0.0b8`；`RedisStreamBroker` 懒解析与不锁死自动恢复、`RunMeta.metadata`、`ttl_provider`、`RunAccessError(403)` 属主取消（41 passed, 85.88%） |
+| `agent-web-core` | L1 | Node / TS | ✅ 已发布（`1.0.0-beta.8`） | `383d4a0bcb7d18346407b70c97f1cac510942773` | `v1.0.0-beta.8` | 锁定 `@tidaltolabs/agent-protocol@1.0.0-beta.8`；`SubagentStepView` 4 字段归约与水合/脱水全链路同构、`AuditStepInput.pack` 兜底（6 files / 35 passed, 90.19% stmts） |
+| `agent-plugins` | L2 | Python | ✅ 已发布（`1.0.0b8`） | `0311311ad04b859ae72561cb4d5b49ac9cd08efe` | `v1.0.0-beta.8` | 锁定全部 L0/L1 `>=1.0.0b8`；原位 `GROUP BY` 分块引擎与 3 缺陷修复、`StreamingDualSheetWorkbookWriter`/`ExcelExportExecutor` 全扩展、`policies.py` `P2-2` 与 `pdf/client.py` 去反射（81 passed, 90.16%） |
+| `agent-web-demo` | Demo | Node / Vue 3 | ✅ 已对齐线上 `beta.8` | `6dd9a95d9424d8246f9edfdff1e6f0e7362de486` | `private` | 锁定公网 `@tidaltolabs/agent-{protocol,client,state}@^1.0.0-beta.8` 与 `@tidaltolabs/markdown-mermaid@^0.1.1`；Mock 演示与断言 `subagent_step` 4 字段，通过 `vue-tsc` + 12/12 `vitest` + `vite build` |
 
 ## 二、公开 PyPI 包清单（共 6 个 + 协同 `markdown-kit` 3 个，PEP 420 `tidaltolabs.*`）
 
