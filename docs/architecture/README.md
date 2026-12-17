@@ -22,6 +22,7 @@ updated: 2026-12-17
 | **A05** | Excel/Report 工业级全链路、零内存落盘与分布式 HITL 规格（`v1.0.0-beta.7`） | 如何落地零内存流式导出、自适应 SQL 分块、严格 CommonMark 后处理与分布式 HITL 草案态 | `active` | [A05-excel-report-hitl-pipeline-and-streaming.md](A05-excel-report-hitl-pipeline-and-streaming.md) |
 | **A06** | 运行时懒解析、自适应分块重写、主从步骤同构与全仓锁步规格（`v1.0.0-beta.8`） | 如何实现懒解析不锁死 Broker、原位分块重写、Depth=0/1 步骤同构与全仓锁步发版 | `active` | [A06-runtime-broker-chunker-isomorphism-and-lockstep.md](A06-runtime-broker-chunker-isomorphism-and-lockstep.md) |
 | **A07** | 运行时无表微内核、单仓多包拆分与双宿主反哺内收规格（`v1.0.0-beta.9`） | 如何将 `agent-runtime` 拆为无表微内核 + 持久化同构/FastAPI 契合包、独立 `agent-eval` 并内收双宿主痛点 | `active` | [A07-runtime-tableless-microkernel-and-package-split.md](A07-runtime-tableless-microkernel-and-package-split.md) |
+| **A08** | 运行时四维正交微内核（`TurnRunner` / `Coordinator`）、SA 脚手架边界与双宿主全栈闭环规格（`v1.0.0-beta.10`） | 如何解耦执行核与 Broker、根治存量表适应漏洞，并彻底清零双宿主私有穿透与 `markdown-kit` 安全/渲染缺口 | `active` | [A08-runtime-orthogonal-runner-and-host-closure.md](A08-runtime-orthogonal-runner-and-host-closure.md) |
 
 > 历史底层分包规格同步保留在 [docs/specs/](../specs/01-agent-protocol.md) 与 [docs/SEAMS.md](../SEAMS.md)，已完成与 `v1.0.0-beta.2` 编码实际的对齐校准。
 

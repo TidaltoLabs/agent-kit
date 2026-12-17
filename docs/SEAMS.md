@@ -9,20 +9,20 @@
 ```mermaid
 flowchart LR
     subgraph L0["L0 基础设施与契约层"]
-        Proto["agent-protocol<br/>(Py 1.0.0b9 + TS 1.0.0-beta.9)"]
-        Llm["agent-llm<br/>(Py 1.0.0b9)"]
-        SafeSql["safe-sql<br/>(Py 1.0.0b9)"]
+        Proto["agent-protocol<br/>(Py 1.0.0b10 + TS 1.0.0-beta.10)"]
+        Llm["agent-llm<br/>(Py 1.0.0b10)"]
+        SafeSql["safe-sql<br/>(Py 1.0.0b10)"]
     end
 
     subgraph L1["L1 核心内核与运行时层"]
-        Core["agent-core<br/>(ReconcileLoopKernel 1.0.0b9)"]
-        Runtime["agent-runtime<br/>(runtime / fastapi / sqlalchemy 1.0.0b9)"]
-        WebCore["agent-web-core<br/>(@tidaltolabs/agent-client + state 1.0.0-beta.9)"]
+        Core["agent-core<br/>(ReconcileLoopKernel 1.0.0b10)"]
+        Runtime["agent-runtime<br/>(runtime / fastapi / sqlalchemy 1.0.0b10)"]
+        WebCore["agent-web-core<br/>(@tidaltolabs/agent-client + state 1.0.0-beta.10)"]
     end
 
     subgraph L2["L2 插件与生态"]
-        Plugins["agent-plugins + agent-eval<br/>(1.0.0b9)"]
-        MdKit["markdown-kit<br/>(morphdoc / echarts / mermaid / stream 0.7.0)"]
+        Plugins["agent-plugins + agent-eval<br/>(1.0.0b10)"]
+        MdKit["markdown-kit<br/>(morphdoc / echarts / mermaid / stream 0.7.1)"]
     end
 
     Proto -- "SSE 19帧 / 12态 TurnPhase / Snapshot / Audit" --> Core & Runtime & WebCore
@@ -60,9 +60,9 @@ flowchart LR
 
 ---
 
-### 接缝 3：`agent-core` ↔ `agent-runtime`（无状态内核驱动与有状态持久化边界）
-- **控制反转边界**：`agent-core` 零依赖 Web 框架与数据库驱动，仅提供 `AgentRuntimeApp.run_turn(...)` 异步生成器接口；`agent-runtime` 通过强类型 `AgentContext`（`is_cancelled_fn` 注入 `await ctx.is_cancelled()`、`DispatchPayloadStore`/`RedisDispatchPayloadStore`、`ToolRegistry.add_audit_listener(..., key=...)`）、`before_step` 与 `on_step_persisted` 与内核协作。
-- **REST/SSE 与 Broker 安全边界**：`agent-runtime` 通过 `fastapi.create_fastapi_router` 暴露标准化 REST/SSE 端点（`HitlResolutionBody` 兼容 `selectedOptionIds` 与可空 `approved`/`action`）；`RedisStreamBroker` 支持构造期 `redis_provider`/`sub_redis_provider` 懒解析与不锁死自动恢复、`RunMeta.metadata` JSON 持久化、动态 `ttl_provider` 及 `cancel_run(run_id, *, user_id=...)` 属主校验（越权抛 `RunAccessError(403)`，由 REST 层映射为 `403 RUN_FORBIDDEN`）；并通过 `AuditStore`（及 SQLAlchemy 压平后单一 `v1` 8 表模型）沉淀脱敏后的 `TurnAuditRecord` 与 `ToolAuditRecord`。`agent-core.HitlResolution` dataclass 在 Python 内核层保持轻量化（默认 `approved=True`），HTTP 入站由 `agent-runtime` Pydantic 校验层承接向 `agent-protocol.HitlResolution` 语义投影。
+### 接缝 3：`agent-core` ↔ `agent-runtime`（无状态内核驱动与四维正交微内核边界）
+- **控制反转与四维正交微内核（`A08`）**：`agent-core` 零依赖 Web 框架与数据库驱动，仅提供 `AgentRuntimeApp.run_turn(...)` 异步生成器接口；`agent-runtime` 拆分直驱纯执行核 `TurnRunner`（`run_turn`/`stream_turn`/`prepare_turn`/`stream_prepared_turn` -> `TurnRunOutcome`），可通过可插拔窄端口 `TurnContextLoader`、`ToolResultPairingPort`（HITL 暂停 `repair_paused_siblings` 与恢复原地覆写 `upsert_tool_result`）、`EmptyReplyFallbackPort`（严格排除取消）与 `FrameConsumer` 在 IM 网关等无 Broker/无 DB 宿主中运行；`TurnLifecycleCoordinator` 组合 `TurnRunner + RunStreamBroker` 保持全向后兼容。
+- **REST/SSE、Broker 与 SQLAlchemy 同构适配器边界**：`agent-runtime` 通过 `EventToFrameMapper` 与 `RunStreamBroker.subscribe_frames()` 统一承接 `agent-core` 帧，并通过 `tidaltolabs-agent-runtime-fastapi` 暴露标准化 REST/SSE 路由；`RedisStreamBroker` 支持构造期 `redis_provider`/`sub_redis_provider` 懒解析、`RunMeta.metadata` JSON 持久化、动态 `ttl_provider` 及 `cancel_run(run_id, *, user_id=...)` 属主校验；`tidaltolabs-agent-runtime-sqlalchemy` 提供三模式自有表适配器（`EmbeddedJsonAuditStore` 的 `base_where`/按主键更新/`by_alias`/`before_write_json`、列时区自适应 naive/aware UTC、外键父子表 `ParentJoinSpec` fail-closed 隔离、`MappedSqlTaskLedgerStore` 生命周期时间戳与属主校验、以及 `CompositeAuditStore`）。
 
 ---
 
@@ -84,20 +84,20 @@ flowchart LR
 ---
 
 ### 接缝 6：`safe-sql` ↔ 业务宿主与插件工具（固定查询与隐式投影安全边界）
-- `safe-sql`（`1.0.0b9` 锁步版本）处于 L0 独立零强依赖位置，不依赖 `agent-protocol`/`agent-llm`/`agent-core`；`check_query_static(..., default_catalog: str | None = None)` 不硬编码 `"lakehouse"`；公开无下划线 `find_quoted_placeholders()`（严守 `D13` 不导出 `_NO_EXAMPLE`）。
+- `safe-sql`（`1.0.0b10` 锁步版本）处于 L0 独立零强依赖位置，不依赖 `agent-protocol`/`agent-llm`/`agent-core`；`check_query_static(..., default_catalog: str | None = None)` 不硬编码 `"lakehouse"`；新增导出 `limit_strip` 模块（`TopLevelLimitScan`、`ExportLimitResult`、`scan_top_level_order_and_limit()`、`strip_or_preserve_export_limit()`、`strip_trailing_sql_comments()`），与 `agent-plugins[excel]` `prepare_export_sql` 统一协作。
 - 业务宿主的数据查询工具或独立 MCP 服务在执行固定查询前，统一通过 `validate_params_schema` → `validate_template` → `render_template`（词法态扫描 + 严格转义）产出确定性字面量 SQL；启用 `[ast]` 时通过 `check_query_static` 执行 `sqlglot` AST 递归沙箱校验（拦截子查询/CTE/UNION/`INTO OUTFILE` 中的非白名单表与敏感列，并改写三段反引号全限定 `EXPLAIN`）；并通过 `extract_select_physical_columns` / `inject_hidden_select_columns` 与 `excel/chunker.py`（零外部依赖原位 `PlainSelect` 改写、原表 `GROUP BY` 探测、`ChainedChunkStrategy` 与 `ChunkExecutionStats`）安全协作。
 
 ---
 
 ### 接缝 7：`TidaltoLabs/agent-kit` ↔ `TidaltoLabs/markdown-kit`（能力正交与预览导出边界）
-- **零重复造轮子原则**：图表围栏、结构图校验、流式 Markdown 渲染与分页 PDF 排版完全由 `TidaltoLabs/markdown-kit@0.7.0` 公开包承接：
-  - `agent-plugins[report]` 消费 PyPI `tidaltolabs-markdown-echarts>=0.7.0,<1.0` 与 `tidaltolabs-markdown-mermaid>=0.7.0,<1.0`，配合 `report/postprocess.py` 严格 CommonMark 围栏清洗、全零 `dataset.source` 剔除与 0-LLM 大纲修订；
-  - `agent-plugins[pdf]` 底层委托 PyPI `tidaltolabs-morphdoc>=0.7.0,<1.0`（支持 `locked_theme`、`deep_merge_config`、`wait_for_job`、统一魔数校验与 `strip_loopback_assets=True`，公开 `PdfRenderClient.build_render_payload()`），按 `D15` 优先级 `locked_theme > request.theme > default_theme > "formal-report"` 对接 `morphdoc-server`；
-  - `@tidaltolabs/markdown-mermaid@^0.7.0` 根入口保持 `"sideEffects": false` + 惰性 `defaultRenderer` 与 `normalizeMermaidCode` 安全清洗，为 Vite/Rollup 打包器提供 `/loader` 与 `/loader-elk`；`agent-web-demo` 消费 npm `@tidaltolabs/markdown-stream@^0.7.0`（`parseRichStreamSegments` + `parseInlineTokens`）、`@tidaltolabs/markdown-mermaid@^0.7.0` 与 `@tidaltolabs/table-export@^0.7.0`（`exportTableData` + `exportTableSegment`），并示范纯 Vue 3 `ReportReaderDrawer.vue` 对接 `/tasks/:id/report/{preview,paged-preview,pdf}` 与 `/tasks/:id/artifact/download` 端点。
+- **零重复造轮子原则**：图表围栏、结构图校验、流式 Markdown 渲染与分页 PDF 排版完全由 `TidaltoLabs/markdown-kit@0.7.1` 公开包承接：
+  - `agent-plugins[report]` 消费 PyPI `tidaltolabs-markdown-echarts>=0.7.1,<1.0`（含通用可配置 `TableChartPolicy`、`is_all_zero_option` 与图表指纹去重）与 `tidaltolabs-markdown-mermaid>=0.7.1,<1.0`；
+  - `agent-plugins[pdf]` 收口为薄桥接，底层全量委托 PyPI `tidaltolabs-morphdoc>=0.7.1,<1.0`（构造级默认预设、`build_render_payload()`、`loop_isolated_client` 多循环线程安全隔离、404 能力协商与 `supports_async_jobs()`）；
+  - `agent-web-demo` 消费 npm `@tidaltolabs/markdown-stream@^0.7.1`、`@tidaltolabs/markdown-mermaid@^0.7.1` 与 `@tidaltolabs/table-export@^0.7.1`（`stripMarkdown` / 空表短路）。
 
 ---
 
 ## 三、跨版本演进与兼容性窗口
 
-- **当前线上发布基线 `v1.0.0-beta.8`（`M20`–`M23`，关联 `@tidaltolabs/markdown-mermaid@0.1.1` 与 `tidaltolabs-morphdoc@0.1.1`）**：依据 `D22` 自本版本起全 8 仓严格锁步统一版本号（`1.0.0b8` / `1.0.0-beta.8`），打通 `RedisStreamBroker` 懒解析与属主取消（`D20`）、Depth=0/1 子代理四字段同构、`excel/chunker.py` 原位分块重写与 3 缺陷修复、`excel/exporter.py` 全钩子与自动分片摘要、Policy `P2-2`、`pdf/client.py` 去反射及 `safe-sql` 公共签名导出，已完成全生态跨层下界对齐、PyPI / npm OIDC 拓扑发布、公网 9 包 PEP 420 共存冒烟（`PUBLIC_SMOKE_OK 9`）与全部 12 份 PyPI 产物 PEP 740 Provenance（HTTP 200）验收（详情与迁移清单见 [COMPATIBILITY.md](COMPATIBILITY.md)）。
-- **转正 `v1.0.0` 条件**：完成 `v1.0.0-beta.8` 及后续 RC 拓扑发版与下游业务联调验证稳定后，统一按拓扑顺序推送正式 `v1.0.0` Tag 并切换 npm `latest`。
+- **当前线上发布基线 `v1.0.0-beta.10`（`M28` / `A08`，协同 `markdown-kit@0.7.1`）**：全 8 仓严格锁步统一版本号（`1.0.0b10` / `1.0.0-beta.10`），落地 `agent-runtime` 四维正交微内核、`sqlalchemy` 存量表 P0 四项闭环、`im`/`safety`/`gateway`/`agent-llm` 双宿主公开契约与 `morphdoc>=0.7.1` 单源委派，完成全 9 个 PyPI 包与 3 个 npm 包 OIDC 拓扑发布与双端隔离验证（详情见 [COMPATIBILITY.md](COMPATIBILITY.md)）。
+- **转正 `v1.0.0` 条件**：完成 `v1.0.0-beta.10` 在双下游业务宿主实证回归后，按拓扑顺序切正 `v1.0.0-rc.1` / `v1.0.0` 并切换 npm `latest`。
