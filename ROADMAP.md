@@ -2,7 +2,7 @@
 title: TidaltoLabs Agent Kit 演进路线图
 type: roadmap
 status: active
-updated: 2026-12-15
+updated: 2026-12-17
 ---
 
 # TidaltoLabs Agent Kit 演进路线图
@@ -23,7 +23,8 @@ updated: 2026-12-15
 | **`v1.0.0-beta.6`** | **RC API 预冻结与全生态旧兼容大清扫（`M12`–`M15` + 零基 RC 审查 P0–P2 全量修补）**：全面消除 `0.x -> 1.0` 过渡双轨、17 魔法键与跨包私有属性穿透；升格强类型 `AgentContext`、`StateReconciler` 二趟 `requeue`、`ephemeral_tail_messages`、`DispatchPayloadStore`、`resolve_context_window()`；删除 `AgentLoopEngine`、`RedisRawStreamBroker`、Schema `v1->v2` 迁移与协议旧别名；完成跨包 P0/P1/P2 接缝修补并统一全 8 仓版本线 | PyPI `1.0.0b6`（全 6 包 Provenance HTTP 200）<br>npm `beta` tag `1.0.0-beta.6`（不覆写 `0.5.x` `latest`）<br>`agent-web-demo` 对齐 `1.0.0-beta.6` | ✅ 已验收发布（`M12`–`M15`） |
 | **`v1.0.0-beta.7`** | **Excel/Report 工业级全链路、零内存落盘与分布式 HITL 内收（`M16`–`M19` + `morphdoc-py v0.1.1`）**：`ArtifactResult(file_path)` 零内存落盘与原子双清理、`safe-sql` 多方言只读投影原语、`RedisHitlDraftStore` 与 0-LLM 修订、`StreamingDualSheetWorkbookWriter` 原生多 Sheet、`excel/chunker.py` 零依赖自适应分块、`report/postprocess.py` 严格 CommonMark 状态机、`morphdoc-py` 预览环回剥离、前端 `hitl-form`/`audit-steps`/阅读抽屉样板及多轮异步评测引擎 | PyPI `1.0.0b7`（5 改动包 Provenance HTTP 200，`agent-protocol`/`agent-llm` 暂留 `1.0.0b6`）<br>npm `beta` tag `1.0.0-beta.7`<br>`morphdoc-py` `0.1.1` | ✅ 已验收发布（`M16`–`M19`） |
 | **`v1.0.0-beta.8`** | **运行时懒解析、原位 SQL 自适应分块重写、子代理四字段同构与全仓锁步发版（`M20`–`M23` + `@tidaltolabs/markdown-mermaid@0.1.1`）**：`RedisStreamBroker` 按需懒解析与防永久锁死、`RunMeta.metadata`、`ttl_provider`、`RunAccessError(403)` 属主取消；`SubagentStepPayload`/`_SubagentEventProjector`/`SubagentStepView` Depth=0/1 同构；`excel/chunker.py` 原位改写 + 真实 `GROUP BY` 分布打包 + 3 缺陷修复；`StreamingDualSheetWorkbookWriter`/`ExcelExportExecutor` 全扩展；`policies.py` `P2-2`；`pdf/client.py` 去反射与 `build_render_payload`；`safe-sql` 公开 `find_quoted_placeholders`；全 8 仓严格锁步统一版本号 | PyPI `1.0.0b8`（全 6 包 Provenance HTTP 200）<br>npm `beta` tag `1.0.0-beta.8`（`latest` 保留 `0.5.x`）<br>`markdown-mermaid` `0.1.1` | ✅ 已验收发布（`M20`–`M23`） |
-| **`v1.0.0-rc.1` / GA** | 基于定型的 `beta.8` API 表面冻结 RC 候选，经下游宿主实证后全生态锁步切正 `1.0.0` | PyPI `1.0.0` / npm `latest` `1.0.0` | ⏳ 规划中（依赖 `M23` 验收与发版） |
+| **`v1.0.0-beta.9`** | **无表微内核、单仓多包拆分与双宿主反哺内收（`M24`–`M27` + `markdown-kit v0.7.0`）**：`agent-runtime` 拆分为无表微内核 + `agent-runtime-sqlalchemy`（三模式自有表同构与可裁剪规范套表）+ `agent-runtime-fastapi`；`agent-plugins` 剥离独立 `agent-eval` 并解除 `runtime` 顶层硬依赖；协同 `markdown-kit 0.7.0` 主题/分页收敛与 Demo 富媒体真闭环 | PyPI `1.0.0b9`（9 包，含 3 新包）<br>npm `beta` tag `1.0.0-beta.9`<br>`markdown-kit` `0.7.0` | ✅ 已完成全仓本地验证与制品打包（待 OIDC 发版） |
+| **`v1.0.0-rc.1` / GA** | 基于定型的 `beta.9` API 表面冻结 RC 候选，经下游宿主实证后全生态锁步切正 `1.0.0` | PyPI `1.0.0` / npm `latest` `1.0.0` | ⏳ 规划中（依赖 `M27` 验收与发版） |
 
 > 覆盖率门禁与代码规范以总仓及各子仓 [AGENTS.md](AGENTS.md) 为唯一权威标准，本路线图不重复定义数字阈值。
 
@@ -57,6 +58,11 @@ updated: 2026-12-15
 | **D20** | `cancel_run(..., user_id=...)` 属主校验语义 | **归属不匹配抛出 `RunAccessError(status_code=403)`**；不存在/已终态返回 `False`；不传 `user_id` 兼容内部无校验取消 | 归属不匹配时静默返回 `False` | `service.py` / `fastapi.py` 映射 `RunAccessError` 为 403；异常回滚继续不传 `user_id` |
 | **D21** | `@tidaltolabs/markdown-mermaid@0.1.1` 打包器兼容策略 | **根入口保持 `"sideEffects": false` + 惰性 `defaultRenderer` + `setDefaultMermaidLoader`**，静态字面量打包器入口隔离至 `/loader` 与 `/loader-elk` 子路径 | 根入口直接写死静态 `import("mermaid")` 与 `@mermaid-js/layout-elk` | 彻底避免炸毁零 peer 或仅装 `mermaid` 的 Vite/Rollup 宿主 |
 | **D22** | `beta.8` 全 8 仓锁步统一发版与推进节奏 | **自 `v1.0.0-beta.8` 起全 8 仓严格锁步统一版本号发版**，本地 `Wave 0 -> Wave 4` 全绿与双路复审后待发版口令 | 仅改动仓单独升版造成依赖树参差不齐 | 零改动仓（如 `agent-llm`）同步升版与刷新 `CHANGELOG.md` |
+| **D23** | 拆分后包的仓库组织形式 | 沿用现有子仓库，采用 **`uv` workspace 单仓多发行包**（`packages/*`） | 拆分后新增多个独立 Git 子模块 | 升级总仓脚本与发布流水线支持单仓多 PyPI 包构建；新增包需配置 PyPI OIDC |
+| **D24** | `agent-runtime` 无表微内核边界 | 拆出 `tidaltolabs-agent-runtime-sqlalchemy` 与 `tidaltolabs-agent-runtime-fastapi`，主包零 DB/FastAPI 强依赖 | 保留全量 7 表绑定在主包内 | 既有直连 `sqlalchemy`/`fastapi` 消费方需按需引入对应子包 |
+| **D25** | `agent-eval` 剥离策略 | 从 `agent-plugins` 独立为 `tidaltolabs-agent-eval`（零 `agent-runtime` 强依赖） | 评测框架继续留在生产插件包内 | 宿主评测/CI 需安装 `tidaltolabs-agent-eval` |
+| **D26** | `HitlDraftStore` 与 `MorphdocClient` 策略归属 | `HitlDraftStore`/`RedisHitlDraftStore` 下沉 `agent-runtime`；`locked_theme`/深合并下沉 `morphdoc-py` | 插件层保留重复 Lua 脚本与 300+ 行镜像封装 | `agent-plugins` 保留薄兼容并删除重复实现 |
+| **D27** | 跨生态 `markdown-kit` 版本对齐 | 直接对齐 `markdown-kit v0.7.0`（主题/分页包收敛、Mermaid 4 归 1、`/chat` 中层组合） | 停留在 `0.6.x` 碎包基线 | `agent-plugins` 依赖声明升至 `>=0.7.0,<1.0` |
 
 ---
 
@@ -87,6 +93,10 @@ updated: 2026-12-15
 | [M21](docs/milestones/M21-l1-broker-lazy-resolve-and-subagent-views.md) | L1 运行时懒解析与属主取消、子代理视图同构 | `1.0.0b8`<br>`1.0.0-beta.8` | `agent-core`<br>`agent-runtime`<br>`agent-web-core` | `M20` | **beta.8 · Wave 2** | `RedisStreamBroker` 懒解析不锁死 + `metadata` + `ttl_provider` + `RunAccessError(403)`；全链路 Depth=1 视图同构与 `AuditStepInput.pack` | ✅ 已验收发布 |
 | [M22](docs/milestones/M22-l2-excel-chunker-exporter-and-pdf-hardening.md) | L2 Excel 原位分块引擎、多 Sheet 扩展点与 PDF 公共契约加固 | `1.0.0b8` | `agent-plugins` | `M20`, `M21` | **beta.8 · Wave 3** | 重构 `excel/chunker.py` 原位改写 + 真实分布打包 + 修 3 缺陷，`exporter.py` 全扩展钩子、`policies.py` P2-2 与 `pdf` 去反射 | ✅ 已验收发布 |
 | [M23](docs/milestones/M23-demo-dual-review-and-b8-lockstep-closure.md) | Demo 对齐、零 Peer Vite 实测、双路交叉复审与 `beta.8` 锁步就绪收口 | `v1.0.0-beta.8` (+`markdown-mermaid 0.1.1`) | `markdown-mermaid`<br>`agent-web-demo`<br>`agent-kit` | `M20`–`M22` | **beta.8 · Wave 0 & 4** | 验证零 peer Vite 兼容性、完成 9 包 PEP 420 共存与双路终审至 0 遗留，并拓扑发布全生态且交付 `big-data-project` 升级提示词 | ✅ 已验收发布 |
+| [M24](docs/milestones/M24-package-split-and-tableless-runtime.md) | `agent-runtime` 无表微内核与单仓多包拆分 | `1.0.0b9` | `agent-runtime`（3 包）<br>`agent-plugins`（2 包）<br>`agent-kit` | `v1.0.0-beta.8` | **beta.9 · Wave 0 & 1** | 落地无表微内核、`agent-runtime-sqlalchemy`/`fastapi`、`agent-eval` 独立包与多包工具链 | 🔄 进行中 |
+| [M25](docs/milestones/M25-l0-l1-hardening-and-feedback.md) | L0/L1 核心 Bug 修复与双宿主反哺内收 | `1.0.0b9`<br>`1.0.0-beta.9` | `agent-protocol` / `agent-llm` / `safe-sql`<br>`agent-core` / `agent-web-core` | `M24` | **beta.9 · Wave 3A** | 闭环思考签名、修 L0/L1 Bug、内收热配置/表级列校验/KV安全压缩/前端看门狗 | ⏳ 未开工 |
+| [M26](docs/milestones/M26-l2-plugins-and-eval-closure.md) | L2 插件安全/网关/IM/报告重构与 `markdown-kit 0.7.0` 对齐 | `1.0.0b9` | `agent-plugins`（含 `agent-eval`） | `M24`, `M25` | **beta.9 · Wave 3B** | 补齐双宿主公开 API、`safety` 扫 HITL、`morphdoc-py 0.7.0` 委托与围栏去重 | ⏳ 未开工 |
+| [M27](docs/milestones/M27-demo-cross-eco-and-b9-closure.md) | Demo 真实富媒体闭环、12 包隔离共存验收与 OIDC 就绪 | `v1.0.0-beta.9` (+`markdown-kit 0.7.0`) | `agent-web-demo`<br>`agent-kit` | `M25`, `M26` | **beta.9 · Wave 4** | 重写 Demo 富媒体渲染、完成 12 包 PEP 420 共存验收并交付新包 OIDC 配置清单 | ⏳ 未开工 |
 
 ---
 

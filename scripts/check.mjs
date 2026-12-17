@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -65,23 +65,64 @@ function runCmd(cwd, bin, cmdArgs, label = bin) {
 }
 
 /**
- * 校验 Python 工程（支持根目录或 python/ 子目录）。
+ * 收集 Python 仓库下的子包目录（packages/*）。
+ *
+ * @param {string} pyDir - Python 根目录
+ * @returns {string[]} 子包目录路径列表
+ */
+function collectPythonSubpackages(pyDir) {
+  const packagesDir = path.join(pyDir, "packages");
+  if (!existsSync(packagesDir)) return [];
+  const dirs = [];
+  for (const entry of readdirSync(packagesDir, { withFileTypes: true }).sort((a, b) =>
+    a.name.localeCompare(b.name)
+  )) {
+    if (!entry.isDirectory()) continue;
+    const subDir = path.join(packagesDir, entry.name);
+    if (existsSync(path.join(subDir, "pyproject.toml"))) {
+      dirs.push(subDir);
+    }
+  }
+  return dirs;
+}
+
+/**
+ * 校验单个 Python 包目录（根目录或 packages/* 子包）。
+ *
+ * @param {string} pkgDir - 目标包目录
+ * @returns {boolean} 通过返回 true
+ */
+function checkSinglePythonPkg(pkgDir) {
+  if (fastMode) {
+    return (
+      runCmd(pkgDir, uvBin, ["run", "--extra", "dev", "mypy", "src", "tests"], "uv") &&
+      runCmd(pkgDir, uvBin, ["run", "--extra", "dev", "pytest", "-q"], "uv")
+    );
+  }
+  return (
+    runCmd(pkgDir, uvBin, ["run", "--extra", "dev", "ruff", "check", "."], "uv") &&
+    runCmd(pkgDir, uvBin, ["run", "--extra", "dev", "mypy", "src", "tests"], "uv") &&
+    runCmd(pkgDir, uvBin, ["run", "--extra", "dev", "pytest", "-q"], "uv")
+  );
+}
+
+/**
+ * 校验 Python 工程（支持根目录、python/ 子目录及 packages/* 多包工作区）。
  *
  * @param {string} pyDir - Python 项目根目录
  * @returns {boolean} 通过返回 true
  */
 function checkPythonDir(pyDir) {
-  if (fastMode) {
-    return (
-      runCmd(pyDir, uvBin, ["run", "--extra", "dev", "mypy", "src", "tests"], "uv") &&
-      runCmd(pyDir, uvBin, ["run", "--extra", "dev", "pytest", "-q"], "uv")
-    );
+  if (!checkSinglePythonPkg(pyDir)) {
+    return false;
   }
-  return (
-    runCmd(pyDir, uvBin, ["run", "--extra", "dev", "ruff", "check", "."], "uv") &&
-    runCmd(pyDir, uvBin, ["run", "--extra", "dev", "mypy", "src", "tests"], "uv") &&
-    runCmd(pyDir, uvBin, ["run", "--extra", "dev", "pytest", "-q"], "uv")
-  );
+  for (const subDir of collectPythonSubpackages(pyDir)) {
+    console.log(`  -- 子包: ${path.relative(pyDir, subDir)} --`);
+    if (!checkSinglePythonPkg(subDir)) {
+      return false;
+    }
+  }
+  return true;
 }
 
 /**

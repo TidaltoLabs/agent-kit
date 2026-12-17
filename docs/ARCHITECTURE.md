@@ -17,10 +17,10 @@
 | **L0** | `agent-llm` | Python | `tidaltolabs-agent-llm` | 类 `pi-ai` 通用模型对接层：`Wire API × Provider × ModelSpec + Slot`、声明式 `ModelCapabilityRegistry`、单步判断契约 `JudgmentSpec`/`run_judgment`、传输退避与截断重试、`probe_context_window` |
 | **L0** | `safe-sql` | Python | `tidaltolabs-safe-sql` | 零强依赖参数化 SQL 固定查询安全库：受限 JSON Schema 校验、`#{name}` 字面量渲染、报错脱敏摘要、26 条黄金契约与可选 `sqlglot`（`[ast]`）静态沙箱 |
 | **L1** | `agent-core` | Python | `tidaltolabs-agent-core` | 水平触发同构控制平面：`ReconcileLoopKernel`（8 个非终态 `PhaseHandler` + `ToolBatchExecutor`）、6 大步前 `StateReconciler`、主子代理同构 `SubagentFrameProjector`、7 大 Hook（`failure_policy` 隔离）、`ToolGraph`/渐进披露、4 档位预算与 `TimeContextSuffixHook` |
-| **L1** | `agent-runtime` | Python | `tidaltolabs-agent-runtime` | 六大运行时端口（含 `AuditStore`）、跨 Worker SSE 断点续流（`RedisStreamBroker`/`RedisRawStreamBroker`/内存降级）、`AgentSessionService`、`TurnSnapshot`（`phase`/`transitions`）落盘、SQLAlchemy 7 表迁移（Schema v2）与 16 个 FastAPI 端点 |
+| **L1** | `agent-runtime` | Python | `tidaltolabs-agent-runtime`<br/>`tidaltolabs-agent-runtime-fastapi`<br/>`tidaltolabs-agent-runtime-sqlalchemy` | 五表微内核三拆：核心包（Coordinator/微端口/Redis SSE/HITL/调度，零 ORM/Web 依赖）、FastAPI 16 路由适配包、SQLAlchemy 宿主异构表映射与标准 7 表包 |
 | **L1** | `agent-web-core` | TypeScript | `@tidaltolabs/agent-client`<br/>`@tidaltolabs/agent-state` | 零 UI 框架依赖：SSE 断线重连客户端、`TurnViewState` 19 类归约机（含实时 `phase_changed` 轨迹、`getVisibleSteps()`、`hydrateTurnState()`）、`ConversationSessionController`、`TaskBoardController` |
-| **L2** | `agent-plugins` | Python | `tidaltolabs-agent-plugins` | 八大官方可插拔 extras：`[report]`、`[excel]`、`[pdf]`（`morphdoc`）、`[scheduler]`、`[eval]`（规则/LLM 评审/`DecisionTraceCollector`/`KernelBoundaryGuard`）、`[im]`、`[gateway]`（含 `GatewayQuotaReconciler`）、`[safety]` |
-| **Demo** | `agent-web-demo` | Vue 3 | 不发包（私有样板） | 参考样板工程（已对齐 `1.0.0-beta.3`）：SSE 吐字、断流/冷启动续流、7 大交互场景、`custom_artifact`、动态表单 HITL、12 态跃迁观测面板与双审计台账 |
+| **L2** | `agent-plugins` | Python | `tidaltolabs-agent-plugins`<br/>`tidaltolabs-agent-eval` | 官方可插拔 extras（`report`/`excel`/`pdf`/`scheduler`/`eval`/`im`/`gateway`/`safety`，PEP 562 懒导出剥离顶层 runtime 强依赖）与零 runtime 依赖独立评测包 `tidaltolabs-agent-eval` |
+| **Demo** | `agent-web-demo` | Vue 3 | 不发包（私有样板） | 参考样板工程（已对齐 `1.0.0-beta.9` 与 `markdown-kit@0.7.0`）：SSE 吐字、断流/冷启动续流、7 大交互场景、行内 Token 渲染与流式表格直出 |
 
 ```mermaid
 flowchart TB

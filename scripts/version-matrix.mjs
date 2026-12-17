@@ -117,6 +117,34 @@ function collectPackageFiles(repoDir) {
 }
 
 /**
+ * 收集 Python（或 dual）子仓库内全部 pyproject.toml 路径（含根目录、python/ 与 packages/*）。
+ *
+ * @param {string} repoDir - 子仓库根目录
+ * @returns {string[]} pyproject.toml 路径数组
+ */
+function collectPyprojectFiles(repoDir) {
+  const files = [];
+  for (const candidate of [path.join(repoDir, "pyproject.toml"), path.join(repoDir, "python/pyproject.toml")]) {
+    if (existsSync(candidate)) {
+      files.push(candidate);
+    }
+  }
+  const packagesDir = path.join(repoDir, "packages");
+  if (existsSync(packagesDir)) {
+    for (const entry of readdirSync(packagesDir, { withFileTypes: true }).sort((a, b) =>
+      a.name.localeCompare(b.name)
+    )) {
+      if (!entry.isDirectory()) continue;
+      const pyFile = path.join(packagesDir, entry.name, "pyproject.toml");
+      if (existsSync(pyFile)) {
+        files.push(pyFile);
+      }
+    }
+  }
+  return files;
+}
+
+/**
  * 轻量解析 Python pyproject.toml 中 `[project]` 与 `[project.optional-dependencies]` 的包名、版本与依赖。
  *
  * @param {string} pyprojectPath - pyproject.toml 文件路径
@@ -181,20 +209,19 @@ for (const repo of REPOS) {
   const repoDir = getRepoDir(repo);
 
   if (repo.runtime === "python" || repo.runtime === "dual") {
-    const pyToml = existsSync(path.join(repoDir, "pyproject.toml"))
-      ? path.join(repoDir, "pyproject.toml")
-      : path.join(repoDir, "python/pyproject.toml");
-    const pyPkg = parsePyprojectManifest(pyToml);
-    if (pyPkg) {
-      publishedPyMap.set(pyPkg.name, pyPkg.version);
-      if (selectedNames.has(repo.name)) {
-        publishedPythonPackages.push({
-          repo: repo.name,
-          layer: repo.layer,
-          name: pyPkg.name,
-          version: pyPkg.version
-        });
-        pyManifests.push({ repo: repo.name, layer: repo.layer, pyPkg });
+    for (const pyToml of collectPyprojectFiles(repoDir)) {
+      const pyPkg = parsePyprojectManifest(pyToml);
+      if (pyPkg) {
+        publishedPyMap.set(pyPkg.name, pyPkg.version);
+        if (selectedNames.has(repo.name)) {
+          publishedPythonPackages.push({
+            repo: repo.name,
+            layer: repo.layer,
+            name: pyPkg.name,
+            version: pyPkg.version
+          });
+          pyManifests.push({ repo: repo.name, layer: repo.layer, pyPkg });
+        }
       }
     }
   }

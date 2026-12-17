@@ -66,7 +66,7 @@ export const REPOS = [
     runtime: "python",
     verifyScript: "pytest",
     publishable: true,
-    description: "跨 Worker SSE 断点续流（Redis Stream/内存）、Store/Artifact/Schedule 端口与停机治理"
+    description: "无表运行时微内核（Redis Stream/内存）、可选 SQLAlchemy 同构适配与 FastAPI 路由（单仓 3 包）"
   },
   {
     name: "agent-web-core",
@@ -84,8 +84,8 @@ export const REPOS = [
     runtime: "python",
     verifyScript: "pytest",
     publishable: true,
-    pyExtras: ["report", "excel", "pdf", "scheduler", "eval", "im", "gateway", "safety"],
-    description: "可插拔官方能力包：[report] / [excel] / [pdf] / [scheduler] / [eval] / [im] / [gateway] / [safety]"
+    pyExtras: ["report", "excel", "pdf", "scheduler", "im", "gateway", "safety"],
+    description: "可插拔官方能力包：[report] / [excel] / [pdf] / [scheduler] / [im] / [gateway] / [safety]，同仓产出独立 tidaltolabs-agent-eval"
   },
   {
     name: "agent-web-demo",
