@@ -9,20 +9,20 @@
 ```mermaid
 flowchart LR
     subgraph L0["L0 基础设施与契约层"]
-        Proto["agent-protocol<br/>(Py 1.0.0b11 + TS 1.0.0-beta.11)"]
-        Llm["agent-llm<br/>(Py 1.0.0b11)"]
-        SafeSql["safe-sql<br/>(Py 1.0.0b11)"]
+        Proto["agent-protocol<br/>(Py 1.0.0rc1 + TS 1.0.0-rc.1)"]
+        Llm["agent-llm<br/>(Py 1.0.0rc1)"]
+        SafeSql["safe-sql<br/>(Py 1.0.0rc1)"]
     end
 
     subgraph L1["L1 核心内核与运行时层"]
-        Core["agent-core<br/>(ReconcileLoopKernel 1.0.0b11)"]
-        Runtime["agent-runtime<br/>(runtime / fastapi / sqlalchemy 1.0.0b11)"]
-        WebCore["agent-web-core<br/>(@tidaltolabs/agent-client + state 1.0.0-beta.11)"]
+        Core["agent-core<br/>(ReconcileLoopKernel 1.0.0rc1)"]
+        Runtime["agent-runtime<br/>(runtime / fastapi / sqlalchemy 1.0.0rc1)"]
+        WebCore["agent-web-core<br/>(@tidaltolabs/agent-client + state 1.0.0-rc.1)"]
     end
 
     subgraph L2["L2 插件与生态"]
-        Plugins["agent-plugins + agent-eval<br/>(1.0.0b11)"]
-        MdKit["markdown-kit<br/>(morphdoc / echarts / mermaid / stream 0.7.2)"]
+        Plugins["agent-plugins + agent-eval<br/>(1.0.0rc1)"]
+        MdKit["markdown-kit<br/>(morphdoc / echarts / mermaid / stream 0.7.4)"]
     end
 
     Proto -- "SSE 19帧 / 12态 TurnPhase / Snapshot / Audit" --> Core & Runtime & WebCore
@@ -44,7 +44,7 @@ flowchart LR
 - **流向闭环**：
   1. `agent-core` 的 `ReconcileLoopKernel`（唯一内核，已于 `v1.0.0-beta.6` 移除过渡门面 `AgentLoopEngine`，8 个非终态表驱动 `PhaseHandler`）基于 `is_allowed_transition` / `validate_transition` 严格推进 12 态 `TurnPhase` 并实时发射 `phase_changed` 帧（含统一 `finalize -> parked_hitl` 收口、`TurnFinalizeOutcome.terminal_phase_override` 与 `AgentContext.emitted_task_uids` 去重、`ReconcileResult.requeue` 二趟收敛、`ephemeral_tail_messages` 瞬态投影尾注与主/子代理同构）；由 `ToolSpec.is_hidden_in_ui` 填入 `StepStartPayload.hidden`/`is_meta`；`ArtifactResult(file_path, delete_source_after_save)` 支持零双倍内存临时文件流式交付；全部 `telemetry` 与 `done.telemetry` 统一采用 `camelCase`。
   2. `agent-runtime` 的 `AgentSessionService` 通过 `TurnFrameAccumulator` 聚合实时 `phase_changed`（已移除 `raw_broker.py` 与 `snake_case` 兜底，SQLAlchemy DDL 压平为单一 1.0 基线 `AGENT_SCHEMA_LATEST_VERSION = 1`），并在 `_flush_assistant()` 中落盘 12 态 `TurnSnapshot`；`LocalFsArtifactStore.save_file` 提供 `asyncio.shield` 线程收敛、失败孤儿回滚清理与源临时文件原子移除，同步将 `phase`、`transition_count` 与 `camelCase` 审计字段写入 `TurnAuditRecord`。
-  3. `agent-protocol` 在 `1.0.0-beta.6` 彻底移除旧字段与别名后，于 `1.0.0-beta.8` 补齐 Depth=0/1 `SubagentStepPayload` 与 `SnapshotSubagentStepRecord` 的 `stepIndex`/`phase`/`category`/`resultSummary` 四字段同构（禁止 wire `snake_case` 别名），`agent-core` `_SubagentEventProjector` 对 `stepIndex=0` 与起始/结束增量合并提供原生保真；落库模型保留 `PersistedProtocolModel(extra="ignore")`。
+  3. `agent-protocol` 在 `1.0.0-beta.6` 彻底移除旧字段与别名后，于 `1.0.0-beta.8` 补齐 Depth=0/1 `SubagentStepPayload` 与 `SnapshotSubagentStepRecord` 的 `stepIndex`/`phase`/`category`/`resultSummary` 四字段同构（禁止 wire `snake_case` 别名），`agent-core` `SubagentFrameProjector` 对 `stepIndex=0` 与起始/结束增量合并提供原生保真；落库模型保留 `PersistedProtocolModel(extra="ignore")`。
   4. `agent-web-core` 的 `@tidaltolabs/agent-state` 严格仅由第 19 类 `phase_changed`（与 `done`/`error` 终态转换）推进 `TurnViewState.phase` 与 `transitions`（直接复用 `@tidaltolabs/agent-protocol` `HitlResolution`/`HitlAction`）；`SubagentStepView` 原生归约、水合/脱水 4 字段，`AuditStepInput` 支持 `pack` 兜底；`hitl-form` 模块统一提供 `createInitialHitlFormValues`、`getHitlRevisionMeta`、`validateHitlFormValues`、`stripProtectedHitlKeys` 与 `buildSafeHitlResolution`；`groupSubagentAuditSteps` 支持多并发子代理归组；`TaskBoardController.bindConversation()` 隔离跨会话实时任务帧；F5 刷新时强制 `afterSeq=0` 回放，`getVisibleSteps(state)` 自动过滤 `hidden`/`isMeta`。
 - **变更锁定**：任何新增事件类型、字段名或错误码，必须同步更新 `agent-protocol`（Python + TS）、总仓 `fixtures/protocol-v1/sse-events.json`，并通过 `pnpm run contract`（当前 54/54 用例及双端常量/往返全通）。
 
@@ -78,26 +78,26 @@ flowchart LR
 ---
 
 ### 接缝 5：`agent-runtime` ↔ `agent-web-core`（断点续流与会话协议对齐）
-- **前后端接口对齐**：`@tidaltolabs/agent-client` 的全套方法（`startTurn`、`streamTurnDirect`/`streamDirect`、会话 CRUD、`/active-run`、`streamRun(?afterSeq=)`、`cancelRun`、`listTasks`/`cancelTask`、`getArtifactUrl`/`downloadArtifact`、`getCapabilities`、`listTurnAudits`/`listToolAudits`）与 `tidaltolabs.agent_runtime.fastapi` 的 16 个 REST/SSE 路由逐字段对称；`fastapi.py` `_raise_http_for_domain_error` 输出 `detail={"code", "message"}` + `X-Error-Code` 响应头并由 `AgentClient` 原生透传结构化业务错误码，`downloadArtifact()` 支持自定义 Bearer 头与 401 刷新重试。
+- **前后端接口对齐**：`@tidaltolabs/agent-client` 的全套方法（`startTurn`、`streamTurnDirect`/`streamDirect`、会话 CRUD、`/active-run`、`streamRun(?afterSeq=)`、`cancelRun`、`listTasks`/`cancelTask`、`getArtifactUrl`/`downloadArtifact`、`getCapabilities`、`listTurnAudits`/`listToolAudits`）与 `tidaltolabs.agent_runtime_fastapi`（`agent_runtime_fastapi/router.py`）的 16 个 REST/SSE 路由逐字段对称；`router.py` `_raise_http_for_domain_error` 输出 `detail={"code", "message"}` + `X-Error-Code` 响应头并由 `AgentClient` 原生透传结构化业务错误码，`downloadArtifact()` 支持自定义 Bearer 头与 401 刷新重试。
 - **断网与重启自愈**：`AgentClient` 本地 `seqStore` 记录已处理最新 `seq`，重连自动带 `?afterSeq=` 从 `RedisStreamBroker` / `InMemoryRunBroker` 无缝续传不重不漏。
 
 ---
 
 ### 接缝 6：`safe-sql` ↔ 业务宿主与插件工具（固定查询与隐式投影安全边界）
-- `safe-sql`（`1.0.0b11` 锁步版本）处于 L0 独立零强依赖位置，不依赖 `agent-protocol`/`agent-llm`/`agent-core`；`check_query_static(..., default_catalog: str | None = None)` 不硬编码 `"lakehouse"`；新增导出 `limit_strip` 模块（`TopLevelLimitScan`、`ExportLimitResult`、`scan_top_level_order_and_limit()`、`strip_or_preserve_export_limit()`、`strip_trailing_sql_comments()`），与 `agent-plugins[excel]` `prepare_export_sql` 统一协作。
+- `safe-sql`（`1.0.0rc1` 锁步版本）处于 L0 独立零强依赖位置，不依赖 `agent-protocol`/`agent-llm`/`agent-core`；`check_query_static(..., default_catalog: str | None = None)` 不硬编码 `"lakehouse"`；新增导出 `limit_strip` 模块（`TopLevelLimitScan`、`ExportLimitResult`、`scan_top_level_order_and_limit()`、`strip_or_preserve_export_limit()`、`strip_trailing_sql_comments()`），与 `agent-plugins[excel]` `prepare_export_sql` 统一协作。
 - 业务宿主的数据查询工具或独立 MCP 服务在执行固定查询前，统一通过 `validate_params_schema` → `validate_template` → `render_template`（词法态扫描 + 严格转义）产出确定性字面量 SQL；启用 `[ast]` 时通过 `check_query_static` 执行 `sqlglot` AST 递归沙箱校验（拦截子查询/CTE/UNION/`INTO OUTFILE` 中的非白名单表与敏感列，并改写三段反引号全限定 `EXPLAIN`）；并通过 `extract_select_physical_columns` / `inject_hidden_select_columns` 与 `excel/chunker.py`（零外部依赖原位 `PlainSelect` 改写、原表 `GROUP BY` 探测、`ChainedChunkStrategy` 与 `ChunkExecutionStats`）安全协作。
 
 ---
 
 ### 接缝 7：`TidaltoLabs/agent-kit` ↔ `TidaltoLabs/markdown-kit`（能力正交与预览导出边界）
-- **零重复造轮子原则**：图表围栏、结构图校验、流式 Markdown 渲染与分页 PDF 排版完全由 `TidaltoLabs/markdown-kit@0.7.2` 公开包承接：
-  - `agent-plugins[report]` 消费 PyPI `tidaltolabs-markdown-echarts>=0.7.2,<1.0`（含通用可配置 `TableChartPolicy`、`is_all_zero_option` 与图表指纹去重）与 `tidaltolabs-markdown-mermaid>=0.7.2,<1.0`；
-  - `agent-plugins[pdf]` 收口为薄桥接，底层全量委托 PyPI `tidaltolabs-morphdoc>=0.7.2,<1.0`（构造级默认预设、`build_render_payload()`、`loop_isolated_client` 多循环线程安全隔离、404 能力协商与 `supports_async_jobs()`）；
-  - `agent-web-demo` 消费 npm `@tidaltolabs/markdown-stream@^0.7.2`、`@tidaltolabs/markdown-mermaid@^0.7.2` 与 `@tidaltolabs/table-export@^0.7.2`（`stripMarkdown` / 空表短路）。
+- **零重复造轮子原则**：图表围栏、结构图校验、流式 Markdown 渲染与分页 PDF 排版完全由 `TidaltoLabs/markdown-kit@0.7.4` 公开包承接：
+  - `agent-plugins[report]` 消费 PyPI `tidaltolabs-markdown-echarts>=0.7.3,<1.0`（含通用可配置 `TableChartPolicy`、`is_all_zero_option` 与图表指纹去重）与 `tidaltolabs-markdown-mermaid>=0.7.3,<1.0`；
+  - `agent-plugins[pdf]` 收口为薄桥接，底层全量委托 PyPI `tidaltolabs-morphdoc>=0.7.3,<1.0`（构造级默认预设、`build_render_payload()`、`loop_isolated_client`、连接池/TLS 透传、404 能力协商与 `supports_async_jobs()`）；
+  - `agent-web-demo` 消费 npm `@tidaltolabs/markdown-stream@^0.7.4`、`@tidaltolabs/markdown-mermaid@^0.7.4` 与 `@tidaltolabs/table-export@^0.7.4`（`stripMarkdown` / 空表短路）。
 
 ---
 
 ## 三、跨版本演进与兼容性窗口
 
-- **当前线上发布基线 `v1.0.0-beta.11`（协同 `markdown-kit@0.7.2`）**：全 8 仓严格锁步统一版本号（`1.0.0b11` / `1.0.0-beta.11`），补齐 `TurnRunner` 动态预算 / `system_prefix_override` / per-turn `llm` / 终态与双写护栏、`LlmRouter.aclose_current_loop()`、`agent-runtime-sqlalchemy` 三项 P0 修复及内核 Hook 最后扩展点，完成全 9 个 PyPI 包与 3 个 npm 包 OIDC 拓扑发布与双端隔离验证（详情见 [COMPATIBILITY.md](COMPATIBILITY.md)）。
-- **转正 `v1.0.0` 条件**：完成 `v1.0.0-beta.11` 在双下游业务宿主实证回归后，按拓扑顺序切正 `v1.0.0-rc.1` / `v1.0.0` 并切换 npm `latest`。
+- **当前线上发布基线 `v1.0.0-rc.1`（协同 `markdown-kit@0.7.4`）**：全 8 仓严格锁步统一版本号（`1.0.0rc1` / `1.0.0-rc.1`），在 `1.0.0b12` 双宿主增强之上完成 `TurnRunOutcome.timed_out`、`TurnLifecycleCoordinator.start_turn(timeout_seconds=...)`、无表微内核三大窄端口契约套件、`agent-plugins` PEP 562 extra 报错引导、Python 全 9 包 `>=1.0.0rc1,<2.0` 与 `py.typed` 齐备、npm 3 包 `"sideEffects": false` 等 1.x API 冻结门禁验证（详情见 [COMPATIBILITY.md](COMPATIBILITY.md) 与 [MIGRATION.md](MIGRATION.md)）。
+- **转正 `v1.0.0` 条件**：完成 RC1 冻结打磨与三套隔离矩阵验收后，按拓扑顺序切出 `v1.0.0-rc.1` / `v1.0.0` 并切换 npm `latest`。

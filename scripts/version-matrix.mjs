@@ -23,15 +23,16 @@ const jsonMode = args.includes("--json");
 const repos = parseRepoFilter(args);
 
 /**
- * 解析三段式语义化版本号及可选预发布段（如 `1.0.0-beta.6` / `1.0.0b6` / `1.0.0rc1`）。
+ * 解析两段式或三段式语义化版本号及可选预发布段（如 `2.0` / `1.0.0-beta.6` / `1.0.0b6` / `1.0.0rc1`）。
  *
- * @param {string} ver - 原始版本号字符串（支持 ^ / ~ / >= / == 前缀）
+ * @param {string} ver - 原始版本号字符串（支持 ^ / ~ / >= / < / == 前缀）
  * @returns {{ major: number, minor: number, patch: number, preType: number, preNum: number, key: string } | null} 解析结果
  */
 function parseSemver(ver) {
   const clean = String(ver).trim().replace(/^[\^~>=<\s]+/, "");
-  const match = /^(\d+)\.(\d+)\.(\d+)(?:(?:-?(alpha|a|beta|b|rc))\.?(\d+))?/i.exec(clean);
+  const match = /^(\d+)\.(\d+)(?:\.(\d+))?(?:(?:-?(alpha|a|beta|b|rc))\.?(\d+))?/i.exec(clean);
   if (!match) return null;
+  const patch = match[3] ? Number(match[3]) : 0;
   const tagRaw = (match[4] || "").toLowerCase();
   const preTypeMap = { alpha: 1, a: 1, beta: 2, b: 2, rc: 3 };
   const preType = tagRaw ? (preTypeMap[tagRaw] ?? 0) : 4;
@@ -39,10 +40,10 @@ function parseSemver(ver) {
   return {
     major: Number(match[1]),
     minor: Number(match[2]),
-    patch: Number(match[3]),
+    patch,
     preType,
     preNum,
-    key: `${match[1]}.${match[2]}.${match[3]}-${preType}.${preNum}`
+    key: `${match[1]}.${match[2]}.${patch}-${preType}.${preNum}`
   };
 }
 
