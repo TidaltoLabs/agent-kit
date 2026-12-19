@@ -18,7 +18,8 @@
 
 | 宿主运行模型 | 推荐配置 | 原理解析与回收约束 |
 | --- | --- | --- |
-| **长驻多 Worker / 短生命周期 `asyncio.run()`**（如 Celery Worker、按任务现建 loop） | `LlmRouter(cfg, http_client_factory=factory)` | 每次借用都在当前 loop 创建并在退出借用时同 loop 关闭 `httpx.AsyncClient`，彻底避免 keep-alive TCP transport 跨 loop 绑定引发 `ResourceWarning` |
+| **长驻多 Worker / 短生命周期 `asyncio.run()`**（如 Celery Worker、按任务现建 loop） | `LlmRouter(cfg, http_client_factory=factory)`（`loop_isolated_clients=False`） | 每次借用都在当前 loop 创建并在退出借用时同 loop 关闭（兼容 ACM 与普通 `httpx.AsyncClient` 工厂），彻底避免 keep-alive TCP transport 跨 loop 绑定引发 `ResourceWarning` |
+| **自定义客户端工厂 + 常驻事件循环连接池复用**（`1.0.0rc2+`） | `LlmRouter(cfg, http_client_factory=factory, loop_isolated_clients=True)` | 通过自定义工厂懒创建并按活跃 loop 池化复用，同时纳入并发 `reload()` 二次校验、已关闭 loop 淘汰与 `aclose_current_loop()` / `aclose()` 退栈回收 |
 | **多线程 / 多长驻事件循环进程** | `LlmRouter(cfg, loop_isolated_clients=True)` + loop 退出前 `await router.aclose_current_loop()` | 每个活跃 loop 复用各自隔离连接池；若某个临时 loop 提前销毁，应在退出该 loop 前显式调用 `aclose_current_loop()` 释放该池 |
 | **单一全局主循环**（如 Uvicorn 单 loop Web 服务） | `LlmRouter(cfg)` 或显式注入长生命周期 `http_client` | 进程关停时统一执行 `await router.aclose()` |
 

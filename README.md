@@ -20,7 +20,7 @@
 | `agent-runtime` | L1 | Python | `repos/agent-runtime` | 四维正交架构：`TurnRunner` 无表微内核、`TurnLifecycleCoordinator` + 惰性重连 `RedisStreamBroker`、真文件直传 `LocalFsArtifactStore`、独立 `agent-runtime-sqlalchemy`（模式 A/B/C 与 7 表）及 `agent-runtime-fastapi` 路由子包（PyPI `tidaltolabs-agent-runtime` 等 3 包）<br>手册：[README](repos/agent-runtime/README.md) · [使用指南](repos/agent-runtime/docs/guide.md) · [API 参考](repos/agent-runtime/docs/api-reference.md) · [对接契约](repos/agent-runtime/docs/integration.md) |
 | `agent-web-core` | L1 | Node / TS | `repos/agent-web-core` | 无头客户端（SSE 断点续流 + 401 续期）与状态归约 SDK（`TurnController`、`ConversationSessionController`、`TaskBoardController`、`hitl-form`、`audit-steps`）（npm `@tidaltolabs/agent-{client,state}`）<br>手册：[README](repos/agent-web-core/README.md) · [client](repos/agent-web-core/packages/agent-client/README.md) · [state](repos/agent-web-core/packages/agent-state/README.md) · [使用指南](repos/agent-web-core/docs/guide.md) · [API 参考](repos/agent-web-core/docs/api-reference.md) · [对接契约](repos/agent-web-core/docs/integration.md) |
 | `agent-plugins` | L2 | Python | `repos/agent-plugins` | 八大 extras（`report`/`excel`/`pdf`/`scheduler`/`eval`/`im`/`gateway`/`safety`）+ 通用 `hitl_confirm` + 独立评测包 `tidaltolabs-agent-eval`（PyPI `tidaltolabs-agent-plugins` & `tidaltolabs-agent-eval`）<br>手册：[README](repos/agent-plugins/README.md) · [HITL](repos/agent-plugins/docs/modules/hitl-confirm.md) · [Excel](repos/agent-plugins/docs/modules/excel.md) · [Report & PDF](repos/agent-plugins/docs/modules/report-and-pdf.md) · [Safety/GW/IM](repos/agent-plugins/docs/modules/safety-gateway-im.md) · [Scheduler/Eval](repos/agent-plugins/docs/modules/scheduler-and-eval.md) · [对接契约](repos/agent-plugins/docs/integration.md) |
-| `agent-web-demo` | Demo | Node / Vue 3 | `repos/agent-web-demo` | 不发包参考样板工程（对齐 `agent-kit` 与 `markdown-kit@0.7.x`）：内置 Mock/Remote 切换、7 大全功能交互场景、行内 Token 渲染、流式表格直出与审计观测面板<br>手册：[README](repos/agent-web-demo/README.md) · [架构与 7 场景拆解](repos/agent-web-demo/docs/architecture-and-scenarios.md) |
+| `agent-web-demo` | Demo | Node / Vue 3 | `repos/agent-web-demo` | 不发包参考样板工程（对齐 `agent-kit@1.0.0-rc.2` 与 `markdown-kit@0.8.0`）：内置 Mock/Remote 切换、7 大全功能交互场景、行内 Token 渲染、流式表格直出与审计观测面板<br>手册：[README](repos/agent-web-demo/README.md) · [架构与 7 场景拆解](repos/agent-web-demo/docs/architecture-and-scenarios.md) |
 
 ## 依赖拓扑
 
@@ -95,5 +95,5 @@ flowchart TB
 
 - 下游产品仓库（业务后台、Agent 服务或 Server-Driven 桌面后端）**严禁挂载或直引 `repos/*` 子模块源码**，统一通过 `pyproject.toml` / `uv.lock` 与 `package.json` + `pnpm-lock.yaml` 消费已发布的 `tidaltolabs-*` 与 `@tidaltolabs/*` 包。
 - 全生态 9 个 PyPI 包均通过 OIDC + PEP 740 Provenance 发布上线，3 个 npm 包发布于对应 `beta`/`rc` 预发布或 `latest` 频道；推荐版本约束（Python 附带 `<2.0` 主版本上界）与接入示例见 [版本兼容矩阵](docs/COMPATIBILITY.md) 与 [选型、冻结与迁移指南](docs/MIGRATION.md)：
-  - **Python（PyPI）**：`uv add --prerelease=allow "tidaltolabs-agent-core>=1.0.0rc1,<2.0"`（具体锁步版本以 [版本兼容矩阵](docs/COMPATIBILITY.md) 为准）；
+  - **Python（PyPI）**：`uv add --prerelease=explicit "tidaltolabs-agent-core==1.0.0rc2"`（具体锁步版本以 [版本兼容矩阵](docs/COMPATIBILITY.md) 为准）；
   - **Node（npm）**：`pnpm add @tidaltolabs/agent-protocol@rc @tidaltolabs/agent-client@rc @tidaltolabs/agent-state@rc`（或按需指定具体预发布 tag）。
