@@ -495,7 +495,7 @@ constants = {
 print(json.dumps({"cases": out, "constants": constants}, ensure_ascii=False))
 `;
 
-const pyProc = spawnSync(uvBin, ["run", "python", "-c", pyScript], {
+const pyProc = spawnSync(uvBin, ["run", "--no-sync", "python", "-c", pyScript], {
   cwd: pyDir,
   input: JSON.stringify({ cases, tsWires: tsWireFrames }),
   encoding: "utf8"

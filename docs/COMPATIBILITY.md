@@ -2,64 +2,58 @@
 
 最后更新：2026-12-19
 
-本文档记录 `agent-kit` 各子仓库的演进基线、公开 PyPI / npm 包清单（含 `v1.0.0` 正式版 GA 与 `markdown-kit@0.8.1` 协同基线）及跨仓依赖对齐状态。跨包接缝契约总表见 [跨包接缝契约总表](SEAMS.md)。
+本文档记录 `agent-kit` 各子仓库的演进基线、公开 PyPI / npm 包清单（含 **`v1.1.0-rc.1` 架构纯化与真实故障淬火本地就绪候选基线** 及协同 `markdown-kit@0.8.x`）及跨仓依赖对齐状态。跨包接缝契约总表见 [跨包接缝契约总表](SEAMS.md)，`v1.0.0 -> v1.1.0` 破坏性变更迁移清单见 [迁移指南](MIGRATION.md)，独立复审对照见 [R02](reviews/R02-v1-1-post-refactor-reaudit.md)。
 
-## 一、子仓库收口矩阵（`v1.0.0` 正式版 GA）
+## 一、子仓库收口矩阵（`v1.1.0-rc.1` 本地就绪，待发版口令）
 
-| 子仓库 | 层级 | 运行时 | 当前版本 | 主要收口内容 |
+> 说明：以下 8 个子仓已完成本地 `main` 提交与全量隔离验测，**尚未推送远端、未打 Tag、未发布至 PyPI/npm**（上一线上正式版为 `v1.0.0` GA）。
+
+| 子仓库 | 层级 | 运行时 | 候选版本 | 本地 Commit | 主要收口内容 |
+| --- | --- | --- | --- | --- | --- |
+| `agent-protocol` | L0 | Python + Node | `1.1.0rc1` / `1.1.0-rc.1` | `94fe590` | 单一 JSON Schema 源 `v1.1.0`、清零 5 漂移与 `isEmptyDefault`、BI 字段入 `metadata`、`schema_sync.test.ts` `import.meta.url` |
+| `agent-llm` | L0 | Python | `1.1.0rc1` | `08c730e` | JSON 数据目录外置、`SystemOne` 插件化、P0-9/10 清零、4 协议 10 份 VCR 夹具、`ROUTER_CLOSED` 四端短路与孤儿分片排序归并 |
+| `safe-sql` | L0 | Python | `1.1.0rc1` | `5339ae9` | 零强依赖、去 BI/`SpaceTable`、P0-11 封堵、真 SQLite3/DuckDB/PG16 三引擎与属性模糊测试 |
+| `agent-core` | L1 | Python | `1.1.0rc1` | `df4929d` | 92→71 字段、`ExecutionProfile`、`PromptCatalog`、`__all__` 184→74、迁出 `egress_guards`、P0-1/2/3 清零、`mypy src tests` 0 错误 |
+| `agent-runtime` | L1 | Python | `1.1.0rc1`（3 包） | `c291d2f` | 砍除 `AgentSessionService`/垫片、两层收口、P0-4~7 清零、真 Redis 7 + 真 PG 16 全绿、`jsonb_typeof` 变体解包、裸 `.wait()` 归零 |
+| `agent-web-core` | L1 | Node / TS | `1.1.0-rc.1`（2 包） | `ce92eba` | P0-8 清零、控制器自动联动、`request`/`requestBlob` 401 单飞刷新、`circuit_breaker` 对齐、0 `>200 LOC` 用例块 |
+| `agent-plugins` | L2 | Python | `1.1.0rc1`（2 包） | `3e64514` | 9 `entry_points`、零空 extras、19 符号 `__init__`、Config 对象、`P0-12/13/14` 清零、`_sanitize.py` 独立零依赖、真 Redis 7 + 真 PG 16 全绿 |
+| `agent-web-demo` | Demo | Node / Vue 3 | `1.1.0-rc.1`（`private`） | `19aa0e8` | `useAgentWorkbench.ts` 瘦身至 198 行（-43.4%）、确定性 fail-closed `htmlSanitizer.ts`、真 Blob 下载、多轮历史与远端错误态闭环 |
+
+## 二、公开 PyPI 包清单（共 9 个 `agent-kit` 包，PEP 420 `tidaltolabs.*`）
+
+| 所属仓库 | PyPI 分发名 | Import 命名空间 | 候选版本（本地已验测） | 上一线上版本 |
 | --- | --- | --- | --- | --- |
-| `agent-protocol` | L0 | Python + Node | `1.0.0` | 正式版 GA（tag `983da7d`，文档校准 `6c63041`），冻结 SSE v1 19 帧与 LT 12 态公开契约及 `"sideEffects": false` |
-| `agent-llm` | L0 | Python | `1.0.0` | 正式版 GA（tag `75c319f`，文档校准 `b952416`），保留 `LlmRouter` 协同池化、`aclose_current_loop()`、跨线程 ACM 退栈与 `httpx>=0.27,<1.0` |
-| `safe-sql` | L0 | Python | `1.0.0` | 正式版 GA（tag `4c7be8e`，文档校准 `1499adf`），保持 `py.typed` 与零强依赖独立 L0 基座 |
-| `agent-core` | L1 | Python | `1.0.0` | 正式版 GA（tag `f0d1916`，文档校准 `71ce50b`），内部依赖下界 `>=1.0.0,<2.0`，保留 `ToolBatchExecutor` 批量落库与 `CancelledError` shield 护栏 |
-| `agent-runtime` | L1 | Python | `1.0.0`（3 包） | 正式版 GA（tag `9a43d9c`，文档校准 `2280408`），保留交付卡取消隔离、单列非外键自增主键判定与 `max_scan_rows=5000` 截断告警；修复 Python 3.10 `asyncio.TimeoutError` 测试兼容 |
-| `agent-web-core` | L1 | Node / TS | `1.0.0`（2 包） | 正式版 GA（tag `32d6d6b`，文档校准 `3a44da7`），内部依赖 `^1.0.0` 与 `"sideEffects": false`，保留 `mergeHeadersCaseInsensitive` 与 `ChartArtifactView` 对称守卫 |
-| `agent-plugins` | L2 | Python | `1.0.0`（2 包） | 正式版 GA（tag `90794bc`，文档/解包卫生校准 `41df50e`），内部依赖 `>=1.0.0,<2.0`、`markdown-kit>=0.8.1,<1.0`；`RemoteSseEvalRunner` 与 `RemoteHttpSseEvalTransport` 共享 `_validate_path_template`（`main` 已补齐 `{{literal}}` 对称解包） |
-| `agent-web-demo` | Demo | Node / Vue 3 | `1.0.0`（`private`） | 正式版 GA（tag `a2f26b0`，文档校准 `46b2cec`），对齐 `@tidaltolabs/agent-*@^1.0.0` 与全部 `markdown-kit` 依赖 `^0.8.1`，`mockFetch.ts` 版本升级至 `1.0.0` |
+| `agent-protocol` | `tidaltolabs-agent-protocol` | `tidaltolabs.agent_protocol` | `1.1.0rc1` | `1.0.0` |
+| `agent-llm` | `tidaltolabs-agent-llm` | `tidaltolabs.agent_llm` | `1.1.0rc1` | `1.0.0` |
+| `safe-sql` | `tidaltolabs-safe-sql` | `tidaltolabs.safe_sql` | `1.1.0rc1` | `1.0.0` |
+| `agent-core` | `tidaltolabs-agent-core` | `tidaltolabs.agent_core` | `1.1.0rc1` | `1.0.0` |
+| `agent-runtime` | `tidaltolabs-agent-runtime` | `tidaltolabs.agent_runtime` | `1.1.0rc1` | `1.0.0` |
+| `agent-runtime` | `tidaltolabs-agent-runtime-fastapi` | `tidaltolabs.agent_runtime_fastapi` | `1.1.0rc1` | `1.0.0` |
+| `agent-runtime` | `tidaltolabs-agent-runtime-sqlalchemy` | `tidaltolabs.agent_runtime_sqlalchemy` | `1.1.0rc1` | `1.0.0` |
+| `agent-plugins` | `tidaltolabs-agent-plugins` | `tidaltolabs.agent_plugins` | `1.1.0rc1` | `1.0.0` |
+| `agent-plugins` | `tidaltolabs-agent-eval` | `tidaltolabs.agent_eval` | `1.1.0rc1` | `1.0.0` |
 
-## 二、公开 PyPI 包清单（共 9 个 `agent-kit` 包 + 协同 `markdown-kit` 3 个，PEP 420 `tidaltolabs.*`）
-
-| 所属仓库 | PyPI 分发名 | Import 命名空间 | 当前版本（PEP 420） | 说明 |
-| --- | --- | --- | --- | --- |
-| `agent-protocol` | `tidaltolabs-agent-protocol` | `tidaltolabs.agent_protocol` | `1.0.0` | 已通过 OIDC 发布正式版 `1.0.0` |
-| `agent-llm` | `tidaltolabs-agent-llm` | `tidaltolabs.agent_llm` | `1.0.0` | 已通过 OIDC 发布正式版 `1.0.0` |
-| `safe-sql` | `tidaltolabs-safe-sql` | `tidaltolabs.safe_sql` | `1.0.0` | 已通过 OIDC 发布正式版 `1.0.0` |
-| `agent-core` | `tidaltolabs-agent-core` | `tidaltolabs.agent_core` | `1.0.0` | 已通过 OIDC 发布正式版 `1.0.0` |
-| `agent-runtime` | `tidaltolabs-agent-runtime` | `tidaltolabs.agent_runtime` | `1.0.0` | 四维正交无表微内核主包（已通过 OIDC 发布） |
-| `agent-runtime` | `tidaltolabs-agent-runtime-fastapi` | `tidaltolabs.agent_runtime_fastapi` | `1.0.0` | 可选 FastAPI 路由子包（含 `py.typed`，已通过 OIDC 发布） |
-| `agent-runtime` | `tidaltolabs-agent-runtime-sqlalchemy` | `tidaltolabs.agent_runtime_sqlalchemy` | `1.0.0` | SQLAlchemy 三模式适配器与 7 表包（含 `py.typed`，已通过 OIDC 发布） |
-| `agent-plugins` | `tidaltolabs-agent-plugins` | `tidaltolabs.agent_plugins` | `1.0.0` | 官方 8 大 extras 插件集（已通过 OIDC 发布） |
-| `agent-plugins` | `tidaltolabs-agent-eval` | `tidaltolabs.agent_eval` | `1.0.0` | 独立评测子包（已通过 OIDC 发布） |
-| `markdown-kit/markdown-echarts-py` | `tidaltolabs-markdown-echarts` | `tidaltolabs.markdown_echarts` | `0.8.1` | 协同生态 L0 图表校验与自动推图策略 `TableChartPolicy`（混合年份表头、`sourceHeader`/`dimensions`/单对象 `series`/`has_data_container`） |
-| `markdown-kit/markdown-mermaid-py` | `tidaltolabs-markdown-mermaid` | `tidaltolabs.markdown_mermaid` | `0.8.1` | 协同生态 L0 Mermaid 清洗与保护工具包 |
-| `markdown-kit/morphdoc-py` | `tidaltolabs-morphdoc` | `tidaltolabs.morphdoc` | `0.8.1` | 协同生态 L0 MorphDoc SDK（含 `py.typed`、`httpx>=0.27,<1.0`） |
+协同 `markdown-kit` 公开包依赖维持：`tidaltolabs-markdown-echarts>=0.8.1,<1.0`、`tidaltolabs-markdown-mermaid>=0.8.1,<1.0`、`tidaltolabs-morphdoc>=0.8.1,<1.0`。
 
 ## 三、公开 npm 包清单（共 3 个）
 
-| 所属仓库 | npm 包名 | `latest` 正式版本 | 历史预发布通道 |
+| 所属仓库 | npm 包名 | 候选预发布版本（本地已验测） | 当前线上 `latest` |
 | --- | --- | --- | --- |
-| `agent-protocol` | `@tidaltolabs/agent-protocol` | `1.0.0` | `rc: 1.0.0-rc.3` / `beta: 1.0.0-beta.12` |
-| `agent-web-core` | `@tidaltolabs/agent-client` | `1.0.0` | `rc: 1.0.0-rc.3` / `beta: 1.0.0-beta.12` |
-| `agent-web-core` | `@tidaltolabs/agent-state` | `1.0.0` | `rc: 1.0.0-rc.3` / `beta: 1.0.0-beta.12` |
+| `agent-protocol` | `@tidaltolabs/agent-protocol` | `1.1.0-rc.1` | `1.0.0` |
+| `agent-web-core` | `@tidaltolabs/agent-client` | `1.1.0-rc.1` | `1.0.0` |
+| `agent-web-core` | `@tidaltolabs/agent-state` | `1.1.0-rc.1` | `1.0.0` |
 
-> 注：`agent-web-demo` 设定为 `private: true`，仅作为参考样板工程提供完整对接源码与测试，不向 npm 发包。
+> 注：`agent-web-demo` 保持 `private: true`，不向 npm 发包。
 
-## 四、`v1.0.0` GA 验收与纯稳定版三矩阵实测摘要
+## 四、`v1.1.0-rc.1` 本地全量验测摘要
 
-1. **三方宿主签字**：`huanxi-menagement`、`big-data-project` 与 `MorphDoc` 已完成 `v1.0.0-rc.3` / `0.8.1` 全量验收并签字确认 Go for `v1.0.0`（`markdown-kit@0.8.1` 与 `morphdoc-server@0.8.1` 同步正式封板）。
-2. **GA 卫生收口**：`RemoteSseEvalRunner` 与 `RemoteHttpSseEvalTransport` 共享 `_validate_path_template` 完成对称构造期路径模板校验；修复 `agent-eval` 测试 PEP 701 嵌套引号 f-string 与 `agent-runtime` 测试 `asyncio.TimeoutError` 兼容性，`agent-runtime` 与 `agent-plugins` `CI main`（Python 3.10/3.11/3.12）全部绿灯通过。
-3. **纯稳定版三矩阵隔离实测（不带 `--prerelease` 开关）**：
-   - **矩阵 1（最小生产）**：16 dists、`httpx==0.29.0`、PEP 420 干净、零重扩展、`BoundedTtlCache(sliding_ttl=True)` 通过；
-   - **矩阵 2（无表微内核）**：17 dists、`httpx==0.29.0`、零 `sqlalchemy`/`fastapi`，并行 2 工具单次批量 `upsert_tool_results`、`AsyncJobManager` 交付卡取消隔离与 `LlmRouter` ACM 退栈通过；
-   - **矩阵 3（全量）**：33 dists，9 个 `agent-kit` 包 `1.0.0` + `py.typed` + PEP 420 `tidaltolabs.__file__ is None` + 3 个 `markdown-kit` 包 `0.8.1` + `httpx==0.29.0` + `redis==8.2.1`（零预发布泄漏），`RemoteSseEvalRunner`/`RemoteHttpSseEvalTransport` 模板拒绝与 `MappedSqlToolAuditStore` 单列自增主键/`max_scan_rows=2` 全部通过。
+- `node scripts/version-matrix.mjs --strict`：**0 漂移**，全 12 包锁步 `1.1.0rc1` / `1.1.0-rc.1`。
+- `node scripts/contract-check.mjs`：Schema `v1.1.0` + **67/67** 黄金夹具 + `TS->Py` / `Py->TS` 双向往返全一致（零 `isEmptyDefault`）。
+- `node scripts/check.mjs --fast --no-sync`（分批全量覆盖）：全 6 Python 仓与 3 Node 工程全部通过。
+- `node scripts/check.mjs --infra --no-sync`（真 Redis 7 + 真 PostgreSQL 16 Docker 容器）：`safe-sql` **5 passed**、`agent-runtime` **1 passed**、`agent-runtime-sqlalchemy` **4 passed**、`agent-plugins` **3 passed**（合计 **13 passed in 2.5s**）。
+- **12 包纯隔离共存烟雾**：全新 Python 3.12 venv 安装全部 9 个 `1.1.0rc1` wheel（`ECO_9_WHEELS_PEP420_COEXIST_OK 9 74`，PEP 420 `tidaltolabs.__file__ is None`、`discover_plugins()` 返回 9 插件、`AgentSessionService` 已移除）；`agent-eval` 与 `agent-plugins[pdf]` 独立 venv 均实测零 `agent-runtime` 反向依赖；3 个 Node 仓零 `file:/tmp` 残留。
+- **独立复审 `R02`**：全 3 路 `PASS`（0 P0 / 0 P1），综合评分 **88 / 100**（较 `R01` `73 / 100` 提升 **+15 分**）。
 
-## 五、兼容垫片（Shims）`1.x` 冻结策略
+## 五、已移除过渡兼容垫片（`D29`）
 
-以下四处重构过渡转发垫片在整个 **`1.x` 主版本周期内保持零报错静默兼容**（最早于 `2.0.0` 移除），接入模式速查表与完整代码片段见 [选型、冻结与迁移指南](MIGRATION.md)：
-
-| 兼容垫片路径（`1.x` 稳定保留） | 推荐规范导入路径 | 说明 |
-| --- | --- | --- |
-| `tidaltolabs.agent_runtime.sqlalchemy` | `tidaltolabs.agent_runtime_sqlalchemy` | 需安装 `tidaltolabs-agent-runtime[sqlalchemy]` |
-| `tidaltolabs.agent_runtime.fastapi` | `tidaltolabs.agent_runtime_fastapi` | 需安装 `tidaltolabs-agent-runtime[fastapi]` |
-| `tidaltolabs.agent_plugins.eval` | `tidaltolabs.agent_eval` | 需安装 `tidaltolabs-agent-plugins[eval]` |
-| `tidaltolabs.agent_plugins.hitl_confirm`（`HitlDraft` / `RedisHitlDraftStore` 等） | `tidaltolabs.agent_runtime.hitl_store` | 草案存储已下沉微内核，旧导入零报错兼容 |
+原 `v1.0` 的 4 处过渡兼容垫片（`agent_runtime.sqlalchemy`、`agent_runtime.fastapi`、`agent_plugins.eval`、`agent_plugins.hitl_confirm` 草案存储转发）已于 **`v1.1.0-rc.1`** 彻底移除，升级对照见 [迁移指南](MIGRATION.md)。

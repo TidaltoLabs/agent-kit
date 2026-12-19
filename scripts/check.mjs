@@ -13,6 +13,11 @@ if (args.includes("--help") || args.includes("-h")) {
 
 选项:
   --fast                       快速模式：Python 仅跑 mypy + pytest，Node 仅跑 typecheck + test
+  --infra                      基础设施集成模式：仅运行包含 @pytest.mark.infra 的真实容器测试
+  --no-sync                    Python 命令附加 --no-sync（本地未发版联调时防 PyPI 旧版覆写 .venv）
+  --docker                     配合 --infra 自动启停 docker-compose.test.yml（未显式传 URL 时启用）
+  --redis-url <url>            指定真实 Redis 测试连接串（注入 TEST_REDIS_URL）
+  --postgres-url <url>         指定真实 PostgreSQL 测试连接串（注入 TEST_POSTGRES_URL）
   --install                    若 Node 子仓库缺少 node_modules，自动先执行 pnpm install --frozen-lockfile
   --continue-on-error          某个子仓库失败后继续验证其余子仓库，并在末尾汇总结果
   --repo <name[,name]>         仅验证指定子仓库（支持多次传入或逗号分隔）
@@ -22,9 +27,36 @@ if (args.includes("--help") || args.includes("-h")) {
 }
 
 const fastMode = args.includes("--fast");
+const infraMode = args.includes("--infra");
+const noSyncMode = args.includes("--no-sync");
+const dockerMode = args.includes("--docker");
 const autoInstall = args.includes("--install");
 const continueOnError = args.includes("--continue-on-error");
 const repos = parseRepoFilter(args);
+
+/**
+ * 读取命令行成对参数值（如 `--redis-url redis://...` 或 `--redis-url=redis://...`）。
+ *
+ * @param {string} flag - 参数名
+ * @returns {string | null} 参数值或 null
+ */
+function readFlagValue(flag) {
+  for (let i = 0; i < args.length; i += 1) {
+    const cur = args[i];
+    if (cur === flag && i + 1 < args.length) return args[i + 1];
+    if (cur.startsWith(`${flag}=`)) return cur.slice(flag.length + 1);
+  }
+  return null;
+}
+
+const DEFAULT_REDIS_URL = "redis://127.0.0.1:16379/0";
+const DEFAULT_POSTGRES_URL = "postgresql+asyncpg://agent_test:agent_test@127.0.0.1:25432/agent_test";
+const composeFile = path.resolve(import.meta.dirname, "..", "docker-compose.test.yml");
+let redisUrl = readFlagValue("--redis-url") || process.env.TEST_REDIS_URL || "";
+let postgresUrl = readFlagValue("--postgres-url") || process.env.TEST_POSTGRES_URL || "";
+let dockerStarted = false;
+
+const extraEnv = {};
 
 /**
  * 解析本机可用的 uv 命令路径。
@@ -59,9 +91,44 @@ function runCmd(cwd, bin, cmdArgs, label = bin) {
   const res = spawnSync(bin, cmdArgs, {
     cwd,
     stdio: "inherit",
+    env: { ...process.env, ...extraEnv },
     shell: process.platform === "win32"
   });
   return res.status === 0;
+}
+
+/**
+ * 判断指定 Python 包的 tests/ 目录中是否声明了 `@pytest.mark.infra` 用例。
+ *
+ * @param {string} pkgDir - 目标包目录
+ * @returns {boolean} 若存在 infra 标记测试返回 true
+ */
+function hasInfraTests(pkgDir) {
+  const testsDir = path.join(pkgDir, "tests");
+  if (!existsSync(testsDir)) return false;
+  const stack = [testsDir];
+  while (stack.length > 0) {
+    const cur = stack.pop();
+    for (const entry of readdirSync(cur, { withFileTypes: true })) {
+      const full = path.join(cur, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name !== "__pycache__") stack.push(full);
+      } else if (entry.name.endsWith(".py")) {
+        const probe = spawnSync("grep", ["-q", "mark\\.infra", full]);
+        if (probe.status === 0) return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * 构造 `uv run` 前缀参数（尊重 `--no-sync` 选项）。
+ *
+ * @returns {string[]} uv run 基础参数
+ */
+function uvRunPrefix() {
+  return noSyncMode ? ["run", "--no-sync", "--extra", "dev"] : ["run", "--extra", "dev"];
 }
 
 /**
@@ -93,16 +160,24 @@ function collectPythonSubpackages(pyDir) {
  * @returns {boolean} 通过返回 true
  */
 function checkSinglePythonPkg(pkgDir) {
+  const prefix = uvRunPrefix();
+  if (infraMode) {
+    if (!hasInfraTests(pkgDir)) {
+      console.log("  (无 @pytest.mark.infra 测试，已跳过)");
+      return true;
+    }
+    return runCmd(pkgDir, uvBin, [...prefix, "pytest", "-m", "infra", "-v"], "uv");
+  }
   if (fastMode) {
     return (
-      runCmd(pkgDir, uvBin, ["run", "--extra", "dev", "mypy", "src", "tests"], "uv") &&
-      runCmd(pkgDir, uvBin, ["run", "--extra", "dev", "pytest", "-q"], "uv")
+      runCmd(pkgDir, uvBin, [...prefix, "mypy", "src", "tests"], "uv") &&
+      runCmd(pkgDir, uvBin, [...prefix, "pytest", "-m", "not infra", "-q"], "uv")
     );
   }
   return (
-    runCmd(pkgDir, uvBin, ["run", "--extra", "dev", "ruff", "check", "."], "uv") &&
-    runCmd(pkgDir, uvBin, ["run", "--extra", "dev", "mypy", "src", "tests"], "uv") &&
-    runCmd(pkgDir, uvBin, ["run", "--extra", "dev", "pytest", "-q"], "uv")
+    runCmd(pkgDir, uvBin, [...prefix, "ruff", "check", "."], "uv") &&
+    runCmd(pkgDir, uvBin, [...prefix, "mypy", "src", "tests"], "uv") &&
+    runCmd(pkgDir, uvBin, [...prefix, "pytest", "-m", "not infra", "-q"], "uv")
   );
 }
 
@@ -154,51 +229,79 @@ function checkNodeDir(nodeDir, verifyScript) {
 
 const summary = [];
 
-for (const repo of repos) {
-  const startedAt = Date.now();
-  const cwd = getRepoDir(repo);
-  console.log(`\n=== [${repo.layer} · ${repo.runtime}] ${repo.name} ===`);
-
-  if (!isRepoInitialized(repo)) {
-    console.log("子仓库尚未初始化（规划中），已跳过。");
-    summary.push({ name: repo.name, layer: repo.layer, runtime: repo.runtime, status: "跳过(未初始化)", seconds: "0.0s" });
-    continue;
+if (infraMode && dockerMode && (!redisUrl || !postgresUrl)) {
+  console.log(`\n=== 启动本地测试容器（${composeFile}）===`);
+  const up = spawnSync("docker", ["compose", "-f", composeFile, "up", "-d", "--wait"], {
+    stdio: "inherit"
+  });
+  if (up.status !== 0) {
+    console.error("启动 docker-compose.test.yml 失败");
+    process.exit(1);
   }
+  dockerStarted = true;
+  if (!redisUrl) redisUrl = DEFAULT_REDIS_URL;
+  if (!postgresUrl) postgresUrl = DEFAULT_POSTGRES_URL;
+}
+if (redisUrl) extraEnv.TEST_REDIS_URL = redisUrl;
+if (postgresUrl) extraEnv.TEST_POSTGRES_URL = postgresUrl;
 
-  let ok = true;
-  let failReason = "失败";
+try {
+  for (const repo of repos) {
+    const startedAt = Date.now();
+    const cwd = getRepoDir(repo);
+    console.log(`\n=== [${repo.layer} · ${repo.runtime}] ${repo.name} ===`);
 
-  if (repo.runtime === "python") {
-    ok = checkPythonDir(cwd);
-  } else if (repo.runtime === "node") {
-    const res = checkNodeDir(cwd, repo.verifyScript);
-    ok = res.ok;
-    if (res.failReason) failReason = res.failReason;
-  } else {
-    // dual 运行时：按实际存在的 python / ts 目录分别执行门禁
-    const pyDir = existsSync(path.join(cwd, "python/pyproject.toml")) ? path.join(cwd, "python") : cwd;
-    const nodeDir = existsSync(path.join(cwd, "ts/package.json")) ? path.join(cwd, "ts") : cwd;
-    if (existsSync(path.join(pyDir, "pyproject.toml"))) {
-      ok = checkPythonDir(pyDir) && ok;
+    if (!isRepoInitialized(repo)) {
+      console.log("子仓库尚未初始化（规划中），已跳过。");
+      summary.push({ name: repo.name, layer: repo.layer, runtime: repo.runtime, status: "跳过(未初始化)", seconds: "0.0s" });
+      continue;
     }
-    if (ok && existsSync(path.join(nodeDir, "package.json"))) {
-      const res = checkNodeDir(nodeDir, repo.verifyScript);
+
+    if (infraMode && repo.runtime === "node") {
+      summary.push({ name: repo.name, layer: repo.layer, runtime: repo.runtime, status: "跳过(无 infra)", seconds: "0.0s" });
+      continue;
+    }
+
+    let ok = true;
+    let failReason = "失败";
+
+    if (repo.runtime === "python") {
+      ok = checkPythonDir(cwd);
+    } else if (repo.runtime === "node") {
+      const res = checkNodeDir(cwd, repo.verifyScript);
       ok = res.ok;
       if (res.failReason) failReason = res.failReason;
+    } else {
+      // dual 运行时：按实际存在的 python / ts 目录分别执行门禁
+      const pyDir = existsSync(path.join(cwd, "python/pyproject.toml")) ? path.join(cwd, "python") : cwd;
+      const nodeDir = existsSync(path.join(cwd, "ts/package.json")) ? path.join(cwd, "ts") : cwd;
+      if (existsSync(path.join(pyDir, "pyproject.toml"))) {
+        ok = checkPythonDir(pyDir) && ok;
+      }
+      if (!infraMode && ok && existsSync(path.join(nodeDir, "package.json"))) {
+        const res = checkNodeDir(nodeDir, repo.verifyScript);
+        ok = res.ok;
+        if (res.failReason) failReason = res.failReason;
+      }
+    }
+
+    const seconds = `${((Date.now() - startedAt) / 1000).toFixed(1)}s`;
+    summary.push({
+      name: repo.name,
+      layer: repo.layer,
+      runtime: repo.runtime,
+      status: ok ? "通过" : failReason,
+      seconds
+    });
+
+    if (!ok && !continueOnError) {
+      break;
     }
   }
-
-  const seconds = `${((Date.now() - startedAt) / 1000).toFixed(1)}s`;
-  summary.push({
-    name: repo.name,
-    layer: repo.layer,
-    runtime: repo.runtime,
-    status: ok ? "通过" : failReason,
-    seconds
-  });
-
-  if (!ok && !continueOnError) {
-    break;
+} finally {
+  if (dockerStarted) {
+    console.log(`\n=== 停止并清理本地测试容器（${composeFile}）===`);
+    spawnSync("docker", ["compose", "-f", composeFile, "down", "-v"], { stdio: "inherit" });
   }
 }
 

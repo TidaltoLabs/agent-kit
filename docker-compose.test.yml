@@ -1,0 +1,29 @@
+# 本地与集成测试用真实基础设施编排（Redis 7 + PostgreSQL 16）
+# 使用方式：docker compose -f docker-compose.test.yml up -d --wait
+# 测试完成后清理：docker compose -f docker-compose.test.yml down -v
+
+services:
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "127.0.0.1:16379:6379"
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  postgres:
+    image: postgres:16-alpine
+    ports:
+      - "127.0.0.1:25432:5432"
+    environment:
+      POSTGRES_USER: agent_test
+      POSTGRES_PASSWORD: agent_test
+      POSTGRES_DB: agent_test
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agent_test -d agent_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 20

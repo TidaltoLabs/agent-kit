@@ -13,6 +13,7 @@
     "sync:remote": "node scripts/sync.mjs --remote",
     "check": "node scripts/check.mjs",
     "check:fast": "node scripts/check.mjs --fast",
+    "check:infra": "node scripts/check.mjs --infra",
     "contract": "node scripts/contract-check.mjs",
     "matrix": "node scripts/version-matrix.mjs",
     "matrix:strict": "node scripts/version-matrix.mjs --strict"

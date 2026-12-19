@@ -9,20 +9,20 @@
 ```mermaid
 flowchart LR
     subgraph L0["L0 基础设施与契约层"]
-        Proto["agent-protocol<br/>(Py 1.0.0 + TS 1.0.0)"]
-        Llm["agent-llm<br/>(Py 1.0.0)"]
-        SafeSql["safe-sql<br/>(Py 1.0.0)"]
+        Proto["agent-protocol<br/>(Py 1.1.0rc1 + TS 1.1.0-rc.1)"]
+        Llm["agent-llm<br/>(Py 1.1.0rc1)"]
+        SafeSql["safe-sql<br/>(Py 1.1.0rc1)"]
     end
 
     subgraph L1["L1 核心内核与运行时层"]
-        Core["agent-core<br/>(ReconcileLoopKernel 1.0.0)"]
-        Runtime["agent-runtime<br/>(runtime / fastapi / sqlalchemy 1.0.0)"]
-        WebCore["agent-web-core<br/>(@tidaltolabs/agent-client + state 1.0.0)"]
+        Core["agent-core<br/>(ReconcileLoopKernel 1.1.0rc1)"]
+        Runtime["agent-runtime<br/>(runtime / fastapi / sqlalchemy 1.1.0rc1)"]
+        WebCore["agent-web-core<br/>(@tidaltolabs/agent-client + state 1.1.0-rc.1)"]
     end
 
     subgraph L2["L2 插件与生态"]
-        Plugins["agent-plugins + agent-eval<br/>(1.0.0)"]
-        MdKit["markdown-kit<br/>(morphdoc / echarts / mermaid / stream 0.8.1)"]
+        Plugins["agent-plugins + agent-eval<br/>(1.1.0rc1)"]
+        MdKit["markdown-kit<br/>(morphdoc / echarts / mermaid / stream 0.8.x)"]
     end
 
     Proto -- "SSE 19帧 / 12态 TurnPhase / Snapshot / Audit" --> Core & Runtime & WebCore
@@ -43,7 +43,7 @@ flowchart LR
 - **载体规范**：`SseEventFrame`（19 类 `ALLOWED_EVENTS`，含第 19 类 `phase_changed`，单调正整数 `seq`）与 `TurnSnapshot`（`TurnPhase` 12 态 + `ALLOWED_TRANSITIONS` + `TransitionRecord` 列表）。
 - **流向闭环**：
   1. `agent-core` 的 `ReconcileLoopKernel`（唯一内核，已于 `v1.0.0-beta.6` 移除过渡门面 `AgentLoopEngine`，8 个非终态表驱动 `PhaseHandler`）基于 `is_allowed_transition` / `validate_transition` 严格推进 12 态 `TurnPhase` 并实时发射 `phase_changed` 帧（含统一 `finalize -> parked_hitl` 收口、`TurnFinalizeOutcome.terminal_phase_override` 与 `AgentContext.emitted_task_uids` 去重、`ReconcileResult.requeue` 二趟收敛、`ephemeral_tail_messages` 瞬态投影尾注与主/子代理同构）；由 `ToolSpec.is_hidden_in_ui` 填入 `StepStartPayload.hidden`/`is_meta`；`ArtifactResult(file_path, delete_source_after_save)` 支持零双倍内存临时文件流式交付；全部 `telemetry` 与 `done.telemetry` 统一采用 `camelCase`。
-  2. `agent-runtime` 的 `AgentSessionService` 通过 `TurnFrameAccumulator` 聚合实时 `phase_changed`（已移除 `raw_broker.py` 与 `snake_case` 兜底，SQLAlchemy DDL 压平为单一 1.0 基线 `AGENT_SCHEMA_LATEST_VERSION = 1`），并在 `_flush_assistant()` 中落盘 12 态 `TurnSnapshot`；`LocalFsArtifactStore.save_file` 提供 `asyncio.shield` 线程收敛、失败孤儿回滚清理与源临时文件原子移除，同步将 `phase`、`transition_count` 与 `camelCase` 审计字段写入 `TurnAuditRecord`。
+  2. `agent-runtime` 已于 `v1.1.0-rc.1`（`D34`）移除冗余壳 `AgentSessionService` 及全部 4 处兼容垫片，收口为 `TurnRunner` + `TurnLifecycleCoordinator` 两层正交模型，通过 `TurnFrameAccumulator` 聚合实时 `phase_changed` 并在 `_flush_assistant()` 中落盘 12 态 `TurnSnapshot`；`LocalFsArtifactStore.save_file` 采用两阶段提交（提交成功后再 `unlink(src)`）彻底消除取消双删竞态。
   3. `agent-protocol` 在 `1.0.0-beta.6` 彻底移除旧字段与别名后，于 `1.0.0-beta.8` 补齐 Depth=0/1 `SubagentStepPayload` 与 `SnapshotSubagentStepRecord` 的 `stepIndex`/`phase`/`category`/`resultSummary` 四字段同构（禁止 wire `snake_case` 别名），`agent-core` `SubagentFrameProjector` 对 `stepIndex=0` 与起始/结束增量合并提供原生保真；落库模型保留 `PersistedProtocolModel(extra="ignore")`。
   4. `agent-web-core` 的 `@tidaltolabs/agent-state` 严格仅由第 19 类 `phase_changed`（与 `done`/`error` 终态转换）推进 `TurnViewState.phase` 与 `transitions`（直接复用 `@tidaltolabs/agent-protocol` `HitlResolution`/`HitlAction`）；`SubagentStepView` 原生归约、水合/脱水 4 字段，`AuditStepInput` 支持 `pack` 兜底；`hitl-form` 模块统一提供 `createInitialHitlFormValues`、`getHitlRevisionMeta`、`validateHitlFormValues`、`stripProtectedHitlKeys` 与 `buildSafeHitlResolution`；`groupSubagentAuditSteps` 支持多并发子代理归组；`TaskBoardController.bindConversation()` 隔离跨会话实时任务帧；F5 刷新时强制 `afterSeq=0` 回放，`getVisibleSteps(state)` 自动过滤 `hidden`/`isMeta`。
 - **变更锁定**：任何新增事件类型、字段名或错误码，必须同步更新 `agent-protocol`（Python + TS）、总仓 `fixtures/protocol-v1/sse-events.json`，并通过 `pnpm run contract`（当前 54/54 用例及双端常量/往返全通）。
@@ -99,5 +99,6 @@ flowchart LR
 
 ## 三、跨版本演进与兼容性窗口
 
-- **当前线上正式版基线 `v1.0.0` GA（协同 `markdown-kit@0.8.1` 与 `morphdoc-server@0.8.1`）**：全 8 仓 / 12 公开包（9 PyPI + 3 npm `latest`）严格锁步统一版本号 `1.0.0`，全仓内部依赖锁定 `>=1.0.0,<2.0` / `^1.0.0`，三包 npm 声明 `"sideEffects": false`，9 包 Python 齐备 `py.typed` 与 PEP 420；三方下游宿主已验收签字 Go，纯稳定版三矩阵（无 `--prerelease`）全绿通过（详情见 [COMPATIBILITY.md](COMPATIBILITY.md) 与 [MIGRATION.md](MIGRATION.md)）。
-- **`1.x` 兼容窗口**：4 处重构过渡兼容垫片（`agent_runtime.sqlalchemy`、`agent_runtime.fastapi`、`agent_plugins.eval`、`agent_plugins.hitl_confirm`）在整个 `1.x` 周期保持零报错静默兼容，最早于 `2.0.0` 移除。
+- **当前候选版本基线 `v1.1.0-rc.1`（协同 `markdown-kit@0.8.x`）**：全 8 仓 / 12 公开包（9 PyPI `1.1.0rc1` + 3 npm `1.1.0-rc.1`）严格锁步统一版本号，全仓内部依赖锁定 `>=1.1.0rc1,<2.0` / `^1.1.0-rc.1`，`R02` 复审 `88/100` 且 `R01` 14 项 P0 缺陷 100% 清零（详情见 [R02](reviews/R02-v1-1-post-refactor-reaudit.md)、[COMPATIBILITY.md](COMPATIBILITY.md) 与 [MIGRATION.md](MIGRATION.md)）。
+- **受控 Breaking Cleanup（`D29`）**：原 `v1.0` 的 4 处兼容垫片（`agent_runtime.sqlalchemy`、`agent_runtime.fastapi`、`agent_plugins.eval`、`agent_plugins.hitl_confirm` 草案转发）已于 `v1.1.0-rc.1` 彻底移除，宿主须按 [MIGRATION.md](MIGRATION.md) 切换至规范导入路径。
+- **单一 Schema 契约门禁**：`agent-protocol` 以 `schema/protocol-v1.schema.json`（`v1.1.0`）为唯一事实源，总仓 `pnpm run contract` 67/67 夹具 + 双向往返全通（零 `isEmptyDefault`），且新增 `pnpm run check:infra` 真 Redis 7 + 真 PostgreSQL 16 容器门禁。

@@ -42,7 +42,7 @@ updated: 2026-12-19
 | [M30](M30-core-state-profile-i18n.md) | `agent-core` 正交重构、去开关汤国际化与 P0 清零 | `1.1.0rc1` | ✅ | `M29` | **1.1 · Wave 2A**（与 `M31b` 并行） | 92 字段三袋收敛、`ExecutionProfile` 消 7-flag、`PromptCatalog` 国际化并迁出 `egress_guards`/BI 模板；清零 `plain_text()`、作用域熔断、高风险裸奔、`-0`、配对幂等与子代理漏账 |
 | [M31](M31-runtime-webcore-resilience.md) | 运行时两层收口/防泄漏/真 PG 安全与无头前端 DX 闭环 | `1.1.0rc1` / `1.1.0-rc.1` | ✅ | `M31a`←`M29`,`M30`<br>`M31b`←`M29` | **1.1 · Wave 2B/2C** | 砍除 `AgentSessionService` 与 4 垫片、修 SSE 泄漏/双删/`xread` 空转/跨 Worker 取消/PG SAVEPOINT/FastAPI 越权；修 `streamRun` 无限重连/子代理碰撞/幽灵轮询并实现控制器自动联动 |
 | [M32](M32-plugins-layering-and-demo.md) | 插件分层去抽屉化、安全/Excel 根治与 Demo 标杆化 | `1.1.0rc1` / `1.1.0-rc.1` | ✅ | `M29`–`M31` | **1.1 · Wave 3** | 插件分层+`entry_points`+Config 对象消 34/29 参+`SqlDialectAdapter`；根治 Safety/Gateway 反转、Excel `ORDER BY`/全表扫/公式注入、HITL 竞态与 Report 单趟；Demo 真 Blob PDF 与多轮闭环 |
-| [M33](M33-real-infra-r02-and-rc1.md) | 真实基础设施测试革命、`R02` 复审对照与 `v1.1.0-rc.1` 收口 | `v1.1.0-rc.1` | ⏳ | `M29`–`M32` | **1.1 · Wave 4** | 落地 `check:infra`（真 Redis/PG/SQL）+ 4 协议 VCR + 属性模糊测试与巨无霸测试拆解；落盘 `R02` 对照 `R01` 量化达标后推进 `v1.1.0-rc.1` |
+| [M33](M33-real-infra-r02-and-rc1.md) | 真实基础设施测试革命、`R02` 复审对照与 `v1.1.0-rc.1` 收口 | `v1.1.0-rc.1` | ✅ | `M29`–`M32` | **1.1 · Wave 4** | 落地 `check:infra`（真 Redis/PG/SQL）+ 4 协议 VCR + 属性模糊测试与巨无霸测试拆解；落盘 `R02`（88/100）对照 `R01`（73/100）并完成全 8 仓锁步 `v1.1.0-rc.1` 本地就绪 |
 
 > 状态约定：⏳ 未开工 / 🔄 进行中 / 🧪 编码与 E2E 已实测（待终审发版） / ✅ 已验收
 

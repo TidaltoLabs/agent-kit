@@ -38,7 +38,7 @@ flowchart TB
     subgraph S2["System 2 · 同构执行内核与运行时 (agent-core + agent-runtime + agent-plugins)"]
         Kernel["ReconcileLoopKernel (主 Loop & SubagentFrameProjector 同构)"]
         Async["Plugins 8 大能力: report / excel / pdf / scheduler / eval / im / gateway / safety"]
-        Broker["AgentSessionService + RunStreamBroker + 6 Ports / TurnSnapshot"]
+        Broker["TurnRunner + TurnLifecycleCoordinator + RunStreamBroker + 显式窄端口 / TurnSnapshot"]
     end
 
     subgraph Web["前端无头与生态层"]
@@ -73,7 +73,8 @@ flowchart TB
 1. **Phase 0–3 & `v1.0.0-beta.1`（已发布基线）**：完成 8 仓首轮发版与水平触发重构首次预发布上线（`1.0.0b1` / `beta` dist-tag）。
 2. **`v1.0.0-beta.2` → `v1.0.0-beta.3`（全仓统一版本号 · 已发布基线）**：基于 `beta.1` 全量源码审计完成 `A01` 真 LT 表驱动内核（8 个非终态 `PhaseHandler` + 12 态 `TurnPhase` + 第 19 类 `phase_changed`）、跨仓安全/并发/接缝加固、`safe-sql` 并入统一 `1.0.0b2`/`1.0.0b3` 预发布线与 `agent-web-demo` 对齐，并在 `v1.0.0-beta.3` 全生态统一启用 PyPI OIDC PEP 740 Provenance 与 wheel 烟雾 `--refresh` 校验后拓扑发布上线。
 3. **`v1.0.0-beta.4` → `v1.0.0-rc.3`（全生态拆包、四维正交微内核与 API 冻结 · 已发布基线）**：完成 `A02`–`A08` 全系列演进——多模型四层装配、RC API 大清扫、Excel/Report/HITL 工业级全链路、`agent-runtime` 无表微内核与单仓多包拆分（3 包 + 独立 `agent-eval`）、直驱 `TurnRunner` 与三窄端口、三模式存量自有表适配、跨仓依赖 `<2.0` 上界与 `"sideEffects": false`。
-4. **`v1.0.0` · 正式版 GA（当前基线）**：经 `huanxi-menagement`、`big-data-project`、`MorphDoc` 三方宿主验收签字 Go，全 8 仓 / 12 公开包（9 PyPI + 3 npm `latest`）已完成纯稳定版三矩阵隔离实测并正式切正发布（协同 `markdown-kit@0.8.1` 与 `morphdoc-server@0.8.1`）。
+4. **`v1.0.0` · 正式版 GA（上一稳定基线）**：经 `huanxi-menagement`、`big-data-project`、`MorphDoc` 三方宿主验收签字 Go，全 8 仓 / 12 公开包（9 PyPI + 3 npm `latest`）完成纯稳定版三矩阵隔离实测并正式切正发布。
+5. **`v1.1.0-rc.1` · 架构纯化与真实故障淬火（当前候选中）**：基于外部审计 `R01`（73/100）与 `A09`（`D29`–`D36` / `M29`–`M33`），清零全部 14 项 P0 缺陷、移除 4 处垫片与 `AgentSessionService`、落地协议单一 Schema 源、外置模型目录、`ExecutionProfile`/`PromptCatalog`、插件分层与 `entry_points`/Config 对象、真 Redis 7 / PG 16 容器门禁（`pnpm run check:infra`），`R02` 复审提升至 **88/100**（详见 [R02](reviews/R02-v1-1-post-refactor-reaudit.md)）。
 
 ## 五、详细规格与契约索引
 
