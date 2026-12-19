@@ -241,6 +241,26 @@ class StubChatClient:
             )
             return
 
+        # 3d. 慢速分片流（用于真 Redis Streams Last-Event-ID 断线续流验证）
+        if "trigger-slow-stream" in user_text:
+            chunks = ["分片1|", "分片2|", "分片3|", "分片4"]
+            for idx, piece in enumerate(chunks):
+                if idx > 0:
+                    await asyncio.sleep(0.15)
+                yield ChatStreamChunk(kind="content_delta", delta=piece)
+            await asyncio.sleep(0.15)
+            yield ChatStreamChunk(
+                kind="done",
+                finish_reason="stop",
+                usage=TokenUsage(
+                    prompt_tokens=10,
+                    completion_tokens=16,
+                    total_tokens=26,
+                    reasoning_tokens=11,
+                ),
+            )
+            return
+
         # 4. 普通对话：验证 reasoningTokens=42 全链路透传与正文流式归约
         part1 = "你好，这是来自真实 FastAPI "
         part2 = "后端的确定性回复。"
@@ -350,8 +370,108 @@ class _StatelessHistoryStore:
             return len(buf)
 
 
-def _build_app(artifact_dir: Path) -> FastAPI:
-    """装配真实 AgentRuntimeApp、全部内存/本地存储组件与 FastAPI 路由器。"""
+async def _build_backend_runtime(
+    artifact_dir: Path,
+) -> tuple[FastAPI, list[Any]]:
+    """装配真实 AgentRuntimeApp 与 FastAPI 路由器；支持 memory（默认）与 infra（真 Redis/PG）双模式。"""
+    backend_mode = os.environ.get("E2E_BACKEND_MODE", "memory").strip().lower() or "memory"
+    if backend_mode not in {"memory", "infra"}:
+        raise ValueError(f"不支持的 E2E_BACKEND_MODE: {backend_mode!r}（仅允许 memory 或 infra）")
+
+    cleanups: list[Any] = []
+    if backend_mode == "infra":
+        # 仅在 infra 模式下延迟导入 redis/sqlalchemy，保持默认 memory 模式零额外依赖开销
+        import redis.asyncio as aioredis
+        from sqlalchemy.ext.asyncio import create_async_engine
+        from tidaltolabs.agent_runtime.broker.redis_broker import RedisStreamBroker
+        from tidaltolabs.agent_runtime.hitl_store import RedisHitlDraftStore
+        from tidaltolabs.agent_runtime_sqlalchemy import SqlAlchemyStoreSuite
+
+        run_ns = uuid.uuid4().hex[:8]
+        redis_url = os.environ.get("E2E_REDIS_URL", "redis://127.0.0.1:16379/0").strip()
+        db_url = os.environ.get(
+            "E2E_DATABASE_URL",
+            "postgresql+asyncpg://agent_test:agent_test@127.0.0.1:25432/agent_test",
+        ).strip()
+        key_prefix = f"e2e:{run_ns}:"
+        table_prefix = f"e2e_{run_ns}_"
+
+        redis_client = aioredis.from_url(redis_url, decode_responses=False)
+        engine = create_async_engine(db_url)
+        suite = SqlAlchemyStoreSuite.from_engine(engine, table_prefix=table_prefix)
+        broker: Any = None
+        tableless_broker: Any = None
+
+        async def _cleanup_infra() -> None:
+            try:
+                if broker is not None:
+                    await broker.shutdown()
+            finally:
+                try:
+                    if tableless_broker is not None:
+                        await tableless_broker.shutdown()
+                finally:
+                    try:
+                        # 清理本轮隔离前缀下的 Redis 键
+                        cursor = 0
+                        pattern = f"{key_prefix}*"
+                        while True:
+                            cursor, keys = await redis_client.scan(cursor=cursor, match=pattern, count=200)
+                            if keys:
+                                await redis_client.delete(*keys)
+                            if cursor == 0:
+                                break
+                    finally:
+                        try:
+                            # 删除本轮隔离前缀下的 PostgreSQL 测试表
+                            async with engine.begin() as conn:
+                                for tbl in reversed(suite.tables.all_tables):
+
+                                    def _drop_tbl(sync_conn: Any, _t: Any = tbl) -> None:
+                                        _t.drop(sync_conn, checkfirst=True)
+
+                                    await conn.run_sync(_drop_tbl)
+                        finally:
+                            await redis_client.aclose()
+                            await engine.dispose()
+
+        # 创建底层连接后立即注册清理，防止建表或装配异常时泄漏表与连接
+        cleanups.append(_cleanup_infra)
+        try:
+            await suite.upgrade_schema()
+
+            conv_store: Any = suite.conversations
+            summary_port: Any = suite.conversations
+            ledger_store: Any = suite.task_ledger
+            audit_store: Any = suite.audits
+            artifact_store = LocalFsArtifactStore(artifact_dir)
+            draft_store: Any = RedisHitlDraftStore(
+                redis_client=redis_client,
+                key_prefix=f"{key_prefix}hitl:",
+                fail_open=False,
+            )
+            broker = RedisStreamBroker(
+                redis_client=redis_client,
+                key_prefix=f"{key_prefix}run:",
+            )
+            tableless_broker = RedisStreamBroker(
+                redis_client=redis_client,
+                key_prefix=f"{key_prefix}tl:",
+            )
+        except Exception:
+            await _cleanup_infra()
+            cleanups.pop()
+            raise
+    else:
+        conv_store = InMemoryConversationStore()
+        summary_port = conv_store
+        ledger_store = InMemoryTaskLedgerStore()
+        audit_store = InMemoryAuditStore()
+        artifact_store = LocalFsArtifactStore(artifact_dir)
+        draft_store = InMemoryHitlDraftStore()
+        broker = InMemoryRunBroker()
+        tableless_broker = InMemoryRunBroker()
+
     stub_router = StubLlmRouter(StubChatClient())
     runtime_app = AgentRuntimeApp(
         llm=stub_router,
@@ -370,8 +490,6 @@ def _build_app(artifact_dir: Path) -> FastAPI:
     # 注册真实记忆与熔断守卫 Hook + 高风险工具审批 Hook
     runtime_app.register_hook(WorkingMemoryToolHook())
     runtime_app.register_hook(RiskApprovalBeforeToolHook())
-
-    draft_store = InMemoryHitlDraftStore()
 
     def _build_draft_request(draft: HitlDraft, _ctx: AgentContext) -> HitlRequestPayload:
         return HitlRequestPayload(
@@ -557,16 +675,10 @@ def _build_app(artifact_dir: Path) -> FastAPI:
         )
     )
 
-    conv_store = InMemoryConversationStore()
-    ledger_store = InMemoryTaskLedgerStore()
-    artifact_store = LocalFsArtifactStore(artifact_dir)
-    audit_store = InMemoryAuditStore()
-    broker = InMemoryRunBroker()
-
     runner = TurnRunner(
         app=runtime_app,
         history=conv_store,
-        summary_port=conv_store,
+        summary_port=summary_port,
         audits=audit_store,
         auto_compact_history=False,
     )
@@ -595,7 +707,7 @@ def _build_app(artifact_dir: Path) -> FastAPI:
         auto_compact_history=False,
     )
     tableless_coordinator = TurnLifecycleCoordinator(
-        broker=InMemoryRunBroker(),
+        broker=tableless_broker,
         runner=tableless_runner,
     )
     app.include_router(
@@ -618,7 +730,7 @@ def _build_app(artifact_dir: Path) -> FastAPI:
         )
         messages = [
             CanonicalMessage(
-                id=f"msg_{i:03d}",
+                id=f"{conv_uid}_msg_{i:03d}",
                 role="user" if i % 2 == 1 else "assistant",
                 blocks=[TextBlock(text=f"历史消息 #{i}")],
                 metadata={"seq": i},
@@ -666,7 +778,12 @@ def _build_app(artifact_dir: Path) -> FastAPI:
             "expectedBytesLen": len(payload_bytes),
         }
 
-    return app
+    @app.get("/__e2e__/info")
+    async def e2e_info() -> dict[str, Any]:
+        """返回当前 E2E 服务端运行模式，供测试脚本核验未误降级为内存模式。"""
+        return {"backendMode": backend_mode}
+
+    return app, cleanups
 
 
 async def _run_server() -> None:
@@ -686,7 +803,7 @@ async def _run_server() -> None:
     sock.setblocking(False)
     port = int(sock.getsockname()[1])
 
-    app = _build_app(artifact_dir)
+    app, cleanups = await _build_backend_runtime(artifact_dir)
     config = uvicorn.Config(
         app=app,
         host="127.0.0.1",
@@ -721,6 +838,11 @@ async def _run_server() -> None:
             await announce_task
         except asyncio.CancelledError:
             pass
+        for cleanup in reversed(cleanups):
+            try:
+                await cleanup()
+            except Exception as exc:  # pragma: no cover - 收尾清理仅告警不掩盖退出
+                sys.stderr.write(f"[e2e-cleanup-warn] {exc}\n")
         sock.close()
         if temp_ctx is not None:
             temp_ctx.cleanup()

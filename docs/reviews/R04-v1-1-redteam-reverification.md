@@ -89,3 +89,20 @@ related:
 6. `hypothesis`/`fast-check` 属性模糊测试当前覆盖 2/8 仓（`agent-protocol`、`safe-sql`），后续可扩展至 `excel`/`seq-store`/`htmlSanitizer`。
 
 **最终发版判定**：**GO（本地验收就绪，待用户明确口令推进 `v1.1.0-rc.1` 拓扑发版）**。
+
+---
+
+## 六、方案 1 债务清零增量验证（发版前加餐）
+
+> 针对第五节中的非阻断债务，按用户拍板的 **方案 1** 在 `v1.1.0-rc.1` 发版前本地清零低风险高收益的 5 项，未处理项已全部转入 [ROADMAP.md](../../ROADMAP.md)「`v1.2+` 待办观察池」待真实消费后评估。
+
+| 债务项 | 状态 | 改动与验证证据 |
+| --- | :---: | --- |
+| `#3` `safe-sql` `dialect_lex_flags()` 支持 `"pg"`/`"sr"` | ✅ **已闭合** | `safe-sql` `424b274` 原生支持 `_DIALECT_ALIASES`（104 passed / `93.43%`）；`agent-plugins` `b9af0fb` 删除 `_normalize_lex_dialect`/`_LEX_DIALECT_ALIASES` 垫片（全仓 0 残留） |
+| `#2` 7 处 `_utc_now()` 去重 | ✅ **已闭合** | `agent-runtime` `7e73134` 收敛至唯一 `_time.py:utc_now()`，`broker/types.py` 公开再导出；`agent-runtime-sqlalchemy` 与 `agent-plugins` 经公开路径复用（零跨包 `_` 私有导入） |
+| `#4` 2 个 `> 700 LOC` 文件拆薄 | ✅ **已闭合** | `redis_broker.py` 722→**522 LOC**（`_redis_driver.py` 438 LOC）；`hitl_confirm.py` 741→**419 LOC**（`_hitl_flows.py` 457 LOC）；其余 4 个 659–675 LOC 文件保持单职责内聚并转入观察池 |
+| `#6` 3 仓核心边界属性模糊测试 | ✅ **已闭合** | `agent-plugins` `hypothesis`（8 条 `@given`）；`agent-web-core` `fast-check@^4.11.1`（`da2912c`，**实测挖出并修复 `seq-store.ts` 2 处原型链 Bug**，`83 passed`）；`agent-web-demo` `fast-check@^4.11.1`（`f6a5b12`，**实测挖出并修复 `htmlSanitizer.ts` `escapeHtml` 引号转义与畸形标签名过滤 2 处缺陷**，`36 passed`） |
+| `#5` 真 Redis/PG 跨仓 E2E (`test:e2e:infra`) | ✅ **已闭合** | 复用 `docker-compose.test.yml` 落地 `pnpm run test:e2e:infra`（**14/14 PASS**，含真 Redis `Last-Event-ID` 断线续流回放与真 Postgres 持久化回读，并抓出修复 `seed-long-conversation` 消息主键冲突） |
+
+- **方案 1 独立只读红队交叉审查**：**`PASS`（`0 P0 / 0 P1 / 5 P2`）**；其中 4 项总仓脚本 P2（`check.mjs --e2e-infra --docker` 与 URL 透传、`server.py` 建表异常清理保护、`trigger-slow-stream` 间隔放宽至 `0.15s`、`test-e2e.mjs` 续流超时与严格 `delta` 字段）已当场顺手加固，第 5 项（`sanitizer.property.test.ts` `dangerousUrlArb` 断言微收紧）记入 `ROADMAP.md` `O5`。
+- **其余观察项（`O1`–`O5`）**：已落盘至 [ROADMAP.md](../../ROADMAP.md)，待 `v1.1.0-rc.1` 真实消费后按触发条件推进。

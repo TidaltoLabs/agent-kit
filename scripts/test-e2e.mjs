@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
 import { registerHooks } from "node:module";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
@@ -11,16 +12,28 @@ import { printTable, ROOT_DIR } from "./repos.mjs";
 
 const args = process.argv.slice(2);
 if (args.includes("--help") || args.includes("-h")) {
-  console.log(`用法: node scripts/test-e2e.mjs
+  console.log(`用法: node scripts/test-e2e.mjs [--infra] [--fresh]
 
 零 mockFetch 真跨仓端到端测试：
   真实 FastAPI 后端（scripts/e2e/server.py） ↔ 真实 Node @tidaltolabs/agent-client + @tidaltolabs/agent-state
 
+选项：
+  --infra        使用真实 Redis 7 + PostgreSQL 16（docker-compose.test.yml）运行全部 12+2 项用例
+  --fresh        忽略预构建 wheels，强制从源码重新构建 9 个 Python wheels
+
 环境变量：
-  E2E_PYTHON     可选，指定已安装 9 个最新 wheels 与 fastapi/uvicorn/pydantic/httpx 的 Python 解释器
-  E2E_WHEEL_DIR  可选，指定 wheels 目录（默认 /tmp/agent-kit-1.1rc1-dist）`);
+  E2E_PYTHON        可选，指定已安装 9 个最新 wheels 与运行依赖的 Python 解释器
+  E2E_WHEEL_DIR     可选，指定 wheels 目录（默认 /tmp/agent-kit-1.1rc1-dist）
+  E2E_BACKEND_MODE  可选，memory（默认）或 infra
+  E2E_REDIS_URL     可选，默认 redis://127.0.0.1:16379/0
+  E2E_DATABASE_URL  可选，默认 postgresql+asyncpg://agent_test:agent_test@127.0.0.1:25432/agent_test`);
   process.exit(0);
 }
+
+const INFRA_MODE = args.includes("--infra") || process.env.E2E_BACKEND_MODE === "infra";
+const E2E_REDIS_URL = process.env.E2E_REDIS_URL || "redis://127.0.0.1:16379/0";
+const E2E_DATABASE_URL =
+  process.env.E2E_DATABASE_URL || "postgresql+asyncpg://agent_test:agent_test@127.0.0.1:25432/agent_test";
 
 const PROTOCOL_DIST = path.join(ROOT_DIR, "repos/agent-protocol/ts/dist/index.js");
 const CLIENT_DIST = path.join(ROOT_DIR, "repos/agent-web-core/packages/agent-client/dist/index.js");
@@ -194,15 +207,56 @@ function preparePythonEnv(tmpRoot) {
     throw new Error(`uv venv 创建失败（exit=${createRes.status}）`);
   }
   const pyBin = path.join(venvDir, "bin", "python");
+  const extraDeps = INFRA_MODE
+    ? ["fastapi", "uvicorn", "pydantic", "httpx", "redis>=5", "asyncpg", "sqlalchemy>=2"]
+    : ["fastapi", "uvicorn", "pydantic", "httpx"];
   const installRes = spawnSync(
     uvBin,
-    ["pip", "install", "--quiet", "--python", pyBin, ...wheels, "fastapi", "uvicorn", "pydantic", "httpx"],
+    ["pip", "install", "--quiet", "--python", pyBin, ...wheels, ...extraDeps],
     { stdio: "inherit" },
   );
   if (installRes.status !== 0) {
     throw new Error(`uv pip install 安装失败（exit=${installRes.status}）`);
   }
   return pyBin;
+}
+
+/**
+ * 在 --infra 模式下探测目标 TCP 端口连通性（不静默跳过假绿）。
+ *
+ * @param {string} label 服务标签
+ * @param {string} urlStr 连接串
+ * @param {number} defaultPort 默认端口
+ */
+async function assertTcpReachable(label, urlStr, defaultPort) {
+  const normalized = urlStr.replace(/^postgresql\+asyncpg:\/\//, "postgresql://");
+  const parsed = new URL(normalized);
+  const host = parsed.hostname || "127.0.0.1";
+  const port = parsed.port ? Number(parsed.port) : defaultPort;
+  await new Promise((resolve, reject) => {
+    const sock = net.createConnection({ host, port });
+    const timer = setTimeout(() => {
+      sock.destroy();
+      reject(
+        new Error(
+          `${label} 不可达 (${host}:${port})，请先执行：docker compose -f docker-compose.test.yml up -d --wait`,
+        ),
+      );
+    }, 3_000);
+    sock.once("connect", () => {
+      clearTimeout(timer);
+      sock.end();
+      resolve();
+    });
+    sock.once("error", (err) => {
+      clearTimeout(timer);
+      reject(
+        new Error(
+          `${label} 连接失败 (${host}:${port}): ${err.message}。请先执行：docker compose -f docker-compose.test.yml up -d --wait`,
+        ),
+      );
+    });
+  });
 }
 
 /**
@@ -217,6 +271,9 @@ async function startServer(pyBin, artifactDir) {
     env: {
       ...process.env,
       E2E_ARTIFACT_DIR: artifactDir,
+      E2E_BACKEND_MODE: INFRA_MODE ? "infra" : "memory",
+      E2E_REDIS_URL,
+      E2E_DATABASE_URL,
       PYTHONUNBUFFERED: "1",
     },
     stdio: ["ignore", "pipe", "pipe"],
@@ -673,34 +730,182 @@ async function runSuite2(client, baseUrl, results) {
   });
 }
 
+/**
+ * 解析一段 SSE 文本中的完整事件块（返回 id/event/data 三元组列表）。
+ *
+ * @param {string} chunk SSE 原始文本
+ * @returns {Array<{ id: number, event: string, data: any }>}
+ */
+function parseSseBlocks(rawText) {
+  const blocks = [];
+  for (const part of rawText.split("\n\n")) {
+    const trimmed = part.trim();
+    if (!trimmed || trimmed.startsWith(":")) continue;
+    let id = 0;
+    let event = "";
+    let dataLine = "";
+    for (const line of trimmed.split("\n")) {
+      if (line.startsWith("id:")) id = Number(line.slice(3).trim());
+      else if (line.startsWith("event:")) event = line.slice(6).trim();
+      else if (line.startsWith("data:")) dataLine += line.slice(5).trim();
+    }
+    if (event && dataLine) {
+      blocks.push({ id, event, data: JSON.parse(dataLine) });
+    }
+  }
+  return blocks;
+}
+
+async function runInfraSuite(client, baseUrl, results) {
+  await runCase(results, "Infra", "1. 真 Redis Stream Last-Event-ID 断线续流回放", async () => {
+    const started = await client.startTurn({
+      message: "trigger-slow-stream",
+      mode: "default",
+    });
+
+    // 首次订阅收到至少 2 帧（含至少 1 个 content_delta 或 phase_changed）后主动断连
+    const ac = new AbortController();
+    const firstResp = await fetch(`${baseUrl}/runs/${encodeURIComponent(started.runId)}/stream`, {
+      signal: ac.signal,
+    });
+    assert.equal(firstResp.status, 200, `首次 SSE 预期 HTTP 200，实际=${firstResp.status}`);
+    const reader = firstResp.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = "";
+    const firstFrames = [];
+    let resumeSeq = 0;
+
+    try {
+      while (firstFrames.length < 3 && !firstFrames.some((f) => f.event === "content_delta")) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        const lastSep = buf.lastIndexOf("\n\n");
+        if (lastSep >= 0) {
+          const parsed = parseSseBlocks(buf.slice(0, lastSep + 2));
+          buf = buf.slice(lastSep + 2);
+          for (const f of parsed) {
+            firstFrames.push(f);
+            if (f.id > resumeSeq) resumeSeq = f.id;
+          }
+        }
+      }
+    } finally {
+      ac.abort();
+      await reader.cancel().catch(() => {});
+    }
+
+    assert.ok(resumeSeq > 0, `首次读取未获取有效 SSE id，实际帧: ${firstFrames.map((f) => f.event).join(",")}`);
+    assert.ok(
+      !firstFrames.some((f) => f.event === "done"),
+      "首次读取在断连前已收到 done，未能真正测试续流（请核对慢速分片流延迟）",
+    );
+
+    // 携带 Last-Event-ID 从真 Redis Streams 续接余下全部事件直至 done（附加超时保护防挂死）
+    const resumeResp = await fetch(`${baseUrl}/runs/${encodeURIComponent(started.runId)}/stream`, {
+      headers: { "Last-Event-ID": String(resumeSeq) },
+      signal: AbortSignal.timeout(10_000),
+    });
+    assert.equal(resumeResp.status, 200, `续流 SSE 预期 HTTP 200，实际=${resumeResp.status}`);
+    const tailText = await resumeResp.text();
+    const tailFrames = parseSseBlocks(tailText);
+
+    assert.ok(tailFrames.length > 0, "续流未返回任何帧");
+    assert.ok(
+      tailFrames.every((f) => f.id > resumeSeq),
+      `续流帧序号未严格大于 Last-Event-ID=${resumeSeq}: ${tailFrames.map((f) => f.id).join(",")}`,
+    );
+    for (let i = 1; i < tailFrames.length; i += 1) {
+      assert.ok(tailFrames[i].id > tailFrames[i - 1].id, "续流帧序号未严格单调递增");
+    }
+    assert.ok(tailFrames.some((f) => f.event === "done"), `续流缺少 done 终态，实际=${tailFrames.map((f) => f.event).join(",")}`);
+
+    // 合并前后两段 content_delta，严格按契约字段 delta 断言正文零丢失且顺序完整
+    const combinedText = [...firstFrames, ...tailFrames]
+      .filter((f) => f.event === "content_delta")
+      .map((f) => String(f.data?.delta ?? ""))
+      .join("");
+    assert.equal(combinedText, "分片1|分片2|分片3|分片4", `断点续流拼接正文不一致: ${combinedText}`);
+  });
+
+  await runCase(results, "Infra", "2. 真 Postgres 对话/消息/审计持久化回读", async () => {
+    const started = await client.startTurn({
+      message: "请验证 PostgreSQL 真实持久化落库。",
+      mode: "default",
+    });
+    await client.streamRun(started.runId, { onFrame() {} });
+
+    // 通过独立 HTTP 请求从真实 PostgreSQL 读取会话元信息、消息历史与审计记录
+    const detail = await client.getConversationDetail(started.conversationUid);
+    assert.equal(detail.conversation.conversationUid, started.conversationUid);
+    assert.ok(detail.messages.length >= 2, `预期至少持久化 2 条消息（user+assistant），实际=${detail.messages.length}`);
+    const userMsg = detail.messages.find((m) => m.role === "user");
+    const assistantMsg = detail.messages.find((m) => m.role === "assistant");
+    assert.ok(userMsg?.blocks?.[0]?.text?.includes("PostgreSQL"), "user 消息内容未正确落库");
+    assert.equal(
+      assistantMsg?.blocks?.[0]?.text,
+      "你好，这是来自真实 FastAPI 后端的确定性回复。",
+      "assistant 消息内容未正确落库",
+    );
+
+    const audits = await client.listTurnAudits({ conversationUid: started.conversationUid, limit: 10 });
+    const match = audits.find((a) => a.runId === started.runId);
+    assert.ok(match, `PostgreSQL 审计表中未找到 runId=${started.runId}`);
+    assert.equal(match.status, "succeeded");
+    assert.equal(match.reasoningTokens, 42, `预期落库审计 reasoningTokens=42，实际=${match.reasoningTokens}`);
+  });
+}
+
 async function main() {
   const totalStart = performance.now();
   const tmpRoot = mkdtempSync(path.join(os.tmpdir(), "agent-kit-e2e-"));
   const artifactDir = path.join(tmpRoot, "artifacts");
   let serverProc = null;
+  let serverStderr = [];
   const results = [];
 
   try {
+    if (INFRA_MODE) {
+      console.log(`==> [--infra] 校验真实基础设施连通性（Redis=${E2E_REDIS_URL}, PG=${E2E_DATABASE_URL}）...`);
+      await assertTcpReachable("Redis", E2E_REDIS_URL, 6379);
+      await assertTcpReachable("PostgreSQL", E2E_DATABASE_URL, 5432);
+    }
+
     console.log("==> 准备隔离 Python 运行环境与临时目录...");
     const pyBin = preparePythonEnv(tmpRoot);
 
-    console.log("==> 启动真实 FastAPI E2E 服务端...");
+    console.log(`==> 启动真实 FastAPI E2E 服务端（mode=${INFRA_MODE ? "infra" : "memory"}）...`);
     const started = await startServer(pyBin, artifactDir);
     serverProc = started.proc;
+    serverStderr = started.stderrBuf;
     const baseUrl = started.baseUrl;
     console.log(`==> 服务端已就绪: ${baseUrl}`);
+
+    // 核验服务端实际运行模式，杜绝静默降级假绿
+    const infoResp = await fetch(`${baseUrl}/__e2e__/info`);
+    assert.equal(infoResp.status, 200);
+    const info = await infoResp.json();
+    assert.equal(info.backendMode, INFRA_MODE ? "infra" : "memory", `服务端模式不匹配: ${JSON.stringify(info)}`);
 
     const client = new AgentClient({ baseUrl });
     await runSuite1(client, baseUrl, results);
     await runSuite2(client, baseUrl, results);
+    if (INFRA_MODE) {
+      await runInfraSuite(client, baseUrl, results);
+    }
 
     const totalMs = (performance.now() - totalStart).toFixed(1);
-    console.log("\n==> 真跨仓 E2E 验证汇总：");
+    console.log(`\n==> 真跨仓 E2E 验证汇总（mode=${INFRA_MODE ? "infra" : "memory"}）：`);
     printTable(
       ["套件", "断言项", "状态", "耗时"],
       results.map((r) => [r.suite, r.name, r.status, r.ms]),
     );
     console.log(`\n全部 ${results.length} 项真跨仓 E2E 断言通过，总耗时 ${totalMs}ms。`);
+  } catch (err) {
+    if (serverStderr.length > 0) {
+      console.error("\n--- 服务端 stderr ---\n" + serverStderr.join(""));
+    }
+    throw err;
   } finally {
     await stopServer(serverProc);
     rmSync(tmpRoot, { recursive: true, force: true });

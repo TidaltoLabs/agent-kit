@@ -27,7 +27,7 @@ updated: 2026-12-19
 | **`v1.0.0-beta.10 ~ beta.12`** | **四维正交微内核（`A08`）与双宿主反哺全生态闭环（`M28` + `markdown-kit v0.7.1 ~ v0.7.3`）**：`agent-runtime` 拆出直驱 `TurnRunner`/`EventToFrameMapper`/窄端口，`agent-runtime-sqlalchemy` 根治 4 项存量表 P0 问题并补齐 `CompositeAuditStore`/`record_tool_audits_batch`，`agent-llm`/`agent-plugins`/`safe-sql` 清零双宿主私有穿透并收口 `morphdoc` 单源委托；理顺 `system_prefix_override` 与 `GuardAllow.system_prefix_append`、`AgentRuntimeApp(llm=None)` 与 `timeout_seconds` | PyPI `1.0.0b10 ~ 1.0.0b12`（全 9 包 OIDC）<br>npm `beta` tag `1.0.0-beta.10 ~ 12`（`latest` 保留 `0.5.x`） | ✅ 已验收发布（`M28`） |
 | **`v1.0.0-rc.1 ~ rc.3`** | **公开 API 面冻结与生产级收口（协同 `markdown-kit@0.7.4 ~ 0.8.1`）**：PyPI 内部依赖补齐 `<2.0` 上界、npm 三包声明 `"sideEffects": false`、`py.typed` 全齐备、4 处兼容垫片 `1.x` 静默冻结；落地 `LlmRouter` 工厂+隔离池协同及跨线程 ACM 退栈、`ToolBatchExecutor` 批落库与 `CancelledError` shield、`AsyncJobManager` 交付卡取消隔离、`deliver_final_card_reply` 净化、`BoundedTtlCache` 滑动 TTL 与热配置、三大无表微内核窄端口契约测试 | PyPI `1.0.0rc1 ~ 1.0.0rc3`（全 9 包 OIDC）<br>npm `rc` tag `1.0.0-rc.1 ~ rc.3`<br>`markdown-kit` `0.8.1` | ✅ 已验收发布 |
 | **`v1.0.0` GA** | **正式版切正发布**：三方宿主（`huanxi-menagement`、`big-data-project`、`MorphDoc`）终审签字 Go；补齐 `RemoteSseEvalRunner` 对称路径模板校验、修复 Python 3.10/3.11 测试兼容；纯稳定版三矩阵（无 `--prerelease`）全绿通过 | PyPI `1.0.0`（全 9 包 PEP 740）<br>npm `latest` `1.0.0`（全 3 包）<br>`agent-web-demo` `1.0.0` | ✅ 已正式发布 GA |
-| **`v1.1.0-rc.1`** | **架构刮骨疗毒、领域纯化、14 项 P0 清零与真实基础设施测试革命（`R01` → `A09` / `M29`–`M33` → `R02`）+ 方案 B 红队深度清零（`R03` → `A10` / `M34`–`M37` → `R04`）**：`R03` 4 路红队审计检出 7 项跨仓 P0 与上帝文件/低价值代码债（`66/100`）；经 `M34`–`M37` + `M37-Fix` 一次性根治并落地 `12/12` 零 `mockFetch` 真跨仓 `pnpm run test:e2e`，`R04-Final` 达 **0 P0**（盲审 `~87/100`，清零 6 项小 P1 后稳过 `~89/100`） | PyPI `1.1.0rc1`（本地 9 wheel 就绪）<br>npm `rc` tag `1.1.0-rc.1`（本地 3 tarball 就绪）<br>`agent-web-demo` `1.1.0-rc.1` | 🧪 方案 B 全量验收就绪（`R04` 0 P0 / 12/12 真跨仓 E2E 全绿，待发版口令） |
+| **`v1.1.0-rc.1`** | **架构刮骨疗毒、领域纯化、14 项 P0 清零与真实基础设施测试革命（`R01` → `A09` / `M29`–`M33` → `R02`）+ 方案 B 红队深度清零（`R03` → `A10` / `M34`–`M37` → `R04`）+ 方案 1 发版前清债**：`R03` 4 路红队审计检出 7 项跨仓 P0 与上帝文件/低价值代码债（`66/100`）；经 `M34`–`M37` + `M37-Fix` 根治后，追加方案 1 清债（`safe-sql` 方言简称别名、统一唯一 `utc_now()`、拆薄 `redis_broker.py` 与 `hitl_confirm.py`、3 仓 `hypothesis`/`fast-check` 属性模糊测试再挖并修复 4 处真实边界 Bug、真 Redis/PG `test:e2e:infra` **14/14** 全绿），复审 **`PASS`（0 P0 / 0 P1）** | PyPI `1.1.0rc1`（本地 9 wheel 就绪）<br>npm `rc` tag `1.1.0-rc.1`（本地 3 tarball 就绪）<br>`agent-web-demo` `1.1.0-rc.1` | 🧪 方案 B + 方案 1 全量验收就绪（`R04` 0 P0 / 12+14 真跨仓 E2E 全绿，待发版口令） |
 
 > 覆盖率门禁与代码规范以总仓及各子仓 [AGENTS.md](AGENTS.md) 为唯一权威标准，本路线图不重复定义数字阈值。
 
@@ -160,3 +160,17 @@ flowchart LR
 ```
 
 > 发版操作顺序与 PyPI/npm OIDC 校验细则严格遵循 [协同发版手册](docs/RELEASING.md)。
+
+---
+
+## 五、`v1.2+` 待办观察池（`v1.1.0-rc.1` 真实消费后决策）
+
+> 以下条目属于**非阻断架构演进 / 工程增强债务**，在 `v1.1.0-rc.1` 方案 1 清债中**有意暂缓**。待 `v1.1.0-rc.1` 发布并经三方宿主真实消费观察后，按表中触发条件决定是否在 `v1.2.0` 推进（避免无实证痛点的过早抽象或无意义的 Breaking Change）。
+
+| 编号 | 观察项 | 当前状态与保留原因 | 真实消费观察指标 | 推进触发条件 |
+| --- | --- | --- | --- | --- |
+| **O1** | 重量级服务构造器 `*Config` 收敛 | 涉及 9–10 个构造器（`HitlConfirmHook` 23、`Coordinator` 20、`EmbeddedAuditStore` 20、`SessionRunner` 19、`ExcelWorkbook` 19、`TurnRunner` 18、`RedisStreamBroker` 18、`AsyncEvalRunner` 16、`PdfRenderClient` 15、`EvalRunner` 15）；明确保留 `local_tool`、`EventMapper.*`、`AgentApp.run_turn` 的 keyword-only 参数 DX | 三方宿主升 `1.1.0-rc.1` 时是否频繁传错参数、难以复用预设配置或重复组装相同选项 | 至少 2 个宿主反馈装配痛感或新增必填参数使构造签名突破可维护阈值时，在 `v1.2` 或 `v2.0` 统一收敛为 `*Config` |
+| **O2** | 4 个略超 `650 LOC` 单职责文件 | `artifacts.py`（675）、`HitlPromptCard.vue`（672）、`conversation-session.ts`（668）、`scheduler.py`（659）均仅超 9–25 行，职责内聚且易读，硬拆收益为负 | 后续迭代中是否出现单文件持续膨胀、合并冲突频发或局部修改回归风险升高 | 任一文件增长超过 `750 LOC` 或出现明显职责分裂时自然拆分 |
+| **O3** | Playwright 浏览器级 Demo UI E2E | 当前已落地无头跨仓 E2E（内存 `12/12` + 真 Redis/PG `14/14`），覆盖完整 HTTP/SSE/HITL/持久化契约；引入真实浏览器会拉长本地门禁耗时 | 真实消费中是否出现纯协议/状态层 E2E 无法拦截的 Vue 组件渲染、流式滚动或下载交互回归 | 拟在独立夜间/发版前 CI 流水线接入，不拖慢本地秒级门禁 |
+| **O4** | 其余子仓属性模糊测试扩面 | 已覆盖 4/8 仓（`safe-sql`、`agent-plugins`、`agent-web-core`、`agent-web-demo`），本轮已实测挖出 4 处真实安全/原型链边界 Bug | `agent-core` 状态机跃迁图、`agent-llm` 四协议转换器与 `agent-protocol` 往返编解码是否出现边界异常 | 在 `v1.2` 按故障分布优先为 `agent-core` 状态跃迁与 `agent-llm` converter 补充 `hypothesis` 属性测试 |
+| **O5** | `agent-web-demo` `dangerousUrlArb` 断言微收紧 | 方案 1 红队复审提出的 P2 建议：`tests/sanitizer.property.test.ts` 可直接断言 `expect(sanitized).toBe("")` | 无功能风险 | 随下次 `agent-web-demo` 测试改动顺手收紧 |
