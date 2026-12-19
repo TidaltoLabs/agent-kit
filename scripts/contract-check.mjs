@@ -10,8 +10,9 @@ const args = process.argv.slice(2);
 if (args.includes("--help") || args.includes("-h")) {
   console.log(`用法: node scripts/contract-check.mjs [选项]
 
-校验 protocol-v1 跨语言黄金契约夹具完整性；当 repos/agent-protocol 已初始化时，
-同步对 Python (tidaltolabs-agent-protocol) 与 TypeScript (@tidaltolabs/agent-protocol) 执行双端解析一致性校验。
+基于 repos/agent-protocol/schema/protocol-v1.schema.json 单一事实源校验黄金契约夹具与生成投影同步性；
+并对 Python (tidaltolabs-agent-protocol) 与 TypeScript (@tidaltolabs/agent-protocol) 执行
+8 组核心常量对等、strict payload 比对与跨语言线缆交叉往返校验（TS->Py 与 Py->TS）。
 
 选项:
   --build       若 TS 子仓缺少 node_modules 或 dist/，自动执行 pnpm install --frozen-lockfile 与 pnpm run build
@@ -29,198 +30,6 @@ for (let i = 0; i < args.length; i += 1) {
   } else if (args[i].startsWith("--cases=")) {
     casesPath = path.resolve(ROOT_DIR, args[i].slice("--cases=".length));
   }
-}
-
-const ALLOWED_EVENTS = new Set([
-  "run_started",
-  "thinking_delta",
-  "content_delta",
-  "content_reset",
-  "context_compacted",
-  "step_start",
-  "step_retry",
-  "step_end",
-  "subagent_step",
-  "chart",
-  "evidence_table",
-  "evidence_meta",
-  "hitl_request",
-  "custom_artifact",
-  "async_task_created",
-  "async_task_updated",
-  "phase_changed",
-  "done",
-  "error"
-]);
-
-const TURN_PHASES = new Set([
-  "ingress",
-  "route",
-  "reconcile",
-  "call_llm",
-  "act_tools",
-  "exit_gate",
-  "synthesis",
-  "parked_hitl",
-  "finalize",
-  "done",
-  "failed",
-  "cancelled"
-]);
-
-const VALID_TASK_STATUSES = new Set([
-  "queued",
-  "running",
-  "succeeded",
-  "failed",
-  "cancelled",
-  "interrupted",
-  "expired"
-]);
-
-const VALID_FINISH_REASONS = new Set([
-  "stop",
-  "length",
-  "max_steps",
-  "hitl_paused",
-  "disambiguation_required",
-  "refused",
-  "cancelled",
-  "circuit_breaker",
-  "error"
-]);
-
-const ARTIFACT_FORBIDDEN_SNAKE_KEYS = new Set([
-  "artifact_uid",
-  "mime_type",
-  "size_bytes",
-  "storage_key",
-  "expires_at",
-  "download_url"
-]);
-
-const HITL_FIELD_FORBIDDEN_SNAKE_KEYS = new Set(["field_type", "allow_custom"]);
-
-/**
- * 解析标准 SSE 帧并做基线结构校验。
- *
- * @param {string} raw - 原始 SSE 文本块
- * @returns {{ ok: boolean, event: string | null, seq: number | null, rawPayload: Record<string, unknown> | null, error: string | null }} 校验结果
- */
-function validateFixtureFrame(raw) {
-  let eventName = "";
-  const dataLines = [];
-  for (const line of String(raw).replace(/\r\n/g, "\n").split("\n")) {
-    if (line.startsWith("event:")) {
-      eventName = line.slice(6).trim();
-    } else if (line.startsWith("data:")) {
-      dataLines.push(line.slice(5).trimStart());
-    }
-  }
-  if (!ALLOWED_EVENTS.has(eventName)) {
-    return { ok: false, event: eventName || null, seq: null, rawPayload: null, error: "UNKNOWN_EVENT_TYPE" };
-  }
-  if (dataLines.length === 0) {
-    return { ok: false, event: eventName, seq: null, rawPayload: null, error: "INVALID_JSON_PAYLOAD" };
-  }
-  let payload;
-  try {
-    payload = JSON.parse(dataLines.join("\n"));
-  } catch {
-    return { ok: false, event: eventName, seq: null, rawPayload: null, error: "INVALID_JSON_PAYLOAD" };
-  }
-  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
-    return { ok: false, event: eventName, seq: null, rawPayload: null, error: "INVALID_JSON_PAYLOAD" };
-  }
-  if (typeof payload.seq !== "number" || !Number.isInteger(payload.seq) || payload.seq < 1) {
-    return { ok: false, event: eventName, seq: null, rawPayload: null, error: "MISSING_SEQ" };
-  }
-  if (eventName === "phase_changed") {
-    if (!TURN_PHASES.has(payload.fromPhase) || !TURN_PHASES.has(payload.toPhase)) {
-      return { ok: false, event: eventName, seq: payload.seq, rawPayload: null, error: "INVALID_JSON_PAYLOAD" };
-    }
-    if (
-      payload.step !== undefined &&
-      (typeof payload.step !== "number" || !Number.isInteger(payload.step) || payload.step < 0)
-    ) {
-      return { ok: false, event: eventName, seq: payload.seq, rawPayload: null, error: "INVALID_JSON_PAYLOAD" };
-    }
-    if (payload.isSubagent !== undefined && typeof payload.isSubagent !== "boolean") {
-      return { ok: false, event: eventName, seq: payload.seq, rawPayload: null, error: "INVALID_JSON_PAYLOAD" };
-    }
-  }
-  if (eventName === "step_start") {
-    for (const flagKey of ["hidden", "isMeta"]) {
-      if (payload[flagKey] !== undefined && typeof payload[flagKey] !== "boolean") {
-        return { ok: false, event: eventName, seq: payload.seq, rawPayload: null, error: "INVALID_JSON_PAYLOAD" };
-      }
-    }
-  }
-  if (eventName === "subagent_step") {
-    if ("step_index" in payload || "result_summary" in payload) {
-      return { ok: false, event: eventName, seq: payload.seq, rawPayload: null, error: "INVALID_JSON_PAYLOAD" };
-    }
-    if (
-      payload.stepIndex !== undefined &&
-      payload.stepIndex !== null &&
-      (typeof payload.stepIndex !== "number" || !Number.isInteger(payload.stepIndex) || payload.stepIndex < 0)
-    ) {
-      return { ok: false, event: eventName, seq: payload.seq, rawPayload: null, error: "INVALID_JSON_PAYLOAD" };
-    }
-  }
-  if (eventName === "step_retry") {
-    if (typeof payload.attempt !== "number" || !Number.isInteger(payload.attempt) || payload.attempt < 1) {
-      return { ok: false, event: eventName, seq: payload.seq, rawPayload: null, error: "INVALID_JSON_PAYLOAD" };
-    }
-  }
-  if (eventName === "done") {
-    if (!VALID_FINISH_REASONS.has(payload.finishReason)) {
-      return { ok: false, event: eventName, seq: payload.seq, rawPayload: null, error: "INVALID_JSON_PAYLOAD" };
-    }
-  }
-  if (eventName === "async_task_created" || eventName === "async_task_updated") {
-    if (!VALID_TASK_STATUSES.has(payload.status)) {
-      return { ok: false, event: eventName, seq: payload.seq, rawPayload: null, error: "INVALID_JSON_PAYLOAD" };
-    }
-    if (
-      payload.progressPct !== undefined &&
-      (typeof payload.progressPct !== "number" ||
-        !Number.isInteger(payload.progressPct) ||
-        payload.progressPct < 0 ||
-        payload.progressPct > 100)
-    ) {
-      return { ok: false, event: eventName, seq: payload.seq, rawPayload: null, error: "INVALID_JSON_PAYLOAD" };
-    }
-    if (payload.artifact && typeof payload.artifact === "object" && !Array.isArray(payload.artifact)) {
-      if (Object.keys(payload.artifact).some((k) => ARTIFACT_FORBIDDEN_SNAKE_KEYS.has(k))) {
-        return { ok: false, event: eventName, seq: payload.seq, rawPayload: null, error: "INVALID_JSON_PAYLOAD" };
-      }
-    }
-  }
-  if (eventName === "error" && payload.retryable !== undefined && typeof payload.retryable !== "boolean") {
-    return { ok: false, event: eventName, seq: payload.seq, rawPayload: null, error: "INVALID_JSON_PAYLOAD" };
-  }
-  if (eventName === "hitl_request") {
-    if (typeof payload.requestId !== "string" || payload.requestId.trim() === "") {
-      return { ok: false, event: eventName, seq: payload.seq, rawPayload: null, error: "INVALID_JSON_PAYLOAD" };
-    }
-    if (payload.options !== undefined && !Array.isArray(payload.options)) {
-      return { ok: false, event: eventName, seq: payload.seq, rawPayload: null, error: "INVALID_JSON_PAYLOAD" };
-    }
-    if (Array.isArray(payload.fields)) {
-      for (const f of payload.fields) {
-        if (f && typeof f === "object" && Object.keys(f).some((k) => HITL_FIELD_FORBIDDEN_SNAKE_KEYS.has(k))) {
-          return { ok: false, event: eventName, seq: payload.seq, rawPayload: null, error: "INVALID_JSON_PAYLOAD" };
-        }
-      }
-    }
-    for (const flagKey of ["allowCustomInput", "multiSelect"]) {
-      if (payload[flagKey] !== undefined && typeof payload[flagKey] !== "boolean") {
-        return { ok: false, event: eventName, seq: payload.seq, rawPayload: null, error: "INVALID_JSON_PAYLOAD" };
-      }
-    }
-  }
-  return { ok: true, event: eventName, seq: payload.seq, rawPayload: payload, error: null };
 }
 
 /** 递归收集目录下所有 `.ts` 文件的最新修改时间戳（毫秒）。 */
@@ -250,19 +59,263 @@ function resolveUvBin() {
   return existsSync(localUv) ? localUv : "uv";
 }
 
+function camelToSnake(name) {
+  return name.replace(/([A-Z])/g, "_$1").toLowerCase();
+}
+
+function isPlainObject(val) {
+  if (!val || typeof val !== "object" || Array.isArray(val)) return false;
+  const proto = Object.getPrototypeOf(val);
+  return proto === Object.prototype || proto === null;
+}
+
+function deepEqualStrict(a, b) {
+  if (Object.is(a, b)) return true;
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return a.length === b.length && a.every((item, idx) => deepEqualStrict(item, b[idx]));
+  }
+  if (isPlainObject(a) && isPlainObject(b)) {
+    const keysA = Object.keys(a);
+    const keysB = Object.keys(b);
+    if (keysA.length !== keysB.length) return false;
+    return keysA.every((k) => Object.hasOwn(b, k) && deepEqualStrict(a[k], b[k]));
+  }
+  return false;
+}
+
+function isLeapYear(year) {
+  return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+}
+
+function daysInMonth(year, month) {
+  if (month === 2) return isLeapYear(year) ? 29 : 28;
+  if (month === 4 || month === 6 || month === 9 || month === 11) return 30;
+  return 31;
+}
+
+function isValidIsoCalendarDateTime(raw, isoRe) {
+  if (typeof raw !== "string" || raw.includes("\n") || raw.includes("\r")) return false;
+  const m = isoRe.exec(raw);
+  if (!m) return false;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  if (year < 1 || year > 9999 || month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) {
+    return false;
+  }
+  if (m[4] !== undefined && m[5] !== undefined) {
+    const hour = Number(m[4]);
+    const minute = Number(m[5]);
+    const second = m[6] !== undefined ? Number(m[6]) : 0;
+    if (hour > 23 || minute > 59 || second > 59) return false;
+  }
+  if (m[8] !== undefined) {
+    const tzHour = Number(m[9]);
+    const tzMin = Number(m[10]);
+    if (tzHour > 23 || tzMin > 59) return false;
+  }
+  return true;
+}
+
+function assertFiniteJson(val) {
+  if (typeof val === "number") return Number.isFinite(val);
+  if (val === null || typeof val === "string" || typeof val === "boolean") return true;
+  if (Array.isArray(val)) return val.every((item) => assertFiniteJson(item));
+  if (isPlainObject(val)) return Object.keys(val).every((k) => assertFiniteJson(val[k]));
+  return false;
+}
+
+function isNullableSchema(node) {
+  if (Array.isArray(node.type)) return node.type.includes("null");
+  if (node.type === "null") return true;
+  if (Array.isArray(node.anyOf)) return node.anyOf.some((b) => b.type === "null");
+  return !node.type && !node.$ref && !node.enum && !node.anyOf;
+}
+
+/**
+ * 基于单一事实源 JSON Schema 校验单值（不复制任何硬编码枚举）。
+ *
+ * @param {object} schema - 根 Schema 对象
+ * @param {object} node - 当前字段 Schema 节点
+ * @param {unknown} value - 待校验值
+ * @param {RegExp} isoRe - Schema 中定义的 ISO 日期正则
+ * @returns {boolean} 是否通过 Schema 校验
+ */
+function matchesSchemaNode(schema, node, value, isoRe) {
+  const defs = schema.$defs;
+  if (node.$ref) {
+    const refName = node.$ref.slice("#/$defs/".length);
+    const target = defs[refName];
+    if (!target) return false;
+    if (target["x-calendarDateTime"]) return isValidIsoCalendarDateTime(value, isoRe);
+    if (target.type === "object" && target.properties) {
+      return matchesSchemaObject(schema, target, value, isoRe);
+    }
+    if (Array.isArray(target.enum)) {
+      if (typeof value !== "string") return false;
+      const normalized = target["x-caseInsensitive"] ? value.trim().toLowerCase() : value;
+      return target.enum.includes(normalized);
+    }
+    return matchesSchemaNode(schema, target, value, isoRe);
+  }
+  if (Array.isArray(node.anyOf)) {
+    return node.anyOf.some((branch) =>
+      branch.type === "null" ? value === null : matchesSchemaNode(schema, branch, value, isoRe)
+    );
+  }
+  if (Array.isArray(node.enum)) {
+    return typeof value === "string" && node.enum.includes(value);
+  }
+  const types = node.type === undefined ? null : Array.isArray(node.type) ? node.type : [node.type];
+  if (!types) return assertFiniteJson(value);
+  if (value === null) return types.includes("null");
+  for (const t of types) {
+    if (t === "string" && typeof value === "string") {
+      return node.minLength === undefined || value.length >= node.minLength;
+    }
+    if (t === "integer" && typeof value === "number" && Number.isInteger(value)) {
+      return (node.minimum === undefined || value >= node.minimum) && (node.maximum === undefined || value <= node.maximum);
+    }
+    if (t === "number" && typeof value === "number" && Number.isFinite(value)) {
+      return (node.minimum === undefined || value >= node.minimum) && (node.maximum === undefined || value <= node.maximum);
+    }
+    if (t === "boolean" && typeof value === "boolean") return true;
+    if (t === "object" && isPlainObject(value)) return assertFiniteJson(value);
+    if (t === "array" && Array.isArray(value)) {
+      return !node.items || value.every((item) => matchesSchemaNode(schema, node.items, item, isoRe));
+    }
+  }
+  return false;
+}
+
+function matchesSchemaObject(schema, objSchema, raw, isoRe) {
+  if (!isPlainObject(raw)) return false;
+  const props = objSchema.properties ?? {};
+  for (const key of Object.keys(props)) {
+    const snake = camelToSnake(key);
+    if (snake !== key && Object.hasOwn(raw, snake)) return false;
+  }
+  for (const req of objSchema.required ?? []) {
+    if (!Object.hasOwn(raw, req) || raw[req] === undefined) return false;
+  }
+  for (const [key, propSchema] of Object.entries(props)) {
+    if (!Object.hasOwn(raw, key) || raw[key] === undefined) continue;
+    const val = raw[key];
+    if (val === null) {
+      if (!isNullableSchema(propSchema)) return false;
+      continue;
+    }
+    if (!matchesSchemaNode(schema, propSchema, val, isoRe)) return false;
+  }
+  return true;
+}
+
+/**
+ * 依据 WHATWG §9.2.6 与单一事实源 Schema 校验原始 SSE 帧。
+ *
+ * @param {string} raw - 原始 SSE 文本帧
+ * @param {object} schema - 根 JSON Schema 对象
+ * @param {Set<string>} allowedEvents - 由 Schema 派生的合法事件名集合
+ * @param {RegExp} isoRe - Schema 中的 ISO 日期正则
+ * @returns {{ ok: boolean, event: string | null, seq: number | null, error: string | null }} 校验结果
+ */
+function validateFrameBySchema(raw, schema, allowedEvents, isoRe) {
+  const cleaned = String(raw).startsWith("\ufeff") ? String(raw).slice(1) : String(raw);
+  const normalized = cleaned.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+  let eventName = "";
+  let lastEventId = null;
+  const dataLines = [];
+  for (const line of normalized.split("\n")) {
+    if (!line || line.startsWith(":")) continue;
+    const idx = line.indexOf(":");
+    const field = idx === -1 ? line : line.slice(0, idx);
+    let value = idx === -1 ? "" : line.slice(idx + 1);
+    if (idx !== -1 && value.startsWith(" ")) value = value.slice(1);
+    if (field === "event") eventName = value;
+    else if (field === "data") dataLines.push(value);
+    else if (field === "id" && !value.includes("\u0000")) lastEventId = value;
+  }
+  if (!allowedEvents.has(eventName)) {
+    return { ok: false, event: eventName || null, seq: null, error: "UNKNOWN_EVENT_TYPE" };
+  }
+  if (dataLines.length === 0) {
+    return { ok: false, event: eventName, seq: null, error: "INVALID_JSON_PAYLOAD" };
+  }
+  let payload;
+  try {
+    payload = JSON.parse(dataLines.join("\n"));
+  } catch {
+    return { ok: false, event: eventName, seq: null, error: "INVALID_JSON_PAYLOAD" };
+  }
+  if (!isPlainObject(payload) || !assertFiniteJson(payload)) {
+    return { ok: false, event: eventName, seq: null, error: "INVALID_JSON_PAYLOAD" };
+  }
+  if (typeof payload.seq !== "number" || !Number.isInteger(payload.seq) || payload.seq < 1) {
+    return { ok: false, event: eventName, seq: null, error: "MISSING_SEQ" };
+  }
+  if (lastEventId !== null && lastEventId !== String(payload.seq)) {
+    return { ok: false, event: eventName, seq: payload.seq, error: "INVALID_JSON_PAYLOAD" };
+  }
+  const eventSchema = schema.$defs.events[eventName];
+  if (!matchesSchemaObject(schema, eventSchema, payload, isoRe)) {
+    return { ok: false, event: eventName, seq: payload.seq, error: "INVALID_JSON_PAYLOAD" };
+  }
+  return { ok: true, event: eventName, seq: payload.seq, error: null };
+}
+
+const protoDir = path.join(ROOT_DIR, "repos/agent-protocol");
+const schemaPath = path.join(protoDir, "schema/protocol-v1.schema.json");
+const pySchemaPath = path.join(protoDir, "python/src/tidaltolabs/agent_protocol/_schema.json");
+const tsSchemaPath = path.join(protoDir, "ts/src/_schema.generated.ts");
+
+if (!existsSync(schemaPath)) {
+  console.error(`缺少单一事实源 Schema 文件: ${schemaPath}`);
+  process.exit(1);
+}
+
+// 第一阶段：校验 Python 与 TypeScript Schema 投影与单一事实源完全同步
+const rawSchema = readFileSync(schemaPath, "utf8");
+const canonicalSchema = JSON.parse(rawSchema);
+const canonicalSchemaText = `${JSON.stringify(canonicalSchema, null, 2)}\n`;
+const expectedTsSchemaText = [
+  "// 本文件由 scripts/sync-schema.mjs 从 schema/protocol-v1.schema.json 自动生成，严禁手工修改。",
+  `export const PROTOCOL_SCHEMA = ${JSON.stringify(canonicalSchema, null, 2)} as const;`,
+  ""
+].join("\n");
+
+if (!existsSync(pySchemaPath) || readFileSync(pySchemaPath, "utf8") !== canonicalSchemaText) {
+  console.error("Python _schema.json 与 schema/protocol-v1.schema.json 不同步，请先执行 node scripts/sync-schema.mjs。");
+  process.exit(1);
+}
+if (!existsSync(tsSchemaPath) || readFileSync(tsSchemaPath, "utf8") !== expectedTsSchemaText) {
+  console.error("TypeScript _schema.generated.ts 与 schema/protocol-v1.schema.json 不同步，请先执行 node scripts/sync-schema.mjs。");
+  process.exit(1);
+}
+
+const schemaConst = {
+  allowedEvents: [...canonicalSchema.$defs.SseEventType.enum].sort(),
+  turnPhases: [...canonicalSchema.$defs.TurnPhase.enum].sort(),
+  terminalTurnPhases: [...canonicalSchema.$defs.TerminalTurnPhase.enum].sort(),
+  allowedTransitions: Object.fromEntries(
+    Object.entries(canonicalSchema["x-allowedTransitions"]).map(([k, v]) => [k, [...v].sort()])
+  ),
+  finishReasons: [...canonicalSchema.$defs.FinishReason.enum].sort(),
+  taskStatuses: [...canonicalSchema.$defs.TaskStatus.enum].sort(),
+  terminalTaskStatuses: [...canonicalSchema.$defs.TerminalTaskStatus.enum].sort(),
+  guardSources: [...canonicalSchema.$defs.GuardSource.enum].sort()
+};
+
+const allowedEventSet = new Set(canonicalSchema.$defs.SseEventType.enum);
+const isoDateTimeRe = new RegExp(canonicalSchema["x-isoDateTimePattern"]);
+
+// 第二阶段：基于单一事实源 Schema 校验全部黄金夹具
 const fixture = JSON.parse(readFileSync(casesPath, "utf8"));
 const cases = fixture.cases ?? [];
-
-// 第一阶段：夹具基线自检（在 Phase 0 未建子仓时也确保黄金用例自身无语法/契约瑕疵）
 const fixtureRows = [];
-const parsedRawPayloads = new Map();
 let hasMismatch = false;
 
 for (const c of cases) {
-  const res = validateFixtureFrame(c.frame);
-  if (res.rawPayload) {
-    parsedRawPayloads.set(c.id, res.rawPayload);
-  }
+  const res = validateFrameBySchema(c.frame, canonicalSchema, allowedEventSet, isoDateTimeRe);
   let matched = res.ok === Boolean(c.expectValid);
   if (matched && c.expectValid) {
     matched = res.event === c.expectedEvent && res.seq === c.expectedSeq;
@@ -278,22 +331,22 @@ for (const c of cases) {
   ]);
 }
 
-console.log(`protocol-v1 黄金夹具校验（共 ${cases.length} 条用例）：\n`);
-printTable(["用例 ID", "预期", "基线解析结果", "状态"], fixtureRows);
+console.log(`Schema 同步检查通过（v${canonicalSchema["x-protocolVersion"]}）。`);
+console.log(`\nprotocol-v1 单一事实源 Schema 夹具校验（共 ${cases.length} 条用例）：\n`);
+printTable(["用例 ID", "预期", "Schema 校验结果", "状态"], fixtureRows);
 
 if (hasMismatch) {
-  console.error("\n契约夹具自检发现不一致！");
+  console.error("\n契约夹具 Schema 自检发现不一致！");
   process.exit(1);
 }
 
-// 第二阶段：当 repos/agent-protocol 就绪时，驱动 Python + TS 双端实测比对
-const protoDir = path.join(ROOT_DIR, "repos/agent-protocol");
+// 第三阶段：驱动 Python + TS 双端实测比对与跨语言线缆交叉往返
 const tsDir = existsSync(path.join(protoDir, "ts/package.json")) ? path.join(protoDir, "ts") : protoDir;
 const pyDir = existsSync(path.join(protoDir, "python/pyproject.toml")) ? path.join(protoDir, "python") : protoDir;
 const tsEntry = path.join(tsDir, "dist/index.js");
 
 if (!existsSync(path.join(protoDir, ".git"))) {
-  console.log("\n提示: repos/agent-protocol 尚未挂载，已完成黄金夹具基线校验（Phase 1 挂载后将自动启用双端解析比对）。");
+  console.log("\n提示: repos/agent-protocol 尚未挂载，已完成单一事实源 Schema 夹具校验。");
   process.exit(0);
 }
 
@@ -321,108 +374,130 @@ const tsMod = await import(pathToFileURL(tsEntry).href);
 const parseSseFrameTs = tsMod.parseSseFrame;
 const formatSseFrameTs = tsMod.formatSseFrame;
 const uvBin = resolveUvBin();
+
+const tsConst = {
+  allowedEvents: Array.from(tsMod.ALLOWED_EVENTS).sort(),
+  turnPhases: Array.from(tsMod.TURN_PHASES).sort(),
+  terminalTurnPhases: Array.from(tsMod.TERMINAL_TURN_PHASES).sort(),
+  allowedTransitions: Object.fromEntries(
+    Object.entries(tsMod.ALLOWED_TRANSITIONS).map(([k, v]) => [k, Array.from(v).sort()])
+  ),
+  finishReasons: Array.from(tsMod.FINISH_REASONS).sort(),
+  taskStatuses: Array.from(tsMod.TASK_STATUSES).sort(),
+  terminalTaskStatuses: Array.from(tsMod.TERMINAL_TASK_STATUSES).sort(),
+  guardSources: Array.from(tsMod.GUARD_SOURCES).sort()
+};
+
+// 先在 Node 侧完成全部用例解析与 TS->TS 往返，并收集 TS 输出帧供 Python 交叉解析
+const tsResults = {};
+const tsWireFrames = {};
+for (const c of cases) {
+  try {
+    const ev = parseSseFrameTs(c.frame);
+    const wire = formatSseFrameTs(ev.event, ev.payload);
+    const roundEv = parseSseFrameTs(wire);
+    const roundtripOk =
+      roundEv.event === ev.event &&
+      roundEv.seq === ev.seq &&
+      deepEqualStrict(roundEv.payload, ev.payload);
+    tsResults[c.id] = { ok: true, event: ev.event, seq: ev.seq, payload: ev.payload, wire, roundtripOk, error: null };
+    tsWireFrames[c.id] = wire;
+  } catch (err) {
+    tsResults[c.id] = {
+      ok: false,
+      event: null,
+      seq: null,
+      payload: null,
+      wire: null,
+      roundtripOk: false,
+      error: err?.errorCode ?? err?.code ?? "ERROR"
+    };
+  }
+}
+
 const pyScript = `
 import json, sys
 from tidaltolabs.agent_protocol import (
     ALLOWED_EVENTS,
     ALLOWED_TRANSITIONS,
+    FINISH_REASONS,
+    GUARD_SOURCES,
+    TASK_STATUSES,
+    TERMINAL_TASK_STATUSES,
+    TERMINAL_TURN_PHASES,
     TURN_PHASES,
     ProtocolValidationError,
     format_sse_frame,
     parse_sse_frame,
 )
 
-fixture = json.loads(sys.stdin.read())
+def extract_wire_payload(sse_text: str) -> dict:
+    for line in sse_text.splitlines():
+        if line.startswith("data: "):
+            return json.loads(line[6:])
+    raise ValueError("公开 SSE 帧缺少 data 行")
+
+req = json.loads(sys.stdin.read())
+cases = req["cases"]
+ts_wires = req["tsWires"]
 out = {}
-for c in fixture["cases"]:
+for c in cases:
+    cid = c["id"]
     try:
         ev = parse_sse_frame(c["frame"])
-        round_ev = parse_sse_frame(format_sse_frame(ev.event, ev.payload))
-        out[c["id"]] = {
+        py_wire = format_sse_frame(ev.event, ev.payload)
+        round_ev = parse_sse_frame(py_wire)
+        payload_dict = extract_wire_payload(py_wire)
+        round_dict = extract_wire_payload(round_ev.to_sse())
+        ts_to_py = None
+        if cid in ts_wires:
+            cross_ev = parse_sse_frame(ts_wires[cid])
+            cross_dict = extract_wire_payload(cross_ev.to_sse())
+            ts_to_py = {
+                "ok": True,
+                "event": cross_ev.event,
+                "seq": cross_ev.seq,
+                "payload": cross_dict,
+                "error": None,
+            }
+        out[cid] = {
             "ok": True,
             "event": ev.event,
             "seq": ev.seq,
-            "payload": ev.payload.model_dump(by_alias=True, exclude_none=True),
-            "roundtripOk": round_ev.event == ev.event
-            and round_ev.seq == ev.seq
-            and round_ev.payload.model_dump(by_alias=True, exclude_none=True)
-            == ev.payload.model_dump(by_alias=True, exclude_none=True),
+            "payload": payload_dict,
+            "wire": py_wire,
+            "roundtripOk": round_ev.event == ev.event and round_ev.seq == ev.seq and round_dict == payload_dict,
+            "tsToPy": ts_to_py,
             "error": None,
         }
     except ProtocolValidationError as exc:
-        out[c["id"]] = {
+        out[cid] = {
             "ok": False,
             "event": None,
             "seq": None,
             "payload": None,
+            "wire": None,
             "roundtripOk": False,
+            "tsToPy": None,
             "error": exc.error_code,
         }
 
 constants = {
     "allowedEvents": sorted(ALLOWED_EVENTS),
     "turnPhases": sorted(TURN_PHASES),
+    "terminalTurnPhases": sorted(TERMINAL_TURN_PHASES),
     "allowedTransitions": {k: sorted(v) for k, v in ALLOWED_TRANSITIONS.items()},
+    "finishReasons": sorted(FINISH_REASONS),
+    "taskStatuses": sorted(TASK_STATUSES),
+    "terminalTaskStatuses": sorted(TERMINAL_TASK_STATUSES),
+    "guardSources": sorted(GUARD_SOURCES),
 }
 print(json.dumps({"cases": out, "constants": constants}, ensure_ascii=False))
 `;
 
-/** 仅允许未在原始输入提供的省略默认值（false / 空数组 / 空对象），严禁将 0 / "" / null 与 undefined 混淆。 */
-function isEmptyDefault(val) {
-  if (val === false) return true;
-  if (Array.isArray(val)) return val.length === 0;
-  if (val && typeof val === "object") return Object.keys(val).length === 0;
-  return false;
-}
-
-function deepPayloadAligned(a, b, rawVal) {
-  if (Object.is(a, b)) return true;
-  if (Array.isArray(a) && Array.isArray(b)) {
-    const rawArr = Array.isArray(rawVal) ? rawVal : null;
-    return a.length === b.length && a.every((item, idx) => deepPayloadAligned(item, b[idx], rawArr?.[idx]));
-  }
-  if (a && b && typeof a === "object" && typeof b === "object" && !Array.isArray(a) && !Array.isArray(b)) {
-    const rawObj = rawVal && typeof rawVal === "object" && !Array.isArray(rawVal) ? rawVal : {};
-    const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
-    for (const k of keys) {
-      const av = a[k];
-      const bv = b[k];
-      const explicitlyPresent = Object.prototype.hasOwnProperty.call(rawObj, k);
-      if (!explicitlyPresent) {
-        if (av === undefined && isEmptyDefault(bv)) continue;
-        if (bv === undefined && isEmptyDefault(av)) continue;
-      }
-      if (!deepPayloadAligned(av, bv, rawObj[k])) return false;
-    }
-    return true;
-  }
-  return false;
-}
-
-function deepEqualStrict(a, b) {
-  if (Object.is(a, b)) return true;
-  if (Array.isArray(a) && Array.isArray(b)) {
-    return a.length === b.length && a.every((item, idx) => deepEqualStrict(item, b[idx]));
-  }
-  if (a && b && typeof a === "object" && typeof b === "object" && !Array.isArray(a) && !Array.isArray(b)) {
-    const keysA = Object.keys(a);
-    const keysB = Object.keys(b);
-    if (keysA.length !== keysB.length) return false;
-    return keysA.every((k) => Object.prototype.hasOwnProperty.call(b, k) && deepEqualStrict(a[k], b[k]));
-  }
-  return false;
-}
-
-function payloadsAligned(tsPayload, pyPayload, rawPayload) {
-  if (!tsPayload || !pyPayload || typeof tsPayload !== "object" || typeof pyPayload !== "object") {
-    return false;
-  }
-  return deepPayloadAligned(tsPayload, pyPayload, rawPayload);
-}
-
 const pyProc = spawnSync(uvBin, ["run", "python", "-c", pyScript], {
   cwd: pyDir,
-  input: JSON.stringify(fixture),
+  input: JSON.stringify({ cases, tsWires: tsWireFrames }),
   encoding: "utf8"
 });
 if (pyProc.status !== 0) {
@@ -433,15 +508,11 @@ if (pyProc.status !== 0) {
 const pyBundle = JSON.parse(pyProc.stdout);
 const pyResults = pyBundle.cases;
 const pyConst = pyBundle.constants;
-const tsConst = {
-  allowedEvents: Array.from(tsMod.ALLOWED_EVENTS).sort(),
-  turnPhases: Array.from(tsMod.TURN_PHASES).sort(),
-  allowedTransitions: Object.fromEntries(
-    Object.entries(tsMod.ALLOWED_TRANSITIONS).map(([k, v]) => [k, Array.from(v).sort()])
-  )
-};
-if (!deepEqualStrict(pyConst, tsConst)) {
-  console.error("\n双端协议核心常量（ALLOWED_EVENTS / TURN_PHASES / ALLOWED_TRANSITIONS）不一致！");
+
+// 校验 8 组核心常量：schemaConst === pyConst === tsConst
+if (!deepEqualStrict(schemaConst, pyConst) || !deepEqualStrict(schemaConst, tsConst)) {
+  console.error("\n单一事实源 Schema ↔ Python ↔ TypeScript 8 组核心常量不一致！");
+  console.error("Schema:", JSON.stringify(schemaConst));
   console.error("Python:", JSON.stringify(pyConst));
   console.error("TypeScript:", JSON.stringify(tsConst));
   process.exit(1);
@@ -449,44 +520,56 @@ if (!deepEqualStrict(pyConst, tsConst)) {
 
 const crossRows = [];
 for (const c of cases) {
-  let tsRes;
-  try {
-    const ev = parseSseFrameTs(c.frame);
-    const roundEv = parseSseFrameTs(formatSseFrameTs(ev.event, ev.payload));
-    const roundtripOk =
-      roundEv.event === ev.event &&
-      roundEv.seq === ev.seq &&
-      deepEqualStrict(roundEv.payload, ev.payload);
-    tsRes = { ok: true, event: ev.event, seq: ev.seq, payload: ev.payload, roundtripOk, error: null };
-  } catch (err) {
-    tsRes = {
-      ok: false,
-      event: null,
-      seq: null,
-      payload: null,
-      roundtripOk: false,
-      error: err?.errorCode ?? err?.code ?? "ERROR"
-    };
-  }
+  const tsRes = tsResults[c.id];
   const pyRes = pyResults[c.id];
-  const rawPayload = parsedRawPayloads.get(c.id) ?? null;
+  let crossOk = true;
+  let crossNote = "";
+
+  if (tsRes.ok && pyRes.ok) {
+    const strictAligned = deepEqualStrict(tsRes.payload, pyRes.payload);
+    // 交叉往返 1：TS format -> Py parse
+    const tsToPyOk =
+      Boolean(pyRes.tsToPy?.ok) &&
+      pyRes.tsToPy.event === tsRes.event &&
+      pyRes.tsToPy.seq === tsRes.seq &&
+      deepEqualStrict(pyRes.tsToPy.payload, tsRes.payload);
+    // 交叉往返 2：Py format -> TS parse
+    let pyToTsOk = false;
+    try {
+      const parsedFromPy = parseSseFrameTs(pyRes.wire);
+      pyToTsOk =
+        parsedFromPy.event === pyRes.event &&
+        parsedFromPy.seq === pyRes.seq &&
+        deepEqualStrict(parsedFromPy.payload, pyRes.payload);
+    } catch {
+      pyToTsOk = false;
+    }
+    crossOk = strictAligned && tsToPyOk && pyToTsOk && tsRes.roundtripOk && pyRes.roundtripOk;
+    if (!strictAligned) crossNote = "(载荷差异)";
+    else if (!tsToPyOk) crossNote = "(TS->Py失败)";
+    else if (!pyToTsOk) crossNote = "(Py->TS失败)";
+  }
+
+  const expectedErrorMatch = c.expectValid || !c.expectedError || tsRes.error === c.expectedError;
   const aligned =
     tsRes.ok === pyRes.ok &&
     tsRes.ok === Boolean(c.expectValid) &&
     tsRes.event === pyRes.event &&
     tsRes.seq === pyRes.seq &&
     tsRes.error === pyRes.error &&
-    (!tsRes.ok || (tsRes.roundtripOk && pyRes.roundtripOk && payloadsAligned(tsRes.payload, pyRes.payload, rawPayload)));
+    expectedErrorMatch &&
+    crossOk;
   if (!aligned) hasMismatch = true;
+
   crossRows.push([
     c.id,
     tsRes.ok ? `${tsRes.event}#${tsRes.seq}${tsRes.roundtripOk ? "" : "(往返失败)"}` : `拒绝(${tsRes.error})`,
     pyRes.ok ? `${pyRes.event}#${pyRes.seq}${pyRes.roundtripOk ? "" : "(往返失败)"}` : `拒绝(${pyRes.error})`,
-    aligned ? "一致" : "漂移"
+    aligned ? "一致" : `漂移${crossNote}`
   ]);
 }
 
-console.log("\nTS ↔ Python 常量集合对等（19 事件 / 12 态 / 跃迁表）与帧双端往返比对结果：\n");
+console.log("\nSchema ↔ Python ↔ TS 8 组常量对等校验通过；strict 比对与交叉往返结果（TS->Py / Py->TS）：\n");
 printTable(["用例 ID", "TypeScript 端", "Python 端", "结论"], crossRows);
 
 if (hasMismatch) {

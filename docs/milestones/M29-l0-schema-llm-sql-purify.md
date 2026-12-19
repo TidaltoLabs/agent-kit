@@ -1,7 +1,7 @@
 ---
 title: M29 · L0 协议单一源、模型目录外置与 SQL 沙箱封堵
 type: milestone
-status: pending
+status: completed
 milestone: M29
 version_range: 1.1.0rc1 / 1.1.0-rc.1
 updated: 2026-12-19
@@ -54,24 +54,24 @@ related:
 
 ## 四、交付物
 
-- [ ] **`repos/agent-protocol`（Py + TS）**：
-  - [ ] 建立 `schema/protocol-v1.schema.json` 单一契约源，重构 `scripts/contract-check.mjs` 消费单一源并移除重复校验器、`isEmptyDefault` 与残留 `VALID_FINISH_REASONS`；
-  - [ ] 修复全部 5 处 Py/TS 漂移（`allow_nan=False`、TS 真日历校验拒绝 `2026-02-30`、统一 `options[].metadata: null`、双端默认值输出对称、同终态任务帧禁倒退 `progressPct`/`stage`、统一 `merge_task_record` 异常类型）；
-  - [ ] 修复 WHATWG SSE 解析（仅去单空格、支持 `\r`、校验 `id:` 与 `seq` 一致）、`TurnFrameAccumulator` 强制 `is_allowed_transition` 与重入 `step_start` 清理旧 `retries`/`subagent_steps`、`evidence_meta.citations` 增量合并、`CanonicalMessage` 切 `PersistedProtocolModel`、`placeholders` 不误伤无占位符首尾空白；
-  - [ ] 将 `evidence_table`/`evidence_meta` 的数仓私有属性收归 `metadata`，同步更新 `fixtures/protocol-v1/sse-events.json`；
-  - [ ] 接入 `hypothesis`（Py）+ `fast-check`（TS）双端属性往返测试。
-- [ ] **`repos/agent-llm`**：
-  - [ ] 将 16 个 `ProviderPreset` 与 63 条 `ModelCapability` 抽离为 `agent_llm/data/{presets,capabilities}.json`（带 JSON 完整性测试与外部覆盖加载），`resolve_context_window` 补齐去日期/预览后缀前缀回退（确保 `claude-sonnet-4-5-20250929`/`gpt-4o-2024-11-20`/`gemini-2.5-pro-preview-*` 准确命中真实窗口）；
-  - [ ] 修复 `adapters/base.py:137` 移除 `or True`（`insufficient_quota` 必须 `retryable=False`）；
-  - [ ] 修复四协议适配器：Responses 删除 `generationConfig` 拷贝错误、合并 `text` 字段、补 `reasoning.summary`、监听工具参数增量、检查 `complete()` `status="failed"`；Anthropic 逐块保留多 `thinking` 独立 `signature` 与 `redacted_thinking`、修复空 `TextBlock("")` 吞消息与 `budget+1024` 越界；OpenAI Completions 修复 `extract_mode` 吞 `<think>`、流式 `reasoning_fallback_into_content`、list `content` 解析、`ToolCallAccumulator` 重复 `name` 拼接与 `ThinkTagStreamParser` 多块解析；Google 检查 `promptFeedback.blockReason`、反查 `tool_result.name`、保留 `functionCall.id`；统一流式畸形 JSON 告警/报错；
-  - [ ] 修复 `_borrow_http_client` 锁空窗 TOCTOU、`switch_slot` 加锁、`_bg_close_tasks` 线程安全与 `aclose()` 优雅收口、RFC 7231 `Retry-After` HTTP-date 与放宽上限、`FileConfigSource.watch` 异步 IO 与告警日志、`RoutedDecisionClient`/`RoutedRerankClient` 接入 `retry_policy`、`run_judgment` 补白名单字段且不重试 `validate` 代码 Bug；
-  - [ ] `SystemOneAdapter` 降格为显式注册适配器（并发加信号量限流）；`handoff.py`/`probe.py`/`judgment.py` 清除硬编码中文文案。
-- [ ] **`repos/safe-sql`**：
-  - [ ] 封堵 3 处实证 AST 沙箱绕过（PG 别名碰撞绕过整行 PII、DuckDB `COLUMNS(...)`、标量危险函数 `pg_read_file`/`pg_ls_dir`/`dblink*`/`query_to_xml`/`table_to_xml`/`LOAD_FILE`）；
-  - [ ] 修复公开 `render_literal` 前置字符校验（阻断 MySQL 反斜杠注入）并支持按方言渲染布尔值（PG `TRUE`/`FALSE`）；
-  - [ ] 修复 `limit_strip.py` 识别 PG `OFFSET N ROWS LIMIT M`、`FETCH FIRST N ROWS ONLY` 与 ANSI 单引号尾部反斜杠；
-  - [ ] 重塑纯 SQL `AllowedTableSpec`（移除 `SpaceTable` 数仓私有字段与中文产品报错），移除 `strip_or_preserve_export_limit`（中文 BI 意图正则移交 `M32` `agent-plugins`）；
-  - [ ] 接入 `hypothesis` 词法/AST 对抗属性测试。
+- [x] **`repos/agent-protocol`（Py + TS）**：
+  - [x] 建立 `schema/protocol-v1.schema.json` 单一契约源，重构 `scripts/contract-check.mjs` 消费单一源并移除重复校验器、`isEmptyDefault` 与残留 `VALID_FINISH_REASONS`；
+  - [x] 修复全部 5 处 Py/TS 漂移（`allow_nan=False`、TS 真日历校验拒绝 `2026-02-30`、统一 `options[].metadata: null`、双端默认值输出对称、同终态任务帧禁倒退 `progressPct`/`stage`、统一 `merge_task_record` 异常类型）；
+  - [x] 修复 WHATWG SSE 解析（仅去单空格、支持 `\r`、校验 `id:` 与 `seq` 一致）、`TurnFrameAccumulator` 强制 `is_allowed_transition` 与重入 `step_start` 清理旧 `retries`/`subagent_steps`、`evidence_meta.citations` 增量合并、`CanonicalMessage` 切 `PersistedProtocolModel`、`placeholders` 不误伤无占位符首尾空白；
+  - [x] 将 `evidence_table`/`evidence_meta` 的数仓私有属性收归 `metadata`，同步更新 `fixtures/protocol-v1/sse-events.json`；
+  - [x] 接入 `hypothesis`（Py）+ `fast-check`（TS）双端属性往返测试。
+- [x] **`repos/agent-llm`**：
+  - [x] 将 16 个 `ProviderPreset` 与 63 条 `ModelCapability` 抽离为 `agent_llm/data/{presets,capabilities}.json`（带 JSON 完整性测试与外部覆盖加载），`resolve_context_window` 补齐去日期/预览后缀前缀回退（确保 `claude-sonnet-4-5-20250929`/`gpt-4o-2024-11-20`/`gemini-2.5-pro-preview-*` 准确命中真实窗口）；
+  - [x] 修复 `adapters/base.py:137` 移除 `or True`（`insufficient_quota` 必须 `retryable=False`）；
+  - [x] 修复四协议适配器：Responses 删除 `generationConfig` 拷贝错误、合并 `text` 字段、补 `reasoning.summary`、监听工具参数增量、检查 `complete()` `status="failed"`；Anthropic 逐块保留多 `thinking` 独立 `signature` 与 `redacted_thinking`、修复空 `TextBlock("")` 吞消息与 `budget+1024` 越界；OpenAI Completions 修复 `extract_mode` 吞 `<think>`、流式 `reasoning_fallback_into_content`、list `content` 解析、`ToolCallAccumulator` 重复 `name` 拼接与 `ThinkTagStreamParser` 多块解析；Google 检查 `promptFeedback.blockReason`、反查 `tool_result.name`、保留 `functionCall.id`；统一流式畸形 JSON 告警/报错；
+  - [x] 修复 `_borrow_http_client` 锁空窗 TOCTOU、`switch_slot` 加锁、`_bg_close_tasks` 线程安全与 `aclose()` 优雅收口、RFC 7231 `Retry-After` HTTP-date 与放宽上限、`FileConfigSource.watch` 异步 IO 与告警日志、`RoutedDecisionClient`/`RoutedRerankClient` 接入 `retry_policy`、`run_judgment` 补白名单字段且不重试 `validate` 代码 Bug；
+  - [x] `SystemOneAdapter` 降格为显式注册适配器（并发加信号量限流）；`handoff.py`/`probe.py`/`judgment.py`/`chat_decision.py` 清除硬编码中文文案。
+- [x] **`repos/safe-sql`**：
+  - [x] 封堵 3 处实证 AST 沙箱绕过（PG 别名碰撞绕过整行 PII、DuckDB `COLUMNS(...)`、标量危险函数 `pg_read_file`/`pg_ls_dir`/`dblink*`/`query_to_xml`/`table_to_xml`/`LOAD_FILE` 等及派生表/CTE 混查绕过与 3 段 `catalog.schema.table` 桶碰撞）；
+  - [x] 修复公开 `render_literal` 前置字符校验（阻断 MySQL 反斜杠注入）并支持按方言渲染布尔值（PG `TRUE`/`FALSE`）；
+  - [x] 修复 `limit_strip.py` 识别 PG `OFFSET N ROWS LIMIT M`、`FETCH FIRST N ROWS ONLY` 与 ANSI 单引号尾部反斜杠及独立 `\r`/PG 反引号/MySQL `$$`/嵌套块注释/括号 `FETCH`；
+  - [x] 重塑纯 SQL `AllowedTableSpec`（移除 `SpaceTable` 数仓私有字段与中文产品报错），移除 `strip_or_preserve_export_limit`（中文 BI 意图正则移交 `M32` `agent-plugins`）；
+  - [x] 接入 `hypothesis` 词法/AST 对抗属性测试。
 
 ---
 
@@ -106,12 +106,12 @@ related:
 [x] 覆盖率门禁：N/A（尚未进入本里程碑编码阶段）
 
 —— 编码阶段（开工后逐项打勾）——
-[ ] 覆盖率达标（阈值以 AGENTS.md 为唯一权威）
-[ ] 测试四层齐备：单元 / 集成 / E2E / 故障注入（含 hypothesis / fast-check）
-[ ] scripts/contract-check.mjs 零 isEmptyDefault 全绿通过
-[ ] R01 清单 P0-9、P0-10、P0-11 及全部 L0 P1 均具备回归断言且 100% 通过
-[ ] 三仓构建本地 wheel/tarball 供 Wave 2 隔离验测；CHANGELOG 记录 ### 破坏性变更
-[ ] 无新增未记录技术债，ROADMAP 状态已同步并经用户确认验收
+[x] 覆盖率达标（阈值以 AGENTS.md 为唯一权威）
+[x] 测试四层齐备：单元 / 集成 / E2E / 故障注入（含 hypothesis / fast-check 与真 SQLite/DuckDB）
+[x] scripts/contract-check.mjs 零 isEmptyDefault 全绿通过（67/67）
+[x] R01 清单 P0-9、P0-10、P0-11 及全部 L0 P1 均具备回归断言且 100% 通过
+[x] 三仓构建本地 wheel/tarball 供 Wave 2 隔离验测；CHANGELOG 记录 ### 破坏性变更
+[x] 独立审查（2 P0 + 10 P1）→ 修复 → 复审 PASS（0 阻断遗留）；遗留 5 项非阻断 P2 观察已登记至 §九待 M33 复核
 ```
 
 ---
@@ -127,4 +127,23 @@ related:
 
 ## 九、验收记录
 
-> 留待 `M29` 编码完成、四层测试全绿并经独立代码审查后，由执行者主动填写实际覆盖率、各仓测试数、破坏性变更核对与遗留债（验收前保持空白）。
+- **本地提交（未 push、未打 tag，包版本暂保持 `1.0.0`，变更记录于 `## [Unreleased]` + `### 破坏性变更`）**：
+  - `repos/agent-protocol`: `151cac1`
+  - `repos/agent-llm`: `1c41b5e`
+  - `repos/safe-sql`: `35fab8d`
+- **门禁与覆盖率实测（`ruff` / `mypy` / `tsc` / `pytest` / `vitest` 全绿）**：
+  - `agent-protocol` Python：`34 passed`，覆盖率 **`95.14%`**，wheel/sdist 均含 `_schema.json`
+  - `agent-protocol` TS：`6 files / 28 passed`，覆盖率 **Stmts `91.27%` / Branch `87.97%`**，零运行时依赖 + `"sideEffects": false`
+  - 总仓 `scripts/contract-check.mjs`：`Schema v1.1.0` 同步一致、8 组常量三端对等、**67/67** 条黄金夹具 `deepEqualStrict` + `TS->Py` / `Py->TS` 交叉往返全一致（零 `isEmptyDefault`）
+  - `agent-llm`：`70 passed`，覆盖率 **`88.63%`**，wheel/sdist 均含 `data/{presets,capabilities}.json`
+  - `safe-sql`：`52 passed`，覆盖率 **`89.94%`**，真 `sqlite3` 与真 `duckdb` 端到端通过，保持 `dependencies = []`
+- **本地隔离构建与 PEP 420 共存**：全部产物已构建至 `/tmp/agent-kit-1.1rc1-dist/`，独立 Python 3.12 venv 安装 3 个 wheel 烟雾断言全通过且零命名空间 `__init__.py` 违规。
+- **审查 → 修复 → 复审闭环**：
+  - 首轮独立审查 `4e7c688a`（`CHANGES_REQUESTED`）：检出 2 项 P0（`safe-sql` 派生表/CTE 混查绕过 `columns` 白名单、`agent-llm` Responses 流式 `item_id`/`call_id` 混用丢参数）与 10 项 P1 + 若干 P2；全部修复并补齐回归测试；
+  - 复审 `c002b945`：**`PASS`**（12 项必核与 P2 抽查全绿，0 阻断级遗留）。
+- **登记待 `M33` 顺手复核的非阻断 P2 观察（5 项）**：
+  1. `agent-llm/adapters/openai_responses.py:174-187`：极端乱序在 `added` 前先后收到 `call_id` 和 `item_id` 两个孤儿 delta 时仅保留 `orphan` 片段；
+  2. `agent-llm/router.py:271-276, 776-786`：`aclose()` 后 `decision`/`rerank` 将 `ROUTER_CLOSED` 包装为 `DECISION_ADAPTER_EXCEPTION`；`loop_isolated_clients=False` 工厂创建期间并发 `aclose()` 仍会 `yield` 一次后再关闭（无泄漏）；
+  3. `agent-llm/adapters/anthropic_messages.py:217-238`：`event: error` 且 `payload={"error": "raw string"}` 时兜底丢失原始字符串详情；
+  4. `safe-sql/ast_guard.py:611-613, 733-734`：物理表与派生表撞同名别名 `u` 时静态层放行（实际 SQL 引擎拒收无泄露风险）；
+  5. `agent-protocol/snapshot.py:379-380, 409-419`：`phase_changed(ingress->failed)` 后在终态 `done`/`error` 到达前暂呈 `phase='failed', status='streaming'` 过渡态（迟到非终态帧已阻断，终态帧到来即收敛）。

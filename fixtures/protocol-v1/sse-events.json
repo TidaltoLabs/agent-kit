@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "1.0.0",
+  "schemaVersion": "1.1.0",
   "description": "agent-protocol v1 SSE 事件帧跨语言黄金契约用例（覆盖合法帧与异常拦截帧）",
   "cases": [
     {
@@ -68,9 +68,9 @@
     },
     {
       "id": "valid-evidence-table",
-      "description": "合法的 evidence_table 结构化表格证据帧（携带 scopeCode/scopeName 通用作用域）",
+      "description": "合法的 evidence_table 结构化表格证据帧（通用作用域收敛入 metadata）",
       "expectValid": true,
-      "frame": "id: 8\nevent: evidence_table\ndata: {\"seq\": 8, \"tableId\": \"tbl_1\", \"title\": \"汇总明细\", \"scopeCode\": \"org.oil1\", \"scopeName\": \"第一采油厂\", \"columns\": [\"部门\", \"数值\"], \"rows\": [[\"研发\", 42]], \"totalRows\": 1, \"truncated\": false}\n\n",
+      "frame": "id: 8\nevent: evidence_table\ndata: {\"seq\": 8, \"tableId\": \"tbl_1\", \"title\": \"汇总明细\", \"columns\": [\"部门\", \"数值\"], \"rows\": [[\"研发\", 42]], \"totalRows\": 1, \"truncated\": false, \"metadata\": {\"scopeCode\": \"org.oil1\", \"scopeName\": \"第一采油厂\"}}\n\n",
       "expectedEvent": "evidence_table",
       "expectedSeq": 8
     },
@@ -140,9 +140,9 @@
     },
     {
       "id": "valid-evidence-meta",
-      "description": "合法的 evidence_meta 引用溯源与 SQL 审计元信息帧",
+      "description": "合法的 evidence_meta 引用溯源元信息帧（sqlTrace 收敛入 metadata）",
       "expectValid": true,
-      "frame": "id: 17\nevent: evidence_meta\ndata: {\"seq\": 17, \"citations\": [{\"label\": \"体检指标口径\"}], \"sqlTrace\": {\"datasource\": \"starrocks\", \"masked\": true}}\n\n",
+      "frame": "id: 17\nevent: evidence_meta\ndata: {\"seq\": 17, \"citations\": [{\"label\": \"体检指标口径\"}], \"metadata\": {\"sqlTrace\": {\"datasource\": \"starrocks\", \"masked\": true}}}\n\n",
       "expectedEvent": "evidence_meta",
       "expectedSeq": 17
     },
@@ -412,6 +412,102 @@
       "description": "subagent_step 携带 snake_case step_index 键名必须被双端拒绝",
       "expectValid": false,
       "frame": "id: 48\nevent: subagent_step\ndata: {\"seq\": 48, \"parentStepId\": \"step_1\", \"subagentId\": \"sub_2\", \"subagentTitle\": \"专项分析\", \"stepId\": \"sub_2_s1_1\", \"status\": \"ok\", \"title\": \"核对标准口径\", \"step_index\": 1}\n\n",
+      "expectedError": "INVALID_JSON_PAYLOAD"
+    },
+    {
+      "id": "valid-iso-leap-year-artifact-expiry",
+      "description": "闰年 ISO-8601 日期时间 2024-02-29T23:59:59Z 必须被双端接受并保持一致",
+      "expectValid": true,
+      "frame": "id: 49\nevent: async_task_updated\ndata: {\"seq\": 49, \"taskUid\": \"tsk_leap\", \"status\": \"succeeded\", \"artifact\": {\"artifactUid\": \"art_leap\", \"filename\": \"report.pdf\", \"mimeType\": \"application/pdf\", \"sizeBytes\": 256, \"storageKey\": \"k/leap\", \"expiresAt\": \"2024-02-29T23:59:59Z\"}}\n\n",
+      "expectedEvent": "async_task_updated",
+      "expectedSeq": 49
+    },
+    {
+      "id": "valid-whatwg-standalone-cr-comment-multiline",
+      "description": "独立 \\r 换行、注释行与多行 data 按 WHATWG §9.2.6 必须正确解析",
+      "expectValid": true,
+      "frame": ": heartbeat comment\rid: 50\revent: content_delta\rdata: {\"seq\": 50,\rdata: \"delta\": \"多行数据\"}\r\r",
+      "expectedEvent": "content_delta",
+      "expectedSeq": 50
+    },
+    {
+      "id": "valid-minimal-step-start-defaults",
+      "description": "最小缺省 step_start 在双端必须物化完全相同的默认值（hidden=false, isMeta=false）",
+      "expectValid": true,
+      "frame": "id: 51\nevent: step_start\ndata: {\"seq\": 51, \"stepId\": \"s_min\", \"toolName\": \"lookup\", \"title\": \"最小查询\"}\n\n",
+      "expectedEvent": "step_start",
+      "expectedSeq": 51
+    },
+    {
+      "id": "valid-minimal-hitl-request-defaults",
+      "description": "最小缺省 hitl_request 在双端必须物化完全相同的默认值（options/fields/initialValues/metadata/allowCustomInput/multiSelect）",
+      "expectValid": true,
+      "frame": "id: 52\nevent: hitl_request\ndata: {\"seq\": 52, \"requestId\": \"h_min\", \"kind\": \"approval\", \"prompt\": \"确认吗？\"}\n\n",
+      "expectedEvent": "hitl_request",
+      "expectedSeq": 52
+    },
+    {
+      "id": "valid-step-end-null-summary-stripped",
+      "description": "协议级可空字段 summary: null 在双端均须剥离不留空键",
+      "expectValid": true,
+      "frame": "id: 53\nevent: step_end\ndata: {\"seq\": 53, \"stepId\": \"s_min\", \"status\": \"ok\", \"latencyMs\": 12, \"summary\": null}\n\n",
+      "expectedEvent": "step_end",
+      "expectedSeq": 53
+    },
+    {
+      "id": "invalid-nan-payload",
+      "description": "JSON 负载含非法非有限常量 NaN 必须被双端拒绝",
+      "expectValid": false,
+      "frame": "id: 54\nevent: chart\ndata: {\"seq\": 54, \"chartId\": \"c_nan\", \"chartType\": \"line\", \"title\": \"坏图\", \"option\": {\"value\": NaN}}\n\n",
+      "expectedError": "INVALID_JSON_PAYLOAD"
+    },
+    {
+      "id": "invalid-calendar-date-feb-30",
+      "description": "真实公历不存在的日期 2026-02-30 必须被双端拒绝",
+      "expectValid": false,
+      "frame": "id: 55\nevent: async_task_updated\ndata: {\"seq\": 55, \"taskUid\": \"tsk_d1\", \"status\": \"succeeded\", \"artifact\": {\"artifactUid\": \"a1\", \"filename\": \"f.pdf\", \"mimeType\": \"application/pdf\", \"sizeBytes\": 10, \"storageKey\": \"k1\", \"expiresAt\": \"2026-02-30T00:00:00Z\"}}\n\n",
+      "expectedError": "INVALID_JSON_PAYLOAD"
+    },
+    {
+      "id": "invalid-unix-int-timestamp",
+      "description": "artifact.expiresAt 传入 Unix 整型时间戳必须被双端拒绝",
+      "expectValid": false,
+      "frame": "id: 56\nevent: async_task_updated\ndata: {\"seq\": 56, \"taskUid\": \"tsk_d2\", \"status\": \"succeeded\", \"artifact\": {\"artifactUid\": \"a2\", \"filename\": \"f.pdf\", \"mimeType\": \"application/pdf\", \"sizeBytes\": 10, \"storageKey\": \"k2\", \"expiresAt\": 1765612800}}\n\n",
+      "expectedError": "INVALID_JSON_PAYLOAD"
+    },
+    {
+      "id": "invalid-unix-str-timestamp",
+      "description": "artifact.expiresAt 传入纯数字字符串时间戳必须被双端拒绝",
+      "expectValid": false,
+      "frame": "id: 57\nevent: async_task_updated\ndata: {\"seq\": 57, \"taskUid\": \"tsk_d3\", \"status\": \"succeeded\", \"artifact\": {\"artifactUid\": \"a3\", \"filename\": \"f.pdf\", \"mimeType\": \"application/pdf\", \"sizeBytes\": 10, \"storageKey\": \"k3\", \"expiresAt\": \"1765612800\"}}\n\n",
+      "expectedError": "INVALID_JSON_PAYLOAD"
+    },
+    {
+      "id": "invalid-hitl-option-null-metadata",
+      "description": "非可空嵌套字段 hitl_request.options[0].metadata 为 null 必须被双端拒绝",
+      "expectValid": false,
+      "frame": "id: 58\nevent: hitl_request\ndata: {\"seq\": 58, \"requestId\": \"h_null_meta\", \"kind\": \"disambiguation\", \"prompt\": \"请选择\", \"options\": [{\"id\": \"o1\", \"label\": \"选项1\", \"metadata\": null}]}\n\n",
+      "expectedError": "INVALID_JSON_PAYLOAD"
+    },
+    {
+      "id": "invalid-sse-id-seq-conflict",
+      "description": "SSE 帧头部 id: 与负载 seq 不一致时必须被双端拒绝",
+      "expectValid": false,
+      "frame": "id: 999\nevent: content_delta\ndata: {\"seq\": 59, \"delta\": \"conflict\"}\n\n",
+      "expectedError": "INVALID_JSON_PAYLOAD"
+    },
+    {
+      "id": "invalid-sse-double-space-event",
+      "description": "event: 后双空格按 WHATWG 仅剥单个 U+0020 空格，必须触发 UNKNOWN_EVENT_TYPE",
+      "expectValid": false,
+      "frame": "id: 60\nevent:  content_delta\ndata: {\"seq\": 60, \"delta\": \"double space\"}\n\n",
+      "expectedError": "UNKNOWN_EVENT_TYPE"
+    },
+    {
+      "id": "invalid-done-legacy-length-reason",
+      "description": "已淘汰的过期 finishReason \"length\" 必须被双端拒绝",
+      "expectValid": false,
+      "frame": "id: 61\nevent: done\ndata: {\"seq\": 61, \"finishReason\": \"length\"}\n\n",
       "expectedError": "INVALID_JSON_PAYLOAD"
     }
   ]
