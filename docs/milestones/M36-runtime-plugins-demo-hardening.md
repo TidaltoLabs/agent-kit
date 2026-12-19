@@ -1,7 +1,7 @@
 ---
 title: M36 · Runtime/Plugins/Demo 全链路修复、高并发红线与 markdown-kit 对齐
 type: milestone
-status: pending
+status: completed
 milestone: M36
 version_range: v1.1.0-rc.1
 updated: 2026-12-19
@@ -78,3 +78,9 @@ related:
 ## 九、进度与变更记录
 
 - `2026-12-19`：待 `M35` 收口后开工。
+- `2026-12-19`：**本地验收收口（最终只读复审 `PASS`）**：
+  - `agent-runtime` (`4f574d7`)：`ruff`/`mypy` 3 包全 0 错；主包 `75 passed / 88.21%`、`sqlalchemy` `37 passed / 90.26%`、`fastapi` `19 passed / 92.83%`；真 Redis 7 + 真 PG 16 `6 passed`（含 `test_postgres_p1_1_id_codec_integer_columns`）；闭合 `P0-A/D/E/F/G`、`id_codec`/`status_to_db`/`BoundSessionProvider` 防死锁/`RedisStreamBroker` 缺口 410 与默认 `auto_fallback=False`/`LocalFsArtifactStore` `flock` + `weakref.finalize`/`ScheduleStore` `lease_expires_at > cur`。
+  - `agent-plugins` (`6f14216`)：`ruff`/`mypy` 0 错（92 文件）；主包 `124 passed / 90.34%`、`agent-eval` `26 passed / 89.95%`；真 Redis 7 + 真 PG 16 `3 passed`；复用 `safe-sql.iter_sql_tokens`、7 个空壳 Dialect 数据驱动化、对齐 `markdown-kit` 3 处接缝、`KeyPrefixBucket` 默认 collation 安全 `SUBSTR`、`hitl_confirm` 锁池与防复活、`excel/dialects.py` 与 `report/fences.py`/`pdf/client.py` 边界修复；全 `src/` `< 655 LOC`。
+  - `agent-web-demo` (`c90bb3c`)：`vue-tsc` 0 错、`28 passed`、`vite build` `278ms`；`htmlSanitizer.ts` 854→110 LOC（含不动点剥离/Raw Text 标签/外带属性/SSR 降级）；修复 `revise` 422 与 `mockFetch.ts` 误判、对齐 `/artifacts/{artifactUid}` 与 404 优雅降级、`ReportReaderDrawer` `blob.text()` 后二次竞态校验。
+  - `agent-web-core` (`20453a0`)：顺修 `ChartArtifactView` 对齐 `markdown-echarts-py`（`height: string | number | null`、`aspectRatio: number | string | null`、`echartsTheme?: string | null`），`65 passed / Stmts 91.71%`。
+  - 全部 12 个 `1.1.0rc1`/`1.1.0-rc.1` 产物已重打至 `/tmp/agent-kit-1.1rc1-dist/` 并跨仓复验全绿。
