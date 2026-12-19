@@ -7,7 +7,7 @@ updated: 2026-12-19
 
 # 里程碑索引
 
-> 目录级导航。里程碑与版本号映射的**唯一权威**在 [ROADMAP.md](../../ROADMAP.md)，上游约束依据在 [A01 真 LT 状态机架构规格](../architecture/A01-true-lt-state-machine.md)、[A02 beta.4 加固与多轮 HITL 规格](../architecture/A02-beta4-hardening-and-multi-round-hitl.md)、[A03 多模型适配组装规格](../architecture/A03-llm-model-adaptation-and-assembly.md)、[A04 RC API 预冻结清扫规格](../architecture/A04-rc-api-freeze-and-legacy-purge.md)、[A05 Excel/Report 工业级全链路与分布式 HITL 规格](../architecture/A05-excel-report-hitl-pipeline-and-streaming.md)、[A06 运行时懒解析、分块重写与全仓锁步规格](../architecture/A06-runtime-broker-chunker-isomorphism-and-lockstep.md)、[A07 运行时无表微内核与单仓多包拆分规格](../architecture/A07-runtime-tableless-microkernel-and-package-split.md) 与 [A08 运行时四维正交微内核与双宿主闭环规格](../architecture/A08-runtime-orthogonal-runner-and-host-closure.md)。
+> 目录级导航。里程碑与版本号映射的**唯一权威**在 [ROADMAP.md](../../ROADMAP.md)，上游约束依据在 [A01 真 LT 状态机架构规格](../architecture/A01-true-lt-state-machine.md)、[A02 beta.4 加固与多轮 HITL 规格](../architecture/A02-beta4-hardening-and-multi-round-hitl.md)、[A03 多模型适配组装规格](../architecture/A03-llm-model-adaptation-and-assembly.md)、[A04 RC API 预冻结清扫规格](../architecture/A04-rc-api-freeze-and-legacy-purge.md)、[A05 Excel/Report 工业级全链路与分布式 HITL 规格](../architecture/A05-excel-report-hitl-pipeline-and-streaming.md)、[A06 运行时懒解析、分块重写与全仓锁步规格](../architecture/A06-runtime-broker-chunker-isomorphism-and-lockstep.md)、[A07 运行时无表微内核与单仓多包拆分规格](../architecture/A07-runtime-tableless-microkernel-and-package-split.md)、[A08 运行时四维正交微内核与双宿主闭环规格](../architecture/A08-runtime-orthogonal-runner-and-host-closure.md) 与 **[A09 `v1.1.0` 架构纯化与真实故障淬火规格](../architecture/A09-v1-1-architecture-purification-and-real-fault-hardening.md)**（审计基线见 [R01](../reviews/R01-v1-ga-external-architecture-audit.md)）。
 
 | 编号 | 名称 | 目标版本 | 状态 | 依赖 | 并行批次 | 一句话目标 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -38,11 +38,16 @@ updated: 2026-12-19
 | [M25](M25-l0-l1-hardening-and-feedback.md) | L0/L1 核心 Bug 修复与双宿主反哺内收 | `1.0.0b9` / `1.0.0-beta.9` | ✅ | `M24` | **beta.9 · Wave 3A** | 闭环思考签名、修 L0/L1 Bug、内收热配置/表级列校验/KV安全压缩/前端看门狗 |
 | [M26](M26-l2-plugins-and-eval-closure.md) | L2 插件安全/网关/IM/报告重构与 `markdown-kit 0.7.0` 对齐 | `1.0.0b9` | ✅ | `M24`, `M25` | **beta.9 · Wave 3B** | 补齐双宿主公开 API、`safety` 扫 HITL、`morphdoc-py 0.7.0` 委托与围栏去重 |
 | [M27](M27-demo-cross-eco-and-b9-closure.md) | Demo 真实富媒体闭环、12 包隔离共存验收与 OIDC 就绪 | `v1.0.0-beta.9` (+`markdown-kit 0.7.0`) | ✅ | `M25`, `M26` | **beta.9 · Wave 4** | 重写 Demo 富媒体渲染、完成 12 包 PEP 420 共存验收并交付新包 OIDC 配置清单 |
+| [M29](M29-l0-schema-llm-sql-purify.md) | L0 协议单一源、模型目录外置与 SQL 沙箱封堵 | `1.1.0rc1` / `1.1.0-rc.1` | ⏳ | `v1.0.0` GA (`R01`/`A09`) | **1.1 · Wave 1** | 落地单一 JSON Schema 源清零 5 漂移与 BI 硬字段；外置模型数据目录并修 `or True`/32K/Responses/Anthropic/`SystemOne`；封堵 `safe-sql` 3 绕过+注入并去 BI 化 |
+| [M30](M30-core-state-profile-i18n.md) | `agent-core` 正交重构、去开关汤国际化与 P0 清零 | `1.1.0rc1` | ⏳ | `M29` | **1.1 · Wave 2A**（与 `M31b` 并行） | 92 字段三袋收敛、`ExecutionProfile` 消 7-flag、`PromptCatalog` 国际化并迁出 `egress_guards`/BI 模板；清零 `plain_text()`、作用域熔断、高风险裸奔、`-0`、配对幂等与子代理漏账 |
+| [M31](M31-runtime-webcore-resilience.md) | 运行时两层收口/防泄漏/真 PG 安全与无头前端 DX 闭环 | `1.1.0rc1` / `1.1.0-rc.1` | ⏳ | `M31a`←`M29`,`M30`<br>`M31b`←`M29` | **1.1 · Wave 2B/2C** | 砍除 `AgentSessionService` 与 4 垫片、修 SSE 泄漏/双删/`xread` 空转/跨 Worker 取消/PG SAVEPOINT/FastAPI 越权；修 `streamRun` 无限重连/子代理碰撞/幽灵轮询并实现控制器自动联动 |
+| [M32](M32-plugins-layering-and-demo.md) | 插件分层去抽屉化、安全/Excel 根治与 Demo 标杆化 | `1.1.0rc1` / `1.1.0-rc.1` | ⏳ | `M29`–`M31` | **1.1 · Wave 3** | 插件分层+`entry_points`+Config 对象消 34/29 参+`SqlDialectAdapter`；根治 Safety/Gateway 反转、Excel `ORDER BY`/全表扫/公式注入、HITL 竞态与 Report 单趟；Demo 真 Blob PDF 与多轮闭环 |
+| [M33](M33-real-infra-r02-and-rc1.md) | 真实基础设施测试革命、`R02` 复审对照与 `v1.1.0-rc.1` 收口 | `v1.1.0-rc.1` | ⏳ | `M29`–`M32` | **1.1 · Wave 4** | 落地 `check:infra`（真 Redis/PG/SQL）+ 4 协议 VCR + 属性模糊测试与巨无霸测试拆解；落盘 `R02` 对照 `R01` 量化达标后推进 `v1.1.0-rc.1` |
 
 > 状态约定：⏳ 未开工 / 🔄 进行中 / 🧪 编码与 E2E 已实测（待终审发版） / ✅ 已验收
 
-## 并行推进建议
+## 并行推进建议（`v1.1.0-rc.1`：`M29`–`M33`）
 
-1. **Wave 1（`M01` 内部三仓并行）**：`agent-protocol`、`agent-llm` 与 `safe-sql` 相互正交，可同时开工验收并发布。
-2. **Wave 2A / 2B 并行**：`M01` 发版就绪后，`M02`（`agent-core`）与 `M04` 中的前端部分 `M04a`（`agent-web-core`）互不依赖，可并行开发。
-3. **Wave 2C -> Wave 3 -> Wave 4 串行收口**：`M03`（`agent-runtime`）在 `M02` 收口后落地并验证 Schema v2 迁移；随后 `M04b`（`agent-plugins`）完成安全、评测与官方 `StateReconciler` 对接；最终由 `M05` 对齐 `agent-web-demo` 并完成全生态发版收口。
+1. **Wave 1（`M29` 三仓并行）**：`agent-protocol`、`agent-llm` 与 `safe-sql` 相互正交，可并行完成 L0 协议单一源、模型目录外置与 SQL 沙箱封堵，并输出本地临时 wheel/tarball 供 Wave 2 隔离验测。
+2. **Wave 2A / 2B 并行**：`M29` 就绪后，`M30`（`agent-core` 正交重构）与 `M31b`（`agent-web-core` 韧性与控制器联动）互不依赖，可并行推进。
+3. **Wave 2C -> Wave 3 -> Wave 4 串行收口**：`M31a`（`agent-runtime` 两层收口与防泄漏/真 PG 安全）在 `M30` 后落地；随后 `M32`（`agent-plugins` 与 `agent-web-demo` 内部并行）完成分层去抽屉化与 Demo 标杆化；最终由 `M33` 完成真容器门禁、VCR、属性测试与 `R02` 复审对照 `R01` 后进入 `v1.1.0-rc.1` 发版窗口。

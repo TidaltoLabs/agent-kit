@@ -85,8 +85,10 @@ flowchart TB
 - [协作规约](AGENTS.md)：跨仓工作流、PEP 420 命名空间约束、锁步发版纪律与拓扑发布顺序
 - [演进路线图](ROADMAP.md)：`beta` / `rc` / `1.0.0` GA 演进记录、决策与里程碑总表
 - [生态架构总览](docs/ARCHITECTURE.md)：水平触发控制平面设计、与 `markdown-kit` 边界及推进路线
-- [架构规格索引](docs/architecture/README.md)：含 `A01`–`A08` 架构规格与 `C01`–`C65` 全局约束
-- [工程里程碑索引](docs/milestones/README.md)：分阶段施工、四层测试与验收门禁
+- [架构规格索引](docs/architecture/README.md)：含 `A01`–`A09` 架构规格与 `C01`–`C76` 全局约束
+- [架构决策索引](docs/decisions/README.md)：`D29`–`D36` 等核心取舍与 Breaking Cleanup ADR 留痕
+- [工程审查基线](docs/reviews/R01-v1-ga-external-architecture-audit.md)：`R01` `v1.0.0` GA 外来视角深度审计基线（73/100）及 `v1.1` 对照基准
+- [工程里程碑索引](docs/milestones/README.md)：分阶段施工、四层测试与验收门禁（`M01`–`M33`）
 - [跨包接缝契约总表](docs/SEAMS.md)：8 个子仓及 `markdown-kit` 之间的接口边界、数据流与不变量
 - [版本兼容矩阵](docs/COMPATIBILITY.md)：子仓基线、公开 PyPI/npm 清单与跨仓依赖对齐
 - [选型、冻结与迁移指南](docs/MIGRATION.md)：接入模式/`LlmRouter`/系统提示词速查表、`1.x` 兼容垫片策略与存量库实战示例

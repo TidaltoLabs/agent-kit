@@ -7,7 +7,7 @@ updated: 2026-12-19
 
 # TidaltoLabs Agent Kit 演进路线图
 
-本文档定义 `TidaltoLabs/agent-kit` 总仓从 `v1.0.0-beta.1` 到 `v1.0.0` 正式版 GA 的演进节奏、已落定架构决策、里程碑总表及跨仓并行拓扑波次。
+本文档定义 `TidaltoLabs/agent-kit` 总仓从 `v1.0.0-beta.1` 到 `v1.0.0` GA 及 **`v1.1.0-rc.1` 架构纯化与真实故障淬火周期**的演进节奏、已落定架构决策、里程碑总表及跨仓并行拓扑波次。
 
 ---
 
@@ -27,14 +27,15 @@ updated: 2026-12-19
 | **`v1.0.0-beta.10 ~ beta.12`** | **四维正交微内核（`A08`）与双宿主反哺全生态闭环（`M28` + `markdown-kit v0.7.1 ~ v0.7.3`）**：`agent-runtime` 拆出直驱 `TurnRunner`/`EventToFrameMapper`/窄端口，`agent-runtime-sqlalchemy` 根治 4 项存量表 P0 问题并补齐 `CompositeAuditStore`/`record_tool_audits_batch`，`agent-llm`/`agent-plugins`/`safe-sql` 清零双宿主私有穿透并收口 `morphdoc` 单源委托；理顺 `system_prefix_override` 与 `GuardAllow.system_prefix_append`、`AgentRuntimeApp(llm=None)` 与 `timeout_seconds` | PyPI `1.0.0b10 ~ 1.0.0b12`（全 9 包 OIDC）<br>npm `beta` tag `1.0.0-beta.10 ~ 12`（`latest` 保留 `0.5.x`） | ✅ 已验收发布（`M28`） |
 | **`v1.0.0-rc.1 ~ rc.3`** | **公开 API 面冻结与生产级收口（协同 `markdown-kit@0.7.4 ~ 0.8.1`）**：PyPI 内部依赖补齐 `<2.0` 上界、npm 三包声明 `"sideEffects": false`、`py.typed` 全齐备、4 处兼容垫片 `1.x` 静默冻结；落地 `LlmRouter` 工厂+隔离池协同及跨线程 ACM 退栈、`ToolBatchExecutor` 批落库与 `CancelledError` shield、`AsyncJobManager` 交付卡取消隔离、`deliver_final_card_reply` 净化、`BoundedTtlCache` 滑动 TTL 与热配置、三大无表微内核窄端口契约测试 | PyPI `1.0.0rc1 ~ 1.0.0rc3`（全 9 包 OIDC）<br>npm `rc` tag `1.0.0-rc.1 ~ rc.3`<br>`markdown-kit` `0.8.1` | ✅ 已验收发布 |
 | **`v1.0.0` GA** | **正式版切正发布**：三方宿主（`huanxi-menagement`、`big-data-project`、`MorphDoc`）终审签字 Go；补齐 `RemoteSseEvalRunner` 对称路径模板校验、修复 Python 3.10/3.11 测试兼容；纯稳定版三矩阵（无 `--prerelease`）全绿通过 | PyPI `1.0.0`（全 9 包 PEP 740）<br>npm `latest` `1.0.0`（全 3 包）<br>`agent-web-demo` `1.0.0` | ✅ 已正式发布 GA |
+| **`v1.1.0-rc.1`** | **架构刮骨疗毒、领域纯化、14 项 P0 清零与真实基础设施测试革命（`R01` → `A09` / `M29`–`M33` → `R02`）**：执行受控 Breaking Cleanup（清零 4 处 `1.0` 垫片、砍除 `AgentSessionService` 冗余壳与 34/29 参旧构造）；落地协议单一 JSON Schema 源、LLM 数据目录外置与 `SystemOne` 插件化、`safe-sql` 纯 SQL 原语化、`agent-core` 正交子状态 + `ExecutionProfile` + `PromptCatalog` 国际化、Runtime/WebCore 全链路泄漏与死循环清零、`agent-plugins` 分层去抽屉化，以及真 Redis(Lua)/真 PostgreSQL/真 SQL/4 协议 VCR/属性模糊测试硬门禁 | PyPI `1.1.0rc1`（全 9 包 OIDC）<br>npm `rc` tag `1.1.0-rc.1`（全 3 包）<br>`agent-web-demo` `1.1.0-rc.1` | ⏳ 已立项（`M29`–`M33`） |
 
 > 覆盖率门禁与代码规范以总仓及各子仓 [AGENTS.md](AGENTS.md) 为唯一权威标准，本路线图不重复定义数字阈值。
 
 ---
 
-## 二、已落定核心架构决策（`D01`–`D28`）
+## 二、已落定核心架构决策（`D01`–`D36`）
 
-以下决策由架构评审拍板固化，作为 [A01 真 LT 状态机架构规格](docs/architecture/A01-true-lt-state-machine.md)（`M01`–`M05`）、[A02 `v1.0.0-beta.4` 生产加固与多轮 HITL 规格](docs/architecture/A02-beta4-hardening-and-multi-round-hitl.md)（`M06`–`M09`）、[A03 `agent-llm` 多模型/多协议适配组装规格](docs/architecture/A03-llm-model-adaptation-and-assembly.md)（`M10`）、[A04 RC API 预冻结清扫规格](docs/architecture/A04-rc-api-freeze-and-legacy-purge.md)（`M12`–`M15`）、[A05 Excel/Report 工业级全链路与分布式 HITL 规格](docs/architecture/A05-excel-report-hitl-pipeline-and-streaming.md)（`M16`–`M19`）、[A06 运行时懒解析、分块重写与全仓锁步规格](docs/architecture/A06-runtime-broker-chunker-isomorphism-and-lockstep.md)（`M20`–`M23`）、[A07 运行时无表微内核与单仓多包拆分规格](docs/architecture/A07-runtime-tableless-microkernel-and-package-split.md)（`M24`–`M27`）与 [A08 运行时四维正交微内核与双宿主闭环规格](docs/architecture/A08-runtime-orthogonal-runner-and-host-closure.md)（`M28`）的上游强制输入：
+以下决策由架构评审拍板固化，作为 [A01 真 LT 状态机架构规格](docs/architecture/A01-true-lt-state-machine.md)（`M01`–`M05`）、[A02 `v1.0.0-beta.4` 生产加固与多轮 HITL 规格](docs/architecture/A02-beta4-hardening-and-multi-round-hitl.md)（`M06`–`M09`）、[A03 `agent-llm` 多模型/多协议适配组装规格](docs/architecture/A03-llm-model-adaptation-and-assembly.md)（`M10`）、[A04 RC API 预冻结清扫规格](docs/architecture/A04-rc-api-freeze-and-legacy-purge.md)（`M12`–`M15`）、[A05 Excel/Report 工业级全链路与分布式 HITL 规格](docs/architecture/A05-excel-report-hitl-pipeline-and-streaming.md)（`M16`–`M19`）、[A06 运行时懒解析、分块重写与全仓锁步规格](docs/architecture/A06-runtime-broker-chunker-isomorphism-and-lockstep.md)（`M20`–`M23`）、[A07 运行时无表微内核与单仓多包拆分规格](docs/architecture/A07-runtime-tableless-microkernel-and-package-split.md)（`M24`–`M27`）、[A08 运行时四维正交微内核与双宿主闭环规格](docs/architecture/A08-runtime-orthogonal-runner-and-host-closure.md)（`M28`）以及 **[A09 `v1.1.0` 架构纯化与真实故障淬火规格](docs/architecture/A09-v1-1-architecture-purification-and-real-fault-hardening.md)（`M29`–`M33`）** 的上游强制输入：
 
 | 编号 | 决策事项 | 拍板决定 | 放弃的备选方案 | 承担的代价与约束 |
 | --- | --- | --- | --- | --- |
@@ -66,10 +67,18 @@ updated: 2026-12-19
 | **D26** | `HitlDraftStore` 与 `MorphdocClient` 策略归属 | `HitlDraftStore`/`RedisHitlDraftStore` 下沉 `agent-runtime`；`locked_theme`/深合并下沉 `morphdoc-py` | 插件层保留重复 Lua 脚本与 300+ 行镜像封装 | `agent-plugins` 保留薄兼容并删除重复实现 |
 | **D27** | 跨生态 `markdown-kit` 版本对齐 | 直接对齐 `markdown-kit v0.7.0`（主题/分页包收敛、Mermaid 4 归 1、`/chat` 中层组合） | 停留在 `0.6.x` 碎包基线 | `agent-plugins` 依赖声明升至 `>=0.7.0,<1.0` |
 | **D28** | `agent-runtime` 四维正交微内核（`A08`） | 拆出零 Broker/零 DB 直驱执行核 `TurnRunner`（`TurnContextLoader` / `ToolResultPairingPort` / `EmptyReplyFallbackPort` / `EventToFrameMapper`），`TurnLifecycleCoordinator` 退化为 `TurnRunner + RunStreamBroker` 薄组合壳；`agent-runtime-sqlalchemy` 定位于 80% 存量表脚手架并根治多行覆写/UTC/外键漏洞 | 强制 IM/CLI 宿主背负 Broker 与 `CanonicalMessage` 双重翻译，或将 `TableMappingSpec` 做成无限参数膨胀的 ORM | `TurnRunner` 为单轮不变量唯一事实来源，`TurnLifecycleCoordinator` 保持 100% 向后兼容 |
+| **[D29](docs/decisions/D29-v1-1-breaking-cleanup-policy.md)** | `v1.1.0` 受控 Breaking Cleanup 策略 | 借鉴 Spring Boot `3.y.z` 风格，在 `v1.1.0` 彻底移除 `1.0` 遗留 4 处兼容垫片、冗余包装层与 34/29 参旧构造，并交付精确 `1.0 -> 1.1` 迁移清单 | 维持双轨兼容垫片与旧多参胶水直至 `2.0.0` | 既有 3 方宿主升 `1.1.0` 需按 `MIGRATION.md` 完成细部微调；修订原 `1.x` 垫片冻结条款 |
+| **[D30](docs/decisions/D30-protocol-single-schema-source.md)** | `agent-protocol` 单一 JSON Schema 源与去 `isEmptyDefault` | 建立 `schema/protocol-v1.schema.json` 单一事实源、消除三套手写校验与 5 处 Py/TS 漂移、移除 `isEmptyDefault` 遮蔽、BI 私有字段收敛至 `metadata` | 继续手写维护三份校验器并逐条打补丁 | 消费 `evidence_table`/`evidence_meta` 顶层 BI 私有字段的宿主改读 `metadata` |
+| **[D31](docs/decisions/D31-llm-data-catalog-and-pluggable-systemone.md)** | `agent-llm` 声明式模型目录外置与 `SystemOne` 插件化 | 将预设/能力表外置为打包 JSON 目录（支持精确 + 去日期后缀前缀匹配与热覆写）；`SystemOneAdapter` 降格为经 `WireApiRegistry` 显式注册的可插拔适配器 | 继续在 2,350 行 Python 源码内硬编码模型表与默认硬绑私有 `/v1/systemone` | 使用 `systemone` 的宿主需显式注册适配器；新增数据目录打包与校验测试 |
+| **[D32](docs/decisions/D32-safesql-purity-and-plugins-layering.md)** | `safe-sql` 纯 SQL 化与 `agent-plugins` 分层去抽屉化 | `safe-sql` 剥离 `SpaceTable` 私有字段与 BI 中文意图正则；`agent-plugins` 分层为通用控制面 vs 垂直交付、接入 `entry_points` 发现、以 Config 对象替代 34/29 参、抽象 `SqlDialectAdapter`、砍掉 228 扁平导出与空 extras | 保留数仓模型在 L0、保留 34 参构造与 Doris/StarRocks 硬编码 | 既有宿主按子模块路径导入并切换至 `AllowedTableSpec` / `ExcelExportConfig` / `ReportPipelineConfig` |
+| **[D33](docs/decisions/D33-core-substate-profile-and-i18n.md)** | `agent-core` 正交子状态、`ExecutionProfile` 与 `PromptCatalog` 国际化 | 拆清 92 字段三袋为正交子状态、`ExecutionProfile` 消除子代理 7-flag、`PromptCatalog` 收口 12 文件硬编码中文、`egress_guards` 与 BI/运维模板迁至 `agent-plugins`、7 Hook 显式 `failure_policy` | 保留 42 字段平铺 `TurnState`、7 开关子代理与内核中文硬编码 | 直接操作内核内部状态的扩展与中文出口改写导入路径需按 `1.1.0` 清单迁移 |
+| **[D34](docs/decisions/D34-runtime-two-layer-and-explicit-ports.md)** | `agent-runtime` 两层收口与显式窄端口 | 砍除 `AgentSessionService` 冗余壳与 4 处垫片，确立 `TurnRunner` + `TurnLifecycleCoordinator` 两层正交模型，消除全部 `getattr` 隐式端口探测 | 保留 4 层包装并手工同步参数与默认值 | 旧 `AgentSessionService` 宿主改用 `TurnLifecycleCoordinator` + 显式窄端口传入 `create_fastapi_router` |
+| **[D35](docs/decisions/D35-webcore-controller-cohesion-and-auth.md)** | `agent-web-core` 控制器联动与受鉴权通用请求 | `ConversationSessionController` 自动联动 `turnController`/`taskBoard` 并暴露 `resumeIfActive()`；`AgentClient` 暴露受 401 单飞刷新保护的 `request`/`requestBlob` 并修 `streamRun` 无限重连 | 维持松散手动联动，放任下游手写 350 行胶水与裸 `fetch` | 调整 `selectConversation` 自动同步与 `circuit_breaker` 失败态归约 |
+| **[D36](docs/decisions/D36-real-infra-vcr-and-property-testing.md)** | 真实基础设施、VCR 录播与对抗属性测试硬门禁 | 引入 `check:infra`（真 Redis/Lua + 真 PostgreSQL + 真 SQL 引擎容器）、4 协议脱敏 VCR 录播与 `hypothesis`/`fast-check` 属性模糊测试，拆解巨无霸测试、禁止 monkey-patch 死代码 | 停留在纯内存 Mock 单测 + 单纯覆盖率百分比放行 | 本地跑 `check:infra` 需 Docker（日常仍保留秒级 `check:fast`）；CI 耗时增加 1–2 分钟 |
 
 ---
 
-## 三、里程碑总表（`M01`–`M28` 与 `v1.0.0` GA）
+## 三、里程碑总表（`M01`–`M33` · 含 `v1.0.0` GA 与 `v1.1.0-rc.1`）
 
 | 编号 | 名称 | 目标版本 | 涉及子仓 | 依赖 | 并行批次 | 一句话目标（可演示 / 可度量） | 状态 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -101,45 +110,45 @@ updated: 2026-12-19
 | [M26](docs/milestones/M26-l2-plugins-and-eval-closure.md) | L2 插件安全/网关/IM/报告重构与 `markdown-kit 0.7.0` 对齐 | `1.0.0b9` | `agent-plugins`（含 `agent-eval`） | `M24`, `M25` | **beta.9 · Wave 3B** | 补齐双宿主公开 API、`safety` 扫 HITL、`morphdoc-py 0.7.0` 委托与围栏去重 | ✅ 已验收发布 |
 | [M27](docs/milestones/M27-demo-cross-eco-and-b9-closure.md) | Demo 真实富媒体闭环、12 包隔离共存验收与 OIDC 就绪 | `v1.0.0-beta.9` (+`markdown-kit 0.7.0`) | `agent-web-demo`<br>`agent-kit` | `M25`, `M26` | **beta.9 · Wave 4** | 重写 Demo 富媒体渲染、完成 12 包 PEP 420 共存验收并交付新包 OIDC 配置清单 | ✅ 已验收发布 |
 | **M28** | 四维正交微内核（`A08`）与双宿主反哺闭环 | `v1.0.0-beta.10` (+`markdown-kit 0.7.1`) | 全 8 仓 | `M27` | **beta.10 · Wave 0–5** | 拆出直驱 `TurnRunner`、根治 `sqlalchemy` 四漏洞、清零双宿主私有穿透、收口 `pdf` 单源委托与 `markdown-kit 0.7.1` 安全/主题闭环 | ✅ 已验收发布 |
+| [M29](docs/milestones/M29-l0-schema-llm-sql-purify.md) | L0 协议单一源、模型目录外置与 SQL 沙箱封堵 | `1.1.0rc1`<br>`1.1.0-rc.1` | `agent-protocol`<br>`agent-llm`<br>`safe-sql` | `v1.0.0` GA (`R01`/`A09`) | **1.1 · Wave 1**（三仓并行） | 落地 `protocol-v1.schema.json` 清零 5 漂移与 `isEmptyDefault`；外置模型数据目录并修 `or True`/32K 塌陷/Responses/Anthropic/连接池竞态与 `SystemOne` 插件化；封堵 `safe-sql` 3 处绕过+注入并剥离 BI 意图与数仓私有字段 | ⏳ 待开工 |
+| [M30](docs/milestones/M30-core-state-profile-i18n.md) | `agent-core` 正交重构、去开关汤国际化与 P0 清零 | `1.1.0rc1` | `agent-core` | `M29` | **1.1 · Wave 2A**（与 `M31b` 并行） | 收敛 92 字段三袋为正交子状态、`ExecutionProfile` 消除 7-flag、`PromptCatalog` 国际化并迁出 `egress_guards`/BI 模板；清零 `plain_text()`、作用域熔断、高风险审批裸奔、`-0` 切片、配对幂等、并发批早退与子代理漏账 | ⏳ 待开工 |
+| [M31](docs/milestones/M31-runtime-webcore-resilience.md) | 运行时两层收口/防泄漏/真 PG 安全与无头前端 DX 闭环 | `1.1.0rc1`<br>`1.1.0-rc.1` | `agent-runtime`（3 包）<br>`agent-web-core`（2 包） | `M31a`←`M29`,`M30`<br>`M31b`←`M29` | **1.1 · Wave 2B/2C** | 砍除 `AgentSessionService` 与 4 垫片、修 SSE `aclosing`/双删/`xread` 空转/跨 Worker 取消/PG SAVEPOINT/FastAPI 权限；修 `streamRun` 无限重连/子代理碰撞/幽灵轮询/`maxRevisions=0` 并实现 Session 自动联动与通用鉴权请求 | ⏳ 待开工 |
+| [M32](docs/milestones/M32-plugins-layering-and-demo.md) | 插件分层去抽屉化、安全/Excel 根治与 Demo 标杆化 | `1.1.0rc1`<br>`1.1.0-rc.1` | `agent-plugins`（2 包）<br>`agent-web-demo` | `M29`–`M31` | **1.1 · Wave 3** | 插件分层+`entry_points`+Config 对象消 34/29 参+`SqlDialectAdapter`；根治 Safety/Gateway 策略反转、Excel `ORDER BY`/全表扫/公式注入、HITL 脱敏与 `max_revisions`、Report 单趟管线与 `agent-eval` P95；Demo 真 Blob PDF/安全净化/多轮历史闭环 | ⏳ 待开工 |
+| [M33](docs/milestones/M33-real-infra-r02-and-rc1.md) | 真实基础设施测试革命、`R02` 复审对照与 `v1.1.0-rc.1` 收口 | `v1.1.0-rc.1` | 全 8 仓 + `agent-kit` | `M29`–`M32` | **1.1 · Wave 4** | 落地 `check:infra`（真 Redis/Lua + 真 PostgreSQL + 真 SQL 引擎）、4 协议 VCR 录播、`hypothesis`/`fast-check` 对抗属性测试与巨无霸测试拆解；产出 `docs/reviews/R02` 对照 `R01` 量化达标后推进 `v1.1.0-rc.1` 拓扑发版 | ⏳ 待开工 |
 
 ---
 
-## 四、跨仓拓扑与可并行批次
+## 四、跨仓拓扑与可并行批次（`v1.1.0-rc.1`：`M29`–`M33`）
 
 ```mermaid
 flowchart LR
-    subgraph W1["Wave 1 · L0 基座（可并行推进）"]
-        M01P["M01a: agent-protocol"]
-        M01L["M01b: agent-llm"]
-        M01S["M01c: safe-sql (1.0.0b2)"]
+    subgraph W1["Wave 1 · M29 (L0 三仓并行纯化)"]
+        M29P["M29a: agent-protocol<br/>单一 Schema 源 + 5 漂移清零"]
+        M29L["M29b: agent-llm<br/>外置目录 + SystemOne 插件化 + P0 清零"]
+        M29S["M29c: safe-sql<br/>3 绕过封堵 + 去 BI 化"]
     end
 
-    subgraph W2["Wave 2 · L1 核心与无头前端"]
-        M02["M02: agent-core (真 LT 内核)"]
-        M04W["M04a: agent-web-core (可与 M02 并行)"]
-        M03["M03: agent-runtime (依赖 M02)"]
+    subgraph W2["Wave 2 · M30 & M31 (L1 核心与前端并行)"]
+        M30["M30: agent-core<br/>正交子状态 + ExecutionProfile + PromptCatalog"]
+        M31W["M31b: agent-web-core<br/>streamRun 容错 + 控制器联动 (与 M30 并行)"]
+        M31R["M31a: agent-runtime<br/>两层收口 + 清泄漏/双删/PG SAVEPOINT (依赖 M30)"]
     end
 
-    subgraph W3["Wave 3 · L2 官方插件生态"]
-        M04P["M04b: agent-plugins"]
+    subgraph W3["Wave 3 · M32 (L2 插件分层与 Demo 标杆)"]
+        M32P["M32a: agent-plugins + agent-eval<br/>分层去抽屉 + Config 对象 + 策略对齐"]
+        M32D["M32b: agent-web-demo<br/>真 Blob PDF + 多轮渲染 + 删 40% 胶水"]
     end
 
-    subgraph W4["Wave 4 · 样板与总仓发版收口"]
-        M05["M05: agent-web-demo & agent-kit beta.2"]
+    subgraph W4["Wave 4 · M33 (真基础设施淬火与 R02 验收)"]
+        M33["M33: Redis/PG/SQL 容器 + VCR + 属性测试<br/>R02 对照 R01 打分 -> v1.1.0-rc.1"]
     end
 
-    M01P --> M02
-    M01L --> M02
-    M01P --> M04W
-    M01P --> M03
-    M02 --> M03
-    M01S --> M04P
-    M01L --> M04P
-    M02 --> M04P
-    M03 --> M04P
-    M03 --> M05
-    M04W --> M05
-    M04P --> M05
+    M29P & M29L --> M30
+    M29P --> M31W
+    M29P & M30 --> M31R
+    M29S & M30 & M31R --> M32P
+    M31W --> M32D
+    M32P & M32D --> M33
 ```
 
 > 发版操作顺序与 PyPI/npm OIDC 校验细则严格遵循 [协同发版手册](docs/RELEASING.md)。
