@@ -101,4 +101,10 @@ flowchart LR
 
 - **当前候选版本基线 `v1.1.0-rc.1`（协同 `markdown-kit@0.8.x`）**：全 8 仓 / 12 公开包（9 PyPI `1.1.0rc1` + 3 npm `1.1.0-rc.1`）严格锁步统一版本号，全仓内部依赖锁定 `>=1.1.0rc1,<2.0` / `^1.1.0-rc.1`，`R02` 复审 `88/100` 且 `R01` 14 项 P0 缺陷 100% 清零（详情见 [R02](reviews/R02-v1-1-post-refactor-reaudit.md)、[COMPATIBILITY.md](COMPATIBILITY.md) 与 [MIGRATION.md](MIGRATION.md)）。
 - **受控 Breaking Cleanup（`D29`）**：原 `v1.0` 的 4 处兼容垫片（`agent_runtime.sqlalchemy`、`agent_runtime.fastapi`、`agent_plugins.eval`、`agent_plugins.hitl_confirm` 草案转发）已于 `v1.1.0-rc.1` 彻底移除，宿主须按 [MIGRATION.md](MIGRATION.md) 切换至规范导入路径。
-- **单一 Schema 契约门禁**：`agent-protocol` 以 `schema/protocol-v1.schema.json`（`v1.1.0`）为唯一事实源，总仓 `pnpm run contract` 67/67 夹具 + 双向往返全通（零 `isEmptyDefault`），且新增 `pnpm run check:infra` 真 Redis 7 + 真 PostgreSQL 16 容器门禁。
+- **单一 Schema 契约与真跨仓 E2E 门禁**：`agent-protocol` 以 `schema/protocol-v1.schema.json`（`v1.1.0`）为唯一事实源，总仓 `pnpm run contract` **73/73** 夹具 + 严格 Schema/归约自检 + 双向往返全通；新增 `pnpm run check:infra`（真 Redis 7 + 真 PostgreSQL 16 容器门禁）与 **`pnpm run test:e2e`**（**12/12** 零 `mockFetch` 真跨仓端到端测试，`scripts/check.mjs --e2e`）。
+- **方案 B（`M34`–`M37` / `R04`）关键接缝加固**：
+  - `StartTurnBody`/`CreateConversationBody`/`UpdateConversationBody` 拒绝保留键（HTTP 422），`ctx.system_prefix_override` 走受信任字段；
+  - `GET /tasks/{task_uid}/artifact/download` 与 `GET /artifacts/{artifact_uid}` 双挂载，SSE 缺运行返 **404**、Redis 裁剪/空流缺口返 **410**，`RedisStreamBroker` 默认 `auto_fallback=False`（Fail-Closed）；
+  - 会话消息查询支持 `beforeSeq`/`afterSeq`/`limit`（默认最新页倒序取回反转 `ASC`），无表模式 `features.conversations: false` 且控制器全方法守卫零 404；
+  - `KeyPrefixBucketChunkStrategy` 默认走 collation 安全 `SUBSTR`，无二进制 `COLLATE` 方言（MySQL/StarRocks/Doris）即使显式 `range` 亦强制回退；
+  - `ChartArtifactView` 对齐 `markdown-echarts-py`（`height: string | number | null`、`aspectRatio: number | string | null`、`echartsTheme`），`to_protocol_chart()` 完整保留并提升 Mermaid `option.code -> diagramCode`。

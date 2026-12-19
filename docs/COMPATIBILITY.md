@@ -1,8 +1,8 @@
 # 版本兼容矩阵
 
-最后更新：2026-12-19
+最后更新：2026-12-20
 
-本文档记录 `agent-kit` 各子仓库的演进基线、公开 PyPI / npm 包清单（含 **`v1.1.0-rc.1` 架构纯化与真实故障淬火本地就绪候选基线** 及协同 `markdown-kit@0.8.x`）及跨仓依赖对齐状态。跨包接缝契约总表见 [跨包接缝契约总表](SEAMS.md)，`v1.0.0 -> v1.1.0` 破坏性变更迁移清单见 [迁移指南](MIGRATION.md)，独立复审对照见 [R02](reviews/R02-v1-1-post-refactor-reaudit.md)。
+本文档记录 `agent-kit` 各子仓库的演进基线、公开 PyPI / npm 包清单（含 **`v1.1.0-rc.1` 架构纯化 + 方案 B 红队深度清零本地就绪候选基线** 及协同 `markdown-kit@0.8.x`）及跨仓依赖对齐状态。跨包接缝契约总表见 [跨包接缝契约总表](SEAMS.md)，`v1.0.0 -> v1.1.0` 破坏性变更迁移清单见 [迁移指南](MIGRATION.md)，红队终审见 [R04](reviews/R04-v1-1-redteam-reverification.md)（对照 [R01](reviews/R01-v1-ga-external-architecture-audit.md) / [R02](reviews/R02-v1-1-post-refactor-reaudit.md) / [R03](reviews/R03-v1-1-redteam-contract-and-seam-audit.md)）。
 
 ## 一、子仓库收口矩阵（`v1.1.0-rc.1` 本地就绪，待发版口令）
 
@@ -10,14 +10,14 @@
 
 | 子仓库 | 层级 | 运行时 | 候选版本 | 本地 Commit | 主要收口内容 |
 | --- | --- | --- | --- | --- | --- |
-| `agent-protocol` | L0 | Python + Node | `1.1.0rc1` / `1.1.0-rc.1` | `94fe590` | 单一 JSON Schema 源 `v1.1.0`、清零 5 漂移与 `isEmptyDefault`、BI 字段入 `metadata`、`schema_sync.test.ts` `import.meta.url` |
-| `agent-llm` | L0 | Python | `1.1.0rc1` | `08c730e` | JSON 数据目录外置、`SystemOne` 插件化、P0-9/10 清零、4 协议 10 份 VCR 夹具、`ROUTER_CLOSED` 四端短路与孤儿分片排序归并 |
-| `safe-sql` | L0 | Python | `1.1.0rc1` | `5339ae9` | 零强依赖、去 BI/`SpaceTable`、P0-11 封堵、真 SQLite3/DuckDB/PG16 三引擎与属性模糊测试 |
-| `agent-core` | L1 | Python | `1.1.0rc1` | `df4929d` | 92→71 字段、`ExecutionProfile`、`PromptCatalog`、`__all__` 184→74、迁出 `egress_guards`、P0-1/2/3 清零、`mypy src tests` 0 错误 |
-| `agent-runtime` | L1 | Python | `1.1.0rc1`（3 包） | `c291d2f` | 砍除 `AgentSessionService`/垫片、两层收口、P0-4~7 清零、真 Redis 7 + 真 PG 16 全绿、`jsonb_typeof` 变体解包、裸 `.wait()` 归零 |
-| `agent-web-core` | L1 | Node / TS | `1.1.0-rc.1`（2 包） | `ce92eba` | P0-8 清零、控制器自动联动、`request`/`requestBlob` 401 单飞刷新、`circuit_breaker` 对齐、0 `>200 LOC` 用例块 |
-| `agent-plugins` | L2 | Python | `1.1.0rc1`（2 包） | `3e64514` | 9 `entry_points`、零空 extras、19 符号 `__init__`、Config 对象、`P0-12/13/14` 清零、`_sanitize.py` 独立零依赖、真 Redis 7 + 真 PG 16 全绿 |
-| `agent-web-demo` | Demo | Node / Vue 3 | `1.1.0-rc.1`（`private`） | `19aa0e8` | `useAgentWorkbench.ts` 瘦身至 198 行（-43.4%）、确定性 fail-closed `htmlSanitizer.ts`、真 Blob 下载、多轮历史与远端错误态闭环 |
+| `agent-protocol` | L0 | Python + Node | `1.1.0rc1` / `1.1.0-rc.1` | `fd5a1fa` | 19 联判别联合 + `readonly`、`HitlFormField.metadata`/`reasoningTokens`/`signature`、`circuit_breaker` 终态单调性、`SseEventFrame.model_validate` 线缆校验、组合 Schema 严格化 |
+| `agent-llm` | L0 | Python | `1.1.0rc1` | `5c21cde` | 拆 `router.py`/`assembly.py`/`capabilities.py`、4 家 adapter 下沉、`WireApiRegistry` 克隆隔离、流式 `ChatStreamChunk.model`/`api`、Shared Azure helper、网关怪癖 VCR |
+| `safe-sql` | L0 | Python | `1.1.0rc1` | `7e7cf56` | 下沉零依赖 `lexer.py`（`iter_sql_tokens`/`SqlToken.closed`/`dialect_lex_flags`）、拆 `ast_guard.py`、MySQL 系统变量拦截与重复表别名 fail-closed |
+| `agent-core` | L1 | Python | `1.1.0rc1` | `8fcc8d3` | 删 `PromptCatalog(Protocol)` 空壳、Thinking 签名/`reasoningTokens` 透传、防保留键劫持、`FrozenDict`/`FrozenList`、三方合并防环、窗口就近配对、多前导 `system` 自愈、审批 `cancel`/`revise` 防重弹、`extra_events` falsy 修复 |
+| `agent-runtime` | L1 | Python | `1.1.0rc1`（3 包） | `586b852` | 闭合 `P0-A/D/E/F/G`、`id_codec`/`status_to_db` 全打通、`BoundSessionProvider` 防死锁、`RedisStreamBroker` 缺口 410 与默认 `auto_fallback=False`、`LocalFsArtifactStore` `flock` + `weakref.finalize`、PG 服务端时间 Fencing、`to_protocol_chart` 透传 |
+| `agent-web-core` | L1 | Node / TS | `1.1.0-rc.1`（2 包） | `fd09757` | 修复 `revise` 422 与递归/大小写脱敏对称、19 联判别联合 + `mergeCitations`、`seq-store.ts` 单 key 重写、拆 `client`/`turn-reducer`/`conversation-session`、`ChartArtifactView` 对齐、无表模式零 404、`TaskBoard`/`batchFrames` 修复 |
+| `agent-plugins` | L2 | Python | `1.1.0rc1`（2 包） | `82896f9` | 复用 `safe-sql` 词法与 `dialect_lex_flags`、7 空壳 Dialect 数据驱动化、对齐 `markdown-kit`、`KeyPrefixBucket` 默认 collation 安全 `SUBSTR`、`_draft_locks` 全覆盖防复活与丢单 |
+| `agent-web-demo` | Demo | Node / Vue 3 | `1.1.0-rc.1`（`private`） | `bb78375` | `htmlSanitizer.ts` 854→110 LOC、修复 `revise` 422 与 `mockFetch` 误判、对齐 `/artifacts/{uid}` 与 404 优雅降级、`getChartTheme` 优先顶层 `echartsTheme`、无表模式门控 |
 
 ## 二、公开 PyPI 包清单（共 9 个 `agent-kit` 包，PEP 420 `tidaltolabs.*`）
 
@@ -48,11 +48,10 @@
 ## 四、`v1.1.0-rc.1` 本地全量验测摘要
 
 - `node scripts/version-matrix.mjs --strict`：**0 漂移**，全 12 包锁步 `1.1.0rc1` / `1.1.0-rc.1`。
-- `node scripts/contract-check.mjs`：Schema `v1.1.0` + **67/67** 黄金夹具 + `TS->Py` / `Py->TS` 双向往返全一致（零 `isEmptyDefault`）。
-- `node scripts/check.mjs --fast --no-sync`（分批全量覆盖）：全 6 Python 仓与 3 Node 工程全部通过。
-- `node scripts/check.mjs --infra --no-sync`（真 Redis 7 + 真 PostgreSQL 16 Docker 容器）：`safe-sql` **5 passed**、`agent-runtime` **1 passed**、`agent-runtime-sqlalchemy` **4 passed**、`agent-plugins` **3 passed**（合计 **13 passed in 2.5s**）。
-- **12 包纯隔离共存烟雾**：全新 Python 3.12 venv 安装全部 9 个 `1.1.0rc1` wheel（`ECO_9_WHEELS_PEP420_COEXIST_OK 9 74`，PEP 420 `tidaltolabs.__file__ is None`、`discover_plugins()` 返回 9 插件、`AgentSessionService` 已移除）；`agent-eval` 与 `agent-plugins[pdf]` 独立 venv 均实测零 `agent-runtime` 反向依赖；3 个 Node 仓零 `file:/tmp` 残留。
-- **独立复审 `R02`**：全 3 路 `PASS`（0 P0 / 0 P1），综合评分 **88 / 100**（较 `R01` `73 / 100` 提升 **+15 分**）。
+- `node scripts/contract-check.mjs`：Schema `v1.1.0` + **73/73** 黄金夹具 + 5 项严格 Schema / 归约语义一致性 + `TS->Py` / `Py->TS` 双向往返全一致。
+- `pnpm run test:e2e`（`scripts/test-e2e.mjs` + `scripts/e2e/server.py`，零 `mockFetch`）：**12/12 PASS**（含 wheel 新鲜度检测，`scripts/check.mjs --e2e` 已接入）。
+- `node scripts/check.mjs --infra --no-sync`（真 Redis 7 + 真 PostgreSQL 16 Docker 容器）：`safe-sql` **5 passed**、`agent-runtime` **8 passed**（含空流缺口 410、整型 `id_codec`、PG 服务端时间 Fencing）、`agent-plugins` **3 passed**（合计 **16 passed**）。
+- **独立红队终审 `R04-Final`**：0 项 P0（`Lane 1` `8.5` / `Lane 2` `8.7` / `Lane 3` `8.9` / `Lane 4` `8.7` & `8.5`；盲审 `~87/100`，顺手清零最后 6 项小 P1 后稳过 **`~89 / 100`**，较 `R03` `66/100` 净提升 **+21+**）。
 
 ## 五、已移除过渡兼容垫片（`D29`）
 

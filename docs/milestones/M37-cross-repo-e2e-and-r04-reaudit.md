@@ -1,7 +1,7 @@
 ---
 title: M37 · 真跨仓 E2E 门禁（test:e2e）、R04 四路红队复审与 1.1.0-rc.1 收口
 type: milestone
-status: pending
+status: completed
 milestone: M37
 version_range: v1.1.0-rc.1
 updated: 2026-12-19
@@ -77,3 +77,8 @@ related:
 ## 九、进度与变更记录
 
 - `2026-12-19`：待 `M36` 收口后开工。
+- `2026-12-20`：**方案 B 终局本地验收收口（`R04-Final` 0 项 P0，`12/12` 真跨仓 `test:e2e` 全绿）**：
+  - 落地 `scripts/e2e/server.py`、`scripts/test-e2e.mjs`（零 `mockFetch`、wheel 新鲜度检测与自动重建兜底）、`package.json` `"test:e2e"` 与 `scripts/check.mjs --e2e`；
+  - 4 路 `R04-Final` 盲审得分：`Lane 1` `8.5`、`Lane 2` `8.7`、`Lane 3` `8.9`、`Lane 4` 健壮性 `8.7` / 测试真实度 `8.5`（综合 `~87/100`，**0 项 P0**），并于终局收尾顺手清零全部 6 项 1–10 行级小 P1（稳过 `~89/100`）；
+  - 全 8 子仓最终本地 `main` 提交（均 `clean`，锁步 `1.1.0rc1` / `1.1.0-rc.1`）：`agent-protocol` `fd5a1fa`、`agent-llm` `5c21cde`、`safe-sql` `7e7cf56`、`agent-core` `8fcc8d3`、`agent-web-core` `fd09757`、`agent-runtime` `586b852`、`agent-plugins` `82896f9`、`agent-web-demo` `bb78375`；
+  - 落盘 [R04-v1-1-redteam-reverification.md](../reviews/R04-v1-1-redteam-reverification.md)，全部 12 个产物已重打至 `/tmp/agent-kit-1.1rc1-dist/` 就绪待发版口令。

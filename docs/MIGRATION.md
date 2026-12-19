@@ -28,7 +28,7 @@
 ### 3. 系统提示词优先级与扩展顺序
 
 1. **`TurnSpec.system_prompt_override`**：最高优先级（硬锁定覆盖）。
-2. **`ctx.metadata["system_prefix_override"]`**：次高优先级（允许 `PreTurnGuardHook` 在轮前增量改写）。
+2. **`ctx.system_prefix_override`（受信任字段）**：次高优先级（自方案 B `M35a`/`M36a` 起，`metadata["system_prefix_override"]` 与 `guard_system_prefix_append` 已被视为保留键并在 HTTP 入口拒收 422 / 内核剥离，须经 `on_context_created` 直接写入受信任字段 `ctx.system_prefix_override`）。
 3. **`ModeSpec.system_prompt`**（含 `resolve_system_prompt(ctx)`）：默认模式基础提示词。
 4. **`GuardAllow.system_prefix_append`**：在确定前 3 项基准前缀后，由内核统一执行结构化后置拼接（跨轮复用同一 `AgentContext` 时 `ingress_route` 会在 `run_pre_turn_guards=True` 下自动清理上一轮残留）。
 

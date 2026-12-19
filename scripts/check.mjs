@@ -13,6 +13,7 @@ if (args.includes("--help") || args.includes("-h")) {
 
 选项:
   --fast                       快速模式：Python 仅跑 mypy + pytest，Node 仅跑 typecheck + test
+  --e2e                        追加运行真跨仓端到端测试（node scripts/test-e2e.mjs）
   --infra                      基础设施集成模式：仅运行包含 @pytest.mark.infra 的真实容器测试
   --no-sync                    Python 命令附加 --no-sync（本地未发版联调时防 PyPI 旧版覆写 .venv）
   --docker                     配合 --infra 自动启停 docker-compose.test.yml（未显式传 URL 时启用）
@@ -27,6 +28,7 @@ if (args.includes("--help") || args.includes("-h")) {
 }
 
 const fastMode = args.includes("--fast");
+const e2eMode = args.includes("--e2e");
 const infraMode = args.includes("--infra");
 const noSyncMode = args.includes("--no-sync");
 const dockerMode = args.includes("--docker");
@@ -297,6 +299,22 @@ try {
     if (!ok && !continueOnError) {
       break;
     }
+  }
+
+  const prevFailed = summary.some((s) => s.status.startsWith("失败"));
+  if (e2eMode && (!prevFailed || continueOnError)) {
+    const startedAt = Date.now();
+    const rootDir = path.resolve(import.meta.dirname, "..");
+    console.log("\n=== [E2E · dual] test-e2e.mjs ===");
+    const ok = runCmd(rootDir, process.execPath, ["scripts/test-e2e.mjs"], "node");
+    const seconds = `${((Date.now() - startedAt) / 1000).toFixed(1)}s`;
+    summary.push({
+      name: "test-e2e",
+      layer: "E2E",
+      runtime: "dual",
+      status: ok ? "通过" : "失败(E2E)",
+      seconds
+    });
   }
 } finally {
   if (dockerStarted) {

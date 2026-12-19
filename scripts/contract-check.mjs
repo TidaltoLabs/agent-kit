@@ -125,11 +125,45 @@ function assertFiniteJson(val) {
   return false;
 }
 
-function isNullableSchema(node) {
-  if (Array.isArray(node.type)) return node.type.includes("null");
-  if (node.type === "null") return true;
-  if (Array.isArray(node.anyOf)) return node.anyOf.some((b) => b.type === "null");
-  return !node.type && !node.$ref && !node.enum && !node.anyOf;
+function isNullableSchema(schema, node, seenRefs = new Set()) {
+  if (node.$ref) {
+    const refName = node.$ref.slice("#/$defs/".length);
+    if (seenRefs.has(refName)) return false;
+    const target = schema.$defs?.[refName];
+    if (!target) return false;
+    const nextSeen = new Set(seenRefs);
+    nextSeen.add(refName);
+    if (!isNullableSchema(schema, target, nextSeen)) return false;
+  }
+  if (node.type !== undefined) {
+    if (Array.isArray(node.type)) {
+      if (!node.type.includes("null")) return false;
+    } else if (node.type !== "null") {
+      return false;
+    }
+  }
+  if (Array.isArray(node.enum) && !node.enum.includes(null)) return false;
+  if (Array.isArray(node.anyOf) && !node.anyOf.some((b) => isNullableSchema(schema, b, seenRefs))) {
+    return false;
+  }
+  if (
+    Array.isArray(node.oneOf) &&
+    node.oneOf.filter((b) => isNullableSchema(schema, b, seenRefs)).length !== 1
+  ) {
+    return false;
+  }
+  if (Array.isArray(node.allOf) && !node.allOf.every((b) => isNullableSchema(schema, b, seenRefs))) {
+    return false;
+  }
+  if (
+    node.properties ||
+    node.additionalProperties !== undefined ||
+    node.items ||
+    (Array.isArray(node.required) && node.required.length > 0)
+  ) {
+    return false;
+  }
+  return true;
 }
 
 /**
@@ -143,20 +177,22 @@ function isNullableSchema(node) {
  */
 function matchesSchemaNode(schema, node, value, isoRe) {
   const defs = schema.$defs;
+  // 依次校验全部同级关键字（$ref / allOf / oneOf / anyOf / enum / type / object），不提前 return 跳过同级约束
   if (node.$ref) {
     const refName = node.$ref.slice("#/$defs/".length);
     const target = defs[refName];
     if (!target) return false;
-    if (target["x-calendarDateTime"]) return isValidIsoCalendarDateTime(value, isoRe);
-    if (target.type === "object" && (target.properties || target.additionalProperties !== undefined)) {
-      return matchesSchemaObject(schema, target, value, isoRe);
-    }
-    if (Array.isArray(target.enum)) {
+    if (target["x-calendarDateTime"]) {
+      if (!isValidIsoCalendarDateTime(value, isoRe)) return false;
+    } else if (target.type === "object" && (target.properties || target.additionalProperties !== undefined)) {
+      if (!matchesSchemaObject(schema, target, value, isoRe)) return false;
+    } else if (Array.isArray(target.enum)) {
       if (typeof value !== "string") return false;
       const normalized = target["x-caseInsensitive"] ? value.trim().toLowerCase() : value;
-      return target.enum.includes(normalized);
+      if (!target.enum.includes(normalized)) return false;
+    } else if (!matchesSchemaNode(schema, target, value, isoRe)) {
+      return false;
     }
-    return matchesSchemaNode(schema, target, value, isoRe);
   }
   if (Array.isArray(node.allOf)) {
     if (!node.allOf.every((branch) => matchesSchemaNode(schema, branch, value, isoRe))) {
@@ -173,17 +209,23 @@ function matchesSchemaNode(schema, node, value, isoRe) {
     if (matchedCount !== 1) return false;
   }
   if (Array.isArray(node.anyOf)) {
-    return node.anyOf.some((branch) =>
+    const anyMatched = node.anyOf.some((branch) =>
       branch.type === "null" ? value === null : matchesSchemaNode(schema, branch, value, isoRe)
     );
+    if (!anyMatched) return false;
   }
   if (Array.isArray(node.enum)) {
-    return typeof value === "string" && node.enum.includes(value);
+    if (value === null ? !node.enum.includes(null) : typeof value !== "string" || !node.enum.includes(value)) {
+      return false;
+    }
   }
   const types = node.type === undefined ? null : Array.isArray(node.type) ? node.type : [node.type];
   if (!types) {
-    if (node.properties || node.additionalProperties !== undefined) {
-      return isPlainObject(value) && matchesSchemaObject(schema, node, value, isoRe);
+    if (node.properties || node.additionalProperties !== undefined || Array.isArray(node.required)) {
+      if (isPlainObject(value)) {
+        return matchesSchemaObject(schema, node, value, isoRe, false);
+      }
+      return !node.properties && node.additionalProperties === undefined ? assertFiniteJson(value) : false;
     }
     return assertFiniteJson(value);
   }
@@ -201,7 +243,7 @@ function matchesSchemaNode(schema, node, value, isoRe) {
     if (t === "boolean" && typeof value === "boolean") return true;
     if (t === "object" && isPlainObject(value)) {
       return node.properties || node.additionalProperties !== undefined
-        ? matchesSchemaObject(schema, node, value, isoRe)
+        ? matchesSchemaObject(schema, node, value, isoRe, false)
         : assertFiniteJson(value);
     }
     if (t === "array" && Array.isArray(value)) {
@@ -211,8 +253,27 @@ function matchesSchemaNode(schema, node, value, isoRe) {
   return false;
 }
 
-function matchesSchemaObject(schema, objSchema, raw, isoRe) {
+function matchesSchemaObject(schema, objSchema, raw, isoRe, checkComposites = true) {
   if (!isPlainObject(raw)) return false;
+  if (checkComposites) {
+    if (Array.isArray(objSchema.allOf)) {
+      if (!objSchema.allOf.every((branch) => matchesSchemaNode(schema, branch, raw, isoRe))) {
+        return false;
+      }
+    }
+    if (Array.isArray(objSchema.oneOf)) {
+      let matchedCount = 0;
+      for (const branch of objSchema.oneOf) {
+        if (matchesSchemaNode(schema, branch, raw, isoRe)) matchedCount += 1;
+      }
+      if (matchedCount !== 1) return false;
+    }
+    if (Array.isArray(objSchema.anyOf)) {
+      if (!objSchema.anyOf.some((branch) => matchesSchemaNode(schema, branch, raw, isoRe))) {
+        return false;
+      }
+    }
+  }
   const props = objSchema.properties ?? {};
   for (const key of Object.keys(props)) {
     const snake = camelToSnake(key);
@@ -235,7 +296,7 @@ function matchesSchemaObject(schema, objSchema, raw, isoRe) {
     if (!Object.hasOwn(raw, key) || raw[key] === undefined) continue;
     const val = raw[key];
     if (val === null) {
-      if (!isNullableSchema(propSchema)) return false;
+      if (!isNullableSchema(schema, propSchema)) return false;
       continue;
     }
     if (!matchesSchemaNode(schema, propSchema, val, isoRe)) return false;
@@ -666,6 +727,86 @@ const allOfSchema = {
 const allOfOk =
   matchesSchemaNode(strictSchemaRoot, allOfSchema, { a: 1, b: "x" }, isoDateTimeRe) &&
   !matchesSchemaNode(strictSchemaRoot, allOfSchema, { a: 1 }, isoDateTimeRe);
+// 组合 Schema 语义：isNullableSchema 支持 oneOf/allOf；$ref/anyOf 不跳过同级约束；matchesSchemaObject 支持同级组合
+const nullableCompositeOk =
+  isNullableSchema(strictSchemaRoot, { oneOf: [{ type: "string" }, { type: "null" }] }) &&
+  !isNullableSchema(strictSchemaRoot, { oneOf: [{ type: "null" }, { type: "null" }] }) &&
+  isNullableSchema(strictSchemaRoot, { allOf: [{ type: ["string", "null"] }, { type: ["integer", "null"] }] }) &&
+  !isNullableSchema(strictSchemaRoot, { allOf: [{ type: ["string", "null"] }, { type: "string" }] });
+const siblingRefOk =
+  matchesSchemaNode(
+    {
+      ...strictSchemaRoot,
+      $defs: {
+        ...strictSchemaRoot.$defs,
+        LooseBaseObj: { type: "object", properties: { name: { type: "string" } } }
+      }
+    },
+    { $ref: "#/$defs/LooseBaseObj", required: ["name"] },
+    { name: "ok" },
+    isoDateTimeRe
+  ) &&
+  !matchesSchemaNode(
+    {
+      ...strictSchemaRoot,
+      $defs: {
+        ...strictSchemaRoot.$defs,
+        LooseBaseObj: { type: "object", properties: { name: { type: "string" } } }
+      }
+    },
+    { $ref: "#/$defs/LooseBaseObj", required: ["name"] },
+    {},
+    isoDateTimeRe
+  );
+const siblingAnyOfOk =
+  matchesSchemaNode(
+    strictSchemaRoot,
+    {
+      anyOf: [{ type: "object", properties: { a: { type: "string" } } }, { type: "null" }],
+      required: ["a"]
+    },
+    { a: "ok" },
+    isoDateTimeRe
+  ) &&
+  !matchesSchemaNode(
+    strictSchemaRoot,
+    {
+      anyOf: [{ type: "object", properties: { a: { type: "string" } } }, { type: "null" }],
+      required: ["a"]
+    },
+    {},
+    isoDateTimeRe
+  );
+const objCompositesOk =
+  matchesSchemaObject(
+    strictSchemaRoot,
+    {
+      type: "object",
+      allOf: [{ required: ["a"] }, { required: ["b"] }],
+      oneOf: [{ properties: { c: { type: "integer" } }, required: ["c"] }, { properties: { d: { type: "string" } }, required: ["d"] }],
+      anyOf: [{ properties: { e: { type: "boolean" } }, required: ["e"] }, { properties: { f: { type: "string" } }, required: ["f"] }],
+      properties: {
+        a: { type: "string" },
+        b: { type: "integer" },
+        c: { type: "integer" },
+        d: { type: "string" },
+        e: { type: "boolean" },
+        f: { type: "string" }
+      }
+    },
+    { a: "x", b: 1, c: 2, e: true },
+    isoDateTimeRe
+  ) &&
+  !matchesSchemaObject(
+    strictSchemaRoot,
+    {
+      type: "object",
+      allOf: [{ required: ["a"] }, { required: ["b"] }],
+      properties: { a: { type: "string" }, b: { type: "integer" } }
+    },
+    { a: "x" },
+    isoDateTimeRe
+  );
 const schemaStrictSelfTestOk =
   strictRefOk &&
   strictRefRejectExtra &&
@@ -673,7 +814,11 @@ const schemaStrictSelfTestOk =
   strictMapOnlyRejectBad &&
   oneOfOk &&
   oneOfRejectAmbiguous &&
-  allOfOk;
+  allOfOk &&
+  nullableCompositeOk &&
+  siblingRefOk &&
+  siblingAnyOfOk &&
+  objCompositesOk;
 if (!schemaStrictSelfTestOk) {
   console.error("\nmatchesSchemaObject/matchesSchemaNode 严格校验自检失败！", {
     strictRefOk,
@@ -682,7 +827,11 @@ if (!schemaStrictSelfTestOk) {
     strictMapOnlyRejectBad,
     oneOfOk,
     oneOfRejectAmbiguous,
-    allOfOk
+    allOfOk,
+    nullableCompositeOk,
+    siblingRefOk,
+    siblingAnyOfOk,
+    objCompositesOk
   });
   process.exit(1);
 }

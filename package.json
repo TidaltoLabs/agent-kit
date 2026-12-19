@@ -16,6 +16,7 @@
     "check:infra": "node scripts/check.mjs --infra",
     "contract": "node scripts/contract-check.mjs",
     "matrix": "node scripts/version-matrix.mjs",
-    "matrix:strict": "node scripts/version-matrix.mjs --strict"
+    "matrix:strict": "node scripts/version-matrix.mjs --strict",
+    "test:e2e": "node scripts/test-e2e.mjs"
   }
 }

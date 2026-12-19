@@ -46,7 +46,7 @@ updated: 2026-12-19
 | [M34](M34-l0-contracts-and-god-file-split.md) | L0 协议判别联合、LLM/SQL 上帝文件拆分与词法下沉 | `1.1.0rc1` / `1.1.0-rc.1` | ✅ | `M33`, `R03` | **方案 B · Wave 1** | `SseEventFrame` 19 联判别联合、`metadata`/`reasoningTokens`/`circuit_breaker` 统一、拆 `router.py`/`assembly.py`/`ast_guard.py`、下沉 `safe-sql/lexer.py` |
 | [M35](M35-l1-core-webcore-slimming-and-defense.md) | L1 核心防劫持/Thinking 签名/不可变容器与 WebCore 瘦身 | `1.1.0rc1` / `1.1.0-rc.1` | ✅ | `M34` | **方案 B · Wave 2** | 闭合 L1 层 `P0-A~E`、`PromptCatalog` 去镜像化、Spec 不可变、`seq-store.ts` 瘦身、拆分 `client.ts`/`turn-reducer.ts` 与控制器韧性修复 |
 | [M36](M36-runtime-plugins-demo-hardening.md) | Runtime/Plugins/Demo 全链路修复、高并发红线与 `markdown-kit` 对齐 | `1.1.0rc1` / `1.1.0-rc.1` | ✅ | `M34`, `M35` | **方案 B · Wave 3** | 闭合全部 7 项跨仓 P0、`htmlSanitizer.ts` 854→110 LOC、复用 `lexer.py`、对齐 `markdown-kit` 3 处接缝与修复多 Pod 生产红线 |
-| [M37](M37-cross-repo-e2e-and-r04-reaudit.md) | 真跨仓 E2E 门禁、`R04` 四路红队复审与 `v1.1.0-rc.1` 收口 | `v1.1.0-rc.1` | 🔄 | `M34`–`M36` | **方案 B · Wave 4** | 落地 `pnpm run test:e2e`（2 套真跨仓端到端流水线）+ 全新 4 路红队复审 `R04`（目标 `≥ 88/100`）+ 重打 12 包待发版 |
+| [M37](M37-cross-repo-e2e-and-r04-reaudit.md) | 真跨仓 E2E 门禁、`R04` 四路红队复审与 `v1.1.0-rc.1` 收口 | `v1.1.0-rc.1` | ✅ | `M34`–`M36` | **方案 B · Wave 4** | 12/12 零 mockFetch 真跨仓端到端流水线 + 全新 4 路红队复审 `R04`（0 P0）+ 重打 12 包待发版 |
 
 > 状态约定：⏳ 未开工 / 🔄 进行中 / 🧪 编码与 E2E 已实测（待终审发版） / ✅ 已验收
 
