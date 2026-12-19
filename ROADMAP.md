@@ -2,12 +2,12 @@
 title: TidaltoLabs Agent Kit 演进路线图
 type: roadmap
 status: active
-updated: 2026-12-17
+updated: 2026-12-19
 ---
 
 # TidaltoLabs Agent Kit 演进路线图
 
-本文档定义 `TidaltoLabs/agent-kit` 总仓从 `v1.0.0-beta.1` 到全仓统一 `v1.0.0-beta.2`，并最终切正至 `v1.0.0` GA 的演进节奏、已落定架构决策、里程碑总表及跨仓并行拓扑波次。
+本文档定义 `TidaltoLabs/agent-kit` 总仓从 `v1.0.0-beta.1` 到 `v1.0.0` 正式版 GA 的演进节奏、已落定架构决策、里程碑总表及跨仓并行拓扑波次。
 
 ---
 
@@ -24,16 +24,17 @@ updated: 2026-12-17
 | **`v1.0.0-beta.7`** | **Excel/Report 工业级全链路、零内存落盘与分布式 HITL 内收（`M16`–`M19` + `morphdoc-py v0.1.1`）**：`ArtifactResult(file_path)` 零内存落盘与原子双清理、`safe-sql` 多方言只读投影原语、`RedisHitlDraftStore` 与 0-LLM 修订、`StreamingDualSheetWorkbookWriter` 原生多 Sheet、`excel/chunker.py` 零依赖自适应分块、`report/postprocess.py` 严格 CommonMark 状态机、`morphdoc-py` 预览环回剥离、前端 `hitl-form`/`audit-steps`/阅读抽屉样板及多轮异步评测引擎 | PyPI `1.0.0b7`（5 改动包 Provenance HTTP 200，`agent-protocol`/`agent-llm` 暂留 `1.0.0b6`）<br>npm `beta` tag `1.0.0-beta.7`<br>`morphdoc-py` `0.1.1` | ✅ 已验收发布（`M16`–`M19`） |
 | **`v1.0.0-beta.8`** | **运行时懒解析、原位 SQL 自适应分块重写、子代理四字段同构与全仓锁步发版（`M20`–`M23` + `@tidaltolabs/markdown-mermaid@0.1.1`）**：`RedisStreamBroker` 按需懒解析与防永久锁死、`RunMeta.metadata`、`ttl_provider`、`RunAccessError(403)` 属主取消；`SubagentStepPayload`/`_SubagentEventProjector`/`SubagentStepView` Depth=0/1 同构；`excel/chunker.py` 原位改写 + 真实 `GROUP BY` 分布打包 + 3 缺陷修复；`StreamingDualSheetWorkbookWriter`/`ExcelExportExecutor` 全扩展；`policies.py` `P2-2`；`pdf/client.py` 去反射与 `build_render_payload`；`safe-sql` 公开 `find_quoted_placeholders`；全 8 仓严格锁步统一版本号 | PyPI `1.0.0b8`（全 6 包 Provenance HTTP 200）<br>npm `beta` tag `1.0.0-beta.8`（`latest` 保留 `0.5.x`）<br>`markdown-mermaid` `0.1.1` | ✅ 已验收发布（`M20`–`M23`） |
 | **`v1.0.0-beta.9`** | **无表微内核、单仓多包拆分与双宿主反哺内收（`M24`–`M27` + `markdown-kit v0.7.0`）**：`agent-runtime` 拆分为无表微内核 + `agent-runtime-sqlalchemy`（三模式自有表同构与可裁剪规范套表）+ `agent-runtime-fastapi`；`agent-plugins` 剥离独立 `agent-eval` 并解除 `runtime` 顶层硬依赖；协同 `markdown-kit 0.7.0` 主题/分页收敛与 Demo 富媒体真闭环 | PyPI `1.0.0b9`（9 包，含 3 新包）<br>npm `beta` tag `1.0.0-beta.9`<br>`markdown-kit` `0.7.0` | ✅ 已验收发布 |
-| **`v1.0.0-beta.10`** | **四维正交微内核（`A08`）与双宿主反哺全生态闭环（`M28` + `markdown-kit v0.7.1`）**：`agent-runtime` 拆出直驱 `TurnRunner`/`EventToFrameMapper`/窄端口，`agent-runtime-sqlalchemy` 根治 4 项存量表 P0 问题，`agent-llm`/`agent-plugins`/`safe-sql` 清零双宿主私有穿透并收口 `morphdoc>=0.7.1` 单源委托 | PyPI `1.0.0b10`（全 9 包 OIDC）<br>npm `beta` tag `1.0.0-beta.10`（`latest` 保留 `0.5.x`）<br>`markdown-kit` `0.7.1` | ✅ 已验收发布（`M28`） |
-| **`v1.0.0-rc.1` / GA** | 基于定型的 `beta.10` API 表面冻结 RC 候选，经下游宿主实证后全生态锁步切正 `1.0.0` | PyPI `1.0.0` / npm `latest` `1.0.0` | ⏳ 规划中（依赖 `M28` 实证与收口） |
+| **`v1.0.0-beta.10 ~ beta.12`** | **四维正交微内核（`A08`）与双宿主反哺全生态闭环（`M28` + `markdown-kit v0.7.1 ~ v0.7.3`）**：`agent-runtime` 拆出直驱 `TurnRunner`/`EventToFrameMapper`/窄端口，`agent-runtime-sqlalchemy` 根治 4 项存量表 P0 问题并补齐 `CompositeAuditStore`/`record_tool_audits_batch`，`agent-llm`/`agent-plugins`/`safe-sql` 清零双宿主私有穿透并收口 `morphdoc` 单源委托；理顺 `system_prefix_override` 与 `GuardAllow.system_prefix_append`、`AgentRuntimeApp(llm=None)` 与 `timeout_seconds` | PyPI `1.0.0b10 ~ 1.0.0b12`（全 9 包 OIDC）<br>npm `beta` tag `1.0.0-beta.10 ~ 12`（`latest` 保留 `0.5.x`） | ✅ 已验收发布（`M28`） |
+| **`v1.0.0-rc.1 ~ rc.3`** | **公开 API 面冻结与生产级收口（协同 `markdown-kit@0.7.4 ~ 0.8.1`）**：PyPI 内部依赖补齐 `<2.0` 上界、npm 三包声明 `"sideEffects": false`、`py.typed` 全齐备、4 处兼容垫片 `1.x` 静默冻结；落地 `LlmRouter` 工厂+隔离池协同及跨线程 ACM 退栈、`ToolBatchExecutor` 批落库与 `CancelledError` shield、`AsyncJobManager` 交付卡取消隔离、`deliver_final_card_reply` 净化、`BoundedTtlCache` 滑动 TTL 与热配置、三大无表微内核窄端口契约测试 | PyPI `1.0.0rc1 ~ 1.0.0rc3`（全 9 包 OIDC）<br>npm `rc` tag `1.0.0-rc.1 ~ rc.3`<br>`markdown-kit` `0.8.1` | ✅ 已验收发布 |
+| **`v1.0.0` GA** | **正式版切正发布**：三方宿主（`huanxi-menagement`、`big-data-project`、`MorphDoc`）终审签字 Go；补齐 `RemoteSseEvalRunner` 对称路径模板校验、修复 Python 3.10/3.11 测试兼容；纯稳定版三矩阵（无 `--prerelease`）全绿通过 | PyPI `1.0.0`（全 9 包 PEP 740）<br>npm `latest` `1.0.0`（全 3 包）<br>`agent-web-demo` `1.0.0` | ✅ 已正式发布 GA |
 
 > 覆盖率门禁与代码规范以总仓及各子仓 [AGENTS.md](AGENTS.md) 为唯一权威标准，本路线图不重复定义数字阈值。
 
 ---
 
-## 二、已落定核心架构决策（`D01`–`D22`）
+## 二、已落定核心架构决策（`D01`–`D28`）
 
-以下决策由架构评审拍板固化，作为 [A01 真 LT 状态机架构规格](docs/architecture/A01-true-lt-state-machine.md)（`M01`–`M05`）、[A02 `v1.0.0-beta.4` 生产加固与多轮 HITL 规格](docs/architecture/A02-beta4-hardening-and-multi-round-hitl.md)（`M06`–`M09`）、[A03 `agent-llm` 多模型/多协议适配组装规格](docs/architecture/A03-llm-model-adaptation-and-assembly.md)（`M10`）、[A04 RC API 预冻结清扫规格](docs/architecture/A04-rc-api-freeze-and-legacy-purge.md)（`M12`–`M15`）、[A05 Excel/Report 工业级全链路与分布式 HITL 规格](docs/architecture/A05-excel-report-hitl-pipeline-and-streaming.md)（`M16`–`M19`）与 [A06 运行时懒解析、分块重写与全仓锁步规格](docs/architecture/A06-runtime-broker-chunker-isomorphism-and-lockstep.md)（`M20`–`M23`）的上游强制输入：
+以下决策由架构评审拍板固化，作为 [A01 真 LT 状态机架构规格](docs/architecture/A01-true-lt-state-machine.md)（`M01`–`M05`）、[A02 `v1.0.0-beta.4` 生产加固与多轮 HITL 规格](docs/architecture/A02-beta4-hardening-and-multi-round-hitl.md)（`M06`–`M09`）、[A03 `agent-llm` 多模型/多协议适配组装规格](docs/architecture/A03-llm-model-adaptation-and-assembly.md)（`M10`）、[A04 RC API 预冻结清扫规格](docs/architecture/A04-rc-api-freeze-and-legacy-purge.md)（`M12`–`M15`）、[A05 Excel/Report 工业级全链路与分布式 HITL 规格](docs/architecture/A05-excel-report-hitl-pipeline-and-streaming.md)（`M16`–`M19`）、[A06 运行时懒解析、分块重写与全仓锁步规格](docs/architecture/A06-runtime-broker-chunker-isomorphism-and-lockstep.md)（`M20`–`M23`）、[A07 运行时无表微内核与单仓多包拆分规格](docs/architecture/A07-runtime-tableless-microkernel-and-package-split.md)（`M24`–`M27`）与 [A08 运行时四维正交微内核与双宿主闭环规格](docs/architecture/A08-runtime-orthogonal-runner-and-host-closure.md)（`M28`）的上游强制输入：
 
 | 编号 | 决策事项 | 拍板决定 | 放弃的备选方案 | 承担的代价与约束 |
 | --- | --- | --- | --- | --- |
@@ -68,7 +69,7 @@ updated: 2026-12-17
 
 ---
 
-## 三、里程碑总表（`v1.0.0-beta.2`、`v1.0.0-beta.4`、`v1.0.0-beta.5`、`v1.0.0-beta.6`、`v1.0.0-beta.7` & `v1.0.0-beta.8`）
+## 三、里程碑总表（`M01`–`M28` 与 `v1.0.0` GA）
 
 | 编号 | 名称 | 目标版本 | 涉及子仓 | 依赖 | 并行批次 | 一句话目标（可演示 / 可度量） | 状态 |
 | --- | --- | --- | --- | --- | --- | --- | --- |

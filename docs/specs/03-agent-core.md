@@ -1,5 +1,7 @@
 # 03 · 核心控制平面骨架规范（`agent-core` 与 `agent-runtime` 端口契约）
 
+> **历史归档说明**：本文档记录早期控制平面与运行时骨架设计（文中提及的 `AgentLoopEngine` 等过渡类名已于 `v1.0.0-beta.6` 统一收口为 `ReconcileLoopKernel`，且 `agent-runtime` 已拆分为无表微内核 + `agent-runtime-sqlalchemy` + `agent-runtime-fastapi`）。`v1.0.0` 最新权威规格请以 [架构规格索引](../architecture/README.md)（`A01`–`A08`）、[跨包接缝契约总表](../SEAMS.md) 与 [选型、冻结与迁移指南](../MIGRATION.md) 为准。
+
 > 对应子仓：`TidaltoLabs/agent-core`（层级 `L1`） + `TidaltoLabs/agent-runtime`（层级 `L1`）
 > 发布包：`tidaltolabs-agent-core`（`tidaltolabs.agent_core`）与 `tidaltolabs-agent-runtime`（`tidaltolabs.agent_runtime`）
 

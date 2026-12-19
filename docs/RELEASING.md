@@ -1,13 +1,13 @@
 # TidaltoLabs Agent Kit 协同发版手册（PyPI & npm）
 
-> 本文档定义 `agent-kit` 旗下 **6 个 PyPI 包** 与 **3 个 npm 包** 的 OIDC 凭据清单、拓扑发版顺序、Pre-release 预发布双端映射规范及切正转版 SOP。
+> 本文档定义 `agent-kit` 旗下 **9 个 PyPI 包**（6 个 Python 仓库，含单仓多包的 `agent-runtime` 3 包与 `agent-plugins` 2 包）与 **3 个 npm 包** 的 OIDC 凭据清单、拓扑发版顺序、Pre-release 预发布双端映射规范及正式版切正 SOP。
 > 核心策略：与 `TidaltoLabs/markdown-kit` 一致，通过 GitHub Actions 在安全环境下自动完成构建、校验、`twine check` / tarball 隔离验证与公开发布。
 
 ---
 
 ## 一、OIDC Trusted Publishers 凭据清单
 
-### 1.1 PyPI Trusted Publishers（OIDC 免密钥发布，共 6 个包）
+### 1.1 PyPI Trusted Publishers（OIDC 免密钥发布，共 9 个包）
 
 所有 Python 发布仓库均在 [PyPI Publishing 管理页面](https://pypi.org/manage/account/publishing/) 与 GitHub `pypi` Environment 完成 OIDC 绑定：
 
@@ -18,7 +18,10 @@
 | 3 | `tidaltolabs-safe-sql` | `TidaltoLabs` | `safe-sql` | `release.yml` | `pypi` |
 | 4 | `tidaltolabs-agent-core` | `TidaltoLabs` | `agent-core` | `release.yml` | `pypi` |
 | 5 | `tidaltolabs-agent-runtime` | `TidaltoLabs` | `agent-runtime` | `release.yml` | `pypi` |
-| 6 | `tidaltolabs-agent-plugins` | `TidaltoLabs` | `agent-plugins` | `release.yml` | `pypi` |
+| 6 | `tidaltolabs-agent-runtime-fastapi` | `TidaltoLabs` | `agent-runtime` | `release.yml` | `pypi` |
+| 7 | `tidaltolabs-agent-runtime-sqlalchemy` | `TidaltoLabs` | `agent-runtime` | `release.yml` | `pypi` |
+| 8 | `tidaltolabs-agent-plugins` | `TidaltoLabs` | `agent-plugins` | `release.yml` | `pypi` |
+| 9 | `tidaltolabs-agent-eval` | `TidaltoLabs` | `agent-plugins` | `release.yml` | `pypi` |
 
 ### 1.2 npm Trusted Publishers（`@tidaltolabs` Scope，OIDC + Provenance）
 
@@ -49,8 +52,8 @@
 | **Wave 1C** | `TidaltoLabs/safe-sql` | PyPI: `tidaltolabs-safe-sql` | 零强依赖，自 `v1.0.0-beta.2` 起并入全仓统一版本号（`release.yml` 已同步支持 `vX.Y.Z-*` 预发布 tag） |
 | **Wave 2A** | `TidaltoLabs/agent-core` | PyPI: `tidaltolabs-agent-core` | 依赖 `agent-protocol` 与 `agent-llm` |
 | **Wave 2B** | `TidaltoLabs/agent-web-core` | npm: `@tidaltolabs/agent-client`、`@tidaltolabs/agent-state` | 依赖 `@tidaltolabs/agent-protocol` |
-| **Wave 2C** | `TidaltoLabs/agent-runtime` | PyPI: `tidaltolabs-agent-runtime` | 依赖 `agent-protocol` 与 `agent-core` |
-| **Wave 3** | `TidaltoLabs/agent-plugins` | PyPI: `tidaltolabs-agent-plugins` | 依赖全部 L0/L1 Python 包及 `markdown-kit` / `morphdoc` |
+| **Wave 2C** | `TidaltoLabs/agent-runtime` | PyPI: `tidaltolabs-agent-runtime`、`tidaltolabs-agent-runtime-fastapi`、`tidaltolabs-agent-runtime-sqlalchemy` | 依赖 `agent-protocol` 与 `agent-core`（单仓 3 包） |
+| **Wave 3** | `TidaltoLabs/agent-plugins` | PyPI: `tidaltolabs-agent-plugins`、`tidaltolabs-agent-eval` | 依赖全部 L0/L1 Python 包及 `markdown-kit` / `morphdoc`（单仓 2 包） |
 | **收口** | `TidaltoLabs/agent-kit` | 总仓指针与文档基线 | 同步 `repos/*` 指针、`docs/COMPATIBILITY.md` 与 `docs/SEAMS.md` |
 
 > 注：`agent-web-demo` 标记为 `"private": true`，仅作为参考样板源码仓库，**不打发布 tag、不发 npm 包**。
@@ -72,9 +75,11 @@
    - `package.json` 保持标准 SemVer **`1.0.0-beta.1`**。
    - `agent-protocol` 与 `agent-web-core` 的 `release.yml` 在检测到 `-` 预发布后缀时，自动提取主预发布渠道名并执行 `npm publish --tag beta --access public`，确保 **`latest` 安全保留原有 `0.5.x` 稳定版本**。
 
-### 3.2 `v1.0.0` 正式版切正转版步骤
+### 3.2 `v1.0.0` 正式版切正转版步骤（✅ 已完成）
 
-1. 下游宿主使用 `==1.0.0b3` 与 `@beta` 完成联合测试并移除冗余兼容层。
-2. 各仓库将版本统一更新为 `1.0.0`（下游依赖下界升级为 `>=1.0.0` / `^1.0.0`），本地通过全量门禁与 YAML `UniqueLoader` / `release_check` 预检。
-3. 严格按 Wave 1A/1B → Wave 2A/2B/2C → Wave 3 推送正式 `v1.0.0` Tag：PyPI 自动成为默认安装最新版本，npm 自动更新 `latest` dist-tag 至 `1.0.0`。
-4. 最后运行 PyPI 6 包与 npm 3 包全生态隔离共存冒烟、`node scripts/version-matrix.mjs --strict` 与 `node scripts/contract-check.mjs`，提交更新 `agent-kit` 总仓基线指针与 `docs/COMPATIBILITY.md`。
+1. 下游宿主已完成 `1.0.0rc3` 联合验收并签字确认 Go for `v1.0.0`。
+2. 各仓库版本统一更新为 `1.0.0`（内部依赖约束为 `>=1.0.0,<2.0` / `^1.0.0`），通过本地门禁与 `release_check` 预检。
+3. 严格按 Wave 1A/1B/1C → Wave 2A/2B/2C → Wave 3 推送正式 `v1.0.0` Tag：PyPI 9 包已发布稳定版 `1.0.0`，npm 3 包已切换 `latest` dist-tag 至 `1.0.0`。
+4. 纯稳定版（不带 `--prerelease`）三矩阵隔离共存冒烟、`node scripts/version-matrix.mjs --strict` 与 `node scripts/contract-check.mjs` 已全部通过并收口 `agent-kit` 总仓基线文档。
+
+> 后续 `1.0.x` / `1.x.0` 发版沿用本 SOP 执行，保持全 8 仓严格锁步与 `L0 -> L1 -> L2` 拓扑顺序。

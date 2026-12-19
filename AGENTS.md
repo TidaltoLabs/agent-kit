@@ -22,14 +22,14 @@
 
 1. **L0（协议、模型与 SQL 安全基座）**：`agent-protocol`、`agent-llm`、`safe-sql`
    - 若涉及 SSE v1 事件帧、Canonical 消息块、`TurnPhase`/`TransitionRecord`/`TurnSnapshot` 或 HITL/Task/Audit 契约变更，须保持 `agent-protocol` 的 Python 与 TypeScript 双端结构与黄金夹具同步更新。
-   - **全 8 仓严格锁步统一版本纪律（自 `v1.0.0-beta.8` 起生效）**：每次 `agent-kit` 发布版本（预发布 `vX.Y.Z-beta.N`、`vX.Y.Z-rc.N` 或正式版 `vX.Y.Z`）时，**全部 7 个发包子仓（6 个 Python PyPI 仓 + 3 个 npm 包对应仓）及 `agent-web-demo` 必须锁步统一升版、刷新 `CHANGELOG.md`、对齐跨仓依赖下界并同步推送 Tag 发布**（即使个别子仓当轮无功能代码修改也须同步发版，严禁再保留参差不齐的混用版本号）。
-   - 推送语义化正式 tag `vX.Y.Z` 或预发布 tag `vX.Y.Z-beta.N`（如 `v1.0.0-beta.8`）触发 GitHub Actions OIDC 发布：
-     - Python 全部 6 仓（含 `safe-sql`，自 `v1.0.0-beta.2` 起全仓统一版本号）由 tag `v1.0.0-beta.8` 映射至 PEP 440 版本 `1.0.0b8`（PyPI Pre-release，保留历史 `safe-sql 0.1.0` 稳定线）。
-     - Node 仓（`agent-protocol`、`agent-web-core`）由带 `-` 的 pre-release tag 自动写入 npm `beta` dist-tag（`npm publish --tag beta`），避免覆盖 `latest` 稳定线。
+   - **全 8 仓严格锁步统一版本纪律（自 `v1.0.0-beta.8` 起生效）**：每次 `agent-kit` 发布版本（预发布 `vX.Y.Z-beta.N`、`vX.Y.Z-rc.N` 或正式版 `vX.Y.Z`）时，**全部 7 个发包子仓（9 个 PyPI 包 + 3 个 npm 包）及 `agent-web-demo` 必须锁步统一升版、刷新 `CHANGELOG.md`、对齐跨仓依赖边界（`>=X.Y.Z,<2.0` / `^X.Y.Z`）并同步推送 Tag 发布**（即使个别子仓当轮无功能代码修改也须同步发版，严禁再保留参差不齐的混用版本号）。
+   - 推送语义化正式 tag `vX.Y.Z`（如 `v1.0.0`）或预发布 tag `vX.Y.Z-beta.N` / `vX.Y.Z-rc.N` 触发 GitHub Actions OIDC 发布：
+     - Python 全部 9 个分发包（6 仓，含单仓多包的 `agent-runtime` 3 包与 `agent-plugins` 2 包）由 tag `vX.Y.Z` 映射为 PEP 440 版本（正式版直接 `1.0.0`，预发布如 `v1.0.0-rc.3` → `1.0.0rc3`、`v1.0.0-beta.8` → `1.0.0b8`）。
+     - Node 仓（`agent-protocol`、`agent-web-core`）正式 tag 自动写入 npm `latest` dist-tag；带 `-` 的 pre-release tag 自动写入对应 `beta`/`rc` dist-tag，避免覆盖 `latest` 稳定线。
 2. **L1（水平触发控制平面、运行时与前端无头核心）**：`agent-core`、`agent-runtime`、`agent-web-core`
    - `agent-core` 严禁耦合具体 Web 框架（如 FastAPI）、ORM 模型或特定云厂商存储。
    - 渲染、ECharts、Mermaid、主题与 PDF 能力消费 `TidaltoLabs/markdown-kit` 公开包，不在 `agent-kit` 内重复造轮子。
-3. **L2（官方能力插件层）**：`agent-plugins`（单仓 8 个业务 extras：`[report,excel,pdf,scheduler,eval,im,gateway,safety]` 及聚合 `[all]`）
+3. **L2（官方能力插件层）**：`agent-plugins`（单仓双包：`tidaltolabs-agent-plugins` 含 8 个业务 extras `[report,excel,pdf,scheduler,eval,im,gateway,safety]` 及聚合 `[all]`，与零 `agent-runtime` 硬依赖的独立评测包 `tidaltolabs-agent-eval`）
 4. **Demo（参考样板层，不发包）**：`agent-web-demo`
 5. **总仓指针收口**：上游子仓改动/发版后，在总仓更新对应 `repos/*` 指针、`docs/COMPATIBILITY.md` 与 `docs/SEAMS.md`。
 

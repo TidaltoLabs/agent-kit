@@ -1,10 +1,10 @@
 ---
 title: M24 · agent-runtime 无表微内核与单仓多包拆分
 type: milestone
-status: in_progress
+status: completed
 milestone: M24
 version_range: v1.0.0-beta.9
-updated: 2026-12-17
+updated: 2026-12-19
 related:
   - "[[ROADMAP]]"
   - "[[A07-runtime-tableless-microkernel-and-package-split]]"
@@ -20,9 +20,9 @@ related:
 - ❌ 暂不破坏已有 `AgentSessionService` 高层调用者的核心契约（通过薄门面兼容）。
 
 ## 三、交付清单
-- [ ] 总仓 `scripts/{version-matrix,check,repos}.mjs` 支持单仓扫描与校验 `packages/*/pyproject.toml`
-- [ ] `repos/agent-runtime` 根包无表化重构（`ports.py` / `coordinator.py` / `hitl_store.py` / `testing.py` / `AsyncIterator[SseEventFrame]` 直通 / `CredentialProvider` / Cron 跳进算法）
-- [ ] `repos/agent-runtime/packages/agent-runtime-sqlalchemy`（`SessionProvider`、模式 A/B/C 同构适配器、可裁剪 `build_agent_tables(include=...)`）
-- [ ] `repos/agent-runtime/packages/agent-runtime-fastapi`（按端口动态挂载路由、`response_model`、`allow_anonymous=False`）
-- [ ] `repos/agent-plugins/packages/agent-eval` 剥离并解除 `agent-plugins` 对 `agent-runtime` 的顶层硬依赖
-- [ ] 对应仓库 CI / Release workflow 多包构建与 PEP 420 共存冒烟就绪
+- [x] 总仓 `scripts/{version-matrix,check,repos}.mjs` 支持单仓扫描与校验 `packages/*/pyproject.toml`
+- [x] `repos/agent-runtime` 根包无表化重构（`ports.py` / `coordinator.py` / `hitl_store.py` / `testing.py` / `AsyncIterator[SseEventFrame]` 直通 / `CredentialProvider` / Cron 跳进算法）
+- [x] `repos/agent-runtime/packages/agent-runtime-sqlalchemy`（`SessionProvider`、模式 A/B/C 同构适配器、可裁剪 `build_agent_tables(include=...)`）
+- [x] `repos/agent-runtime/packages/agent-runtime-fastapi`（按端口动态挂载路由、`response_model`、`allow_anonymous=False`）
+- [x] `repos/agent-plugins/packages/agent-eval` 剥离并解除 `agent-plugins` 对 `agent-runtime` 的顶层硬依赖
+- [x] 对应仓库 CI / Release workflow 多包构建与 PEP 420 共存冒烟就绪

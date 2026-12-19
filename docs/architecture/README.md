@@ -2,12 +2,12 @@
 title: 架构文档索引
 type: architecture-index
 status: active
-updated: 2026-12-17
+updated: 2026-12-19
 ---
 
 # 架构文档索引
 
-本目录沉淀 `TidaltoLabs/agent-kit` 的全局架构规格与跨包强制约束（`A<N>` 与 `C<NN>` 编号体系），供各子仓重构及工程里程碑（`M01`–`M10`）直接引用校验。
+本目录沉淀 `TidaltoLabs/agent-kit` 的全局架构规格与跨包强制约束（`A01`–`A08` 与 `C01`–`C65` 编号体系），供各子仓演进及工程里程碑（`M01`–`M28`）直接引用校验。
 
 ---
 
@@ -24,7 +24,7 @@ updated: 2026-12-17
 | **A07** | 运行时无表微内核、单仓多包拆分与双宿主反哺内收规格（`v1.0.0-beta.9`） | 如何将 `agent-runtime` 拆为无表微内核 + 持久化同构/FastAPI 契合包、独立 `agent-eval` 并内收双宿主痛点 | `active` | [A07-runtime-tableless-microkernel-and-package-split.md](A07-runtime-tableless-microkernel-and-package-split.md) |
 | **A08** | 运行时四维正交微内核（`TurnRunner` / `Coordinator`）、SA 脚手架边界与双宿主全栈闭环规格（`v1.0.0-beta.10`） | 如何解耦执行核与 Broker、根治存量表适应漏洞，并彻底清零双宿主私有穿透与 `markdown-kit` 安全/渲染缺口 | `active` | [A08-runtime-orthogonal-runner-and-host-closure.md](A08-runtime-orthogonal-runner-and-host-closure.md) |
 
-> 历史底层分包规格同步保留在 [docs/specs/](../specs/01-agent-protocol.md) 与 [docs/SEAMS.md](../SEAMS.md)，已完成与 `v1.0.0-beta.2` 编码实际的对齐校准。
+> 历史底层分包规格同步保留在 [docs/specs/](../specs/01-agent-protocol.md) 与 [docs/SEAMS.md](../SEAMS.md)（其中 `03-agent-core.md` 含早期归档设计说明，最新权威以 `A01`–`A08`、`SEAMS.md` 与 `MIGRATION.md` 为准）。
 
 ---
 
@@ -32,10 +32,10 @@ updated: 2026-12-17
 
 ```mermaid
 flowchart LR
-    RM["ROADMAP.md<br/>(D01~D03 决策与波次)"]
-    A01["A01 真 LT 状态机架构规格<br/>(C01~C16 约束 / DDL / 契约)"]
+    RM["ROADMAP.md<br/>(D01~D28 决策与波次)"]
+    A01["A01~A08 架构规格<br/>(C01~C65 约束 / DDL / 契约)"]
     SPECS["docs/specs/01~03 & SEAMS.md<br/>(既有协议与接缝基线)"]
-    MS["docs/milestones/M01~M05<br/>(工程化施工与四层测试)"]
+    MS["docs/milestones/M01~M28<br/>(工程化施工与四层测试)"]
 
     RM --> A01
     A01 --> SPECS
@@ -49,7 +49,7 @@ flowchart LR
 
 ---
 
-## 三、全局约束索引（`C01`–`C40`）
+## 三、全局约束索引（`C01`–`C65`）
 
 > 规则：`C<NN>` 一旦分配不得改变语义；下游里程碑引用约束号时以此表及 `A01` 为唯一权威。
 
@@ -95,3 +95,28 @@ flowchart LR
 | `C38` | **分布式异步载荷暂存端口**：抽象 `DispatchPayloadStore`（`stash`/`pop`），支持内存 TTL 默认实现与 Redis 跨 Pod 原子实现 | 工程 | `D12` + `A04` |
 | `C39` | **L0 协议单一 `camelCase` 与无 0.x 别名**：删除 `spaceCode`/候选升格/`GuardSource` 8 旧别名/`pending`/TS `snake_case`，统一 `SnapshotStepRecord`/`HitlResolution`、`camelCase` 遥测与 `safe-sql` 默认 `catalog=None` | 客观 / 工程 | `D13` + `A04` |
 | `C40` | **RC 冻结级 API 表面与唯一运行时栈**：清除全部 `__all__` 私有符号与 `AgentLoopEngine`/`RedisRawStreamBroker`/`*Compat`/`AuditHook`/`dict` 双轨；压平 Schema 为 `v1` 基线并补齐短路审计脱敏 | 工程 | `D14` + `A04` |
+| `C41` | **零内存文件产物与原子双清理**：`ArtifactResult(content/file_path)` 严格互斥，经 `save_file` 与 `asyncio.shield` 原子落盘及孤儿/临时文件双清理 | 工程 | `A05` |
+| `C42` | **任务发射去重与终态覆写接缝**：`AgentContext.emitted_task_uids` 防重发；`TurnFinalizeOutcome.terminal_phase_override` 经白名单合法切 `parked_hitl` | 工程 | `A05` |
+| `C43` | **`safe-sql[ast]` 只读投影原语**：延迟导入 `sqlglot`、`blocked_columns` 强剔除、保留引号属性与二次解析回环验证 | 安全 | `A05` |
+| `C44` | **分布式多轮 HITL 原子控制平面**：`RedisHitlDraftStore` 默认 `fail_open=False` 与 5-`ARGV` Lua 校验；`on_revise` 0-LLM 递增 `round_num` 与换新 `draft_id` | 安全 / 工程 | `A05` |
+| `C45` | **Excel 流式分片与零依赖分块引擎**：写前懒切换原生多 Sheet 分片、`excel/chunker.py` 零外部依赖 `PlainSelect` 判定与防重行红线 | 工程 | `A05` |
+| `C46` | **Report/PDF 严格 CommonMark 清洗**：`0..3` 空格围栏状态机、环回资产剥离与 `locked_theme > request.theme > default_theme` 优先级 | 工程 | `A05` |
+| `C47` | **前端 HITL 表单工具与并发审计归组**：`hitl-form.ts` 严格 `camelCase` 防死锁；`audit-steps.ts` 修复并发子代理折叠归组 | 工程 | `A05` |
+| `C48` | **多轮异步交付评测闭环**：`eval/artifacts.py` 零额外依赖校验 `.xlsx`/Markdown/PDF/HTML 产物 | 工程 | `A05` |
+| `C49` | **运行时懒解析与不锁死降级**：`RedisStreamBroker` 运行期按需解析不永久锁死 fallback、`RunMeta.metadata`、动态 `ttl_provider`、`RunAccessError(403)` | 可靠性 / 安全 | `A06` |
+| `C50` | **Depth=0/1 步骤主从同构**：`SubagentStepPayload`/`SnapshotSubagentStepRecord`/`SubagentStepView` 四字段同构增量保留 | 协议 / 同构 | `A06` |
+| `C51` | **零派生表原位 SQL 分块与截断保真**：原表 `GROUP BY` 分布贪心合并、`KeyPrefixBucketChunkStrategy` 与 `+1` 行真实截断探测 | 工程 / 正确性 | `A06` |
+| `C52` | **Excel 多表分片摘要与防穿透**：`StreamingDualSheetWorkbookWriter` 自动分片明细、`ExcelExportExecutor` 全扩展与单列打包 JSON 防穿透 | 工程 | `A06` |
+| `C53` | **公共 API 去反射与零耦合打包器**：`PdfRenderClient` 去 `inspect.signature`、`safe-sql` 公开 `find_quoted_placeholders`、`markdown-mermaid` `/loader` 隔离 | 架构 / 工程 | `A06` |
+| `C54` | **全 8 仓严格锁步统一版本号纪律**：自 `v1.0.0-beta.8` 起全 8 仓 / 12 包严格锁步升版与拓扑发布 | 发布治理 | `D22` + `A06` |
+| `C55` | **无表微内核与细粒度微端口**：`agent-runtime` 零 ORM/Web 强依赖；`HitlDraftStore` 下沉；提供 `verify_*_contract` 契约自检 | 架构 / 解耦 | `D24` + `A07` |
+| `C56` | **单仓多发行包边界**：`agent-runtime` 3 包与 `agent-plugins` 2 包（独立 `agent-eval`）PEP 420 共存无遮蔽 | 架构 / 发布 | `D23` + `D25` + `A07` |
+| `C57` | **存量自有表三模式同构适配**：`SessionProvider` 反转事务所有权、模式 A/B/C 与可裁剪 `build_agent_tables(include=...)` | 持久化 / 同构 | `A07` |
+| `C58` | **L0 契约保真与 `agent-llm`/`safe-sql` 加固**：思考签名重放、`ToolCallAccumulator` 修复、`DynamicConfigLlmRouter`、表作用域列校验与数组参数 | 正确性 / 安全 | `A07` |
+| `C59` | **L1–L2 控制平面与插件反哺**：`ToolRegistry` 公开查询、结构化 HITL 占位、`prefix_cache_safe`、`safety` 滑窗公开、`gateway` 泛型热配置 | 工程 / 安全性 | `A07` |
+| `C60` | **前端强健性与 `markdown-kit` 跨生态闭环**：SSE 心跳看门狗、`applyClientError`、委托 `morphdoc-py` 与 Demo 真富媒体渲染 | 前后端协同 | `D27` + `A07` |
+| `C61` | **执行微内核与流传输层正交解耦**：直驱 `TurnRunner` + `EventToFrameMapper`；`TurnLifecycleCoordinator` 退为 `TurnRunner + Broker` 组合壳 | 架构 / 解耦 | `D28` + `A08` |
+| `C62` | **宿主可插拔装载与协议不变量窄端口**：`TurnContextLoader`、`ToolResultPairingPort`（C7 配对）、`EmptyReplyFallbackPort` | 架构 / 协议 | `D28` + `A08` |
+| `C63` | **`agent-runtime-sqlalchemy` 存量表安全性**：`EmbeddedJsonAuditStore` `base_where`+主键回写、UTC 时区自适应、`ParentJoinSpec`、`CompositeAuditStore` | 持久化 / 安全 | `A08` |
+| `C64` | **清零私有穿透与单源委托**：`im`/`safety`/`gateway` 公开控制面、`stream(disable_retry=...)`、`aclose_current_loop()`、顶层 `LIMIT` 剥离 | 工程 / 反哺 | `A08` |
+| `C65` | **`markdown-kit` 跨主题零污染与安全链接**：`#write` 作用域、XSS 协议白名单、`computeNoWrapColumns`、`stripMarkdown`、`TableChartPolicy` | 安全 / 前端协同 | `A08` |

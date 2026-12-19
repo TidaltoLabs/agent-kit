@@ -20,7 +20,7 @@
 | **L1** | `agent-runtime` | Python | `tidaltolabs-agent-runtime`<br/>`tidaltolabs-agent-runtime-fastapi`<br/>`tidaltolabs-agent-runtime-sqlalchemy` | 五表微内核三拆：核心包（Coordinator/微端口/Redis SSE/HITL/调度，零 ORM/Web 依赖）、FastAPI 16 路由适配包、SQLAlchemy 宿主异构表映射与标准 7 表包 |
 | **L1** | `agent-web-core` | TypeScript | `@tidaltolabs/agent-client`<br/>`@tidaltolabs/agent-state` | 零 UI 框架依赖：SSE 断线重连客户端、`TurnViewState` 19 类归约机（含实时 `phase_changed` 轨迹、`getVisibleSteps()`、`hydrateTurnState()`）、`ConversationSessionController`、`TaskBoardController` |
 | **L2** | `agent-plugins` | Python | `tidaltolabs-agent-plugins`<br/>`tidaltolabs-agent-eval` | 官方可插拔 extras（`report`/`excel`/`pdf`/`scheduler`/`eval`/`im`/`gateway`/`safety`，PEP 562 懒导出剥离顶层 runtime 强依赖）与零 runtime 依赖独立评测包 `tidaltolabs-agent-eval` |
-| **Demo** | `agent-web-demo` | Vue 3 | 不发包（私有样板） | 参考样板工程（已对齐 `1.0.0-beta.9` 与 `markdown-kit@0.7.0`）：SSE 吐字、断流/冷启动续流、7 大交互场景、行内 Token 渲染与流式表格直出 |
+| **Demo** | `agent-web-demo` | Vue 3 | 不发包（私有样板） | 参考样板工程（已对齐 `1.0.0` 与 `markdown-kit@0.8.1`）：SSE 吐字、断流/冷启动续流、7 大交互场景、行内 Token 渲染与流式表格直出 |
 
 ```mermaid
 flowchart TB
@@ -72,7 +72,8 @@ flowchart TB
 
 1. **Phase 0–3 & `v1.0.0-beta.1`（已发布基线）**：完成 8 仓首轮发版与水平触发重构首次预发布上线（`1.0.0b1` / `beta` dist-tag）。
 2. **`v1.0.0-beta.2` → `v1.0.0-beta.3`（全仓统一版本号 · 已发布基线）**：基于 `beta.1` 全量源码审计完成 `A01` 真 LT 表驱动内核（8 个非终态 `PhaseHandler` + 12 态 `TurnPhase` + 第 19 类 `phase_changed`）、跨仓安全/并发/接缝加固、`safe-sql` 并入统一 `1.0.0b2`/`1.0.0b3` 预发布线与 `agent-web-demo` 对齐，并在 `v1.0.0-beta.3` 全生态统一启用 PyPI OIDC PEP 740 Provenance 与 wheel 烟雾 `--refresh` 校验后拓扑发布上线。
-3. **`v1.0.0` · 正式版转正（下一里程碑）**：下游宿主（如 `huanxi-menagement` 等）完成 `beta.3` 联合联调与冗余兼容层清理后，按拓扑顺序切正至 `v1.0.0`（同步切换 npm `latest`）。
+3. **`v1.0.0-beta.4` → `v1.0.0-rc.3`（全生态拆包、四维正交微内核与 API 冻结 · 已发布基线）**：完成 `A02`–`A08` 全系列演进——多模型四层装配、RC API 大清扫、Excel/Report/HITL 工业级全链路、`agent-runtime` 无表微内核与单仓多包拆分（3 包 + 独立 `agent-eval`）、直驱 `TurnRunner` 与三窄端口、三模式存量自有表适配、跨仓依赖 `<2.0` 上界与 `"sideEffects": false`。
+4. **`v1.0.0` · 正式版 GA（当前基线）**：经 `huanxi-menagement`、`big-data-project`、`MorphDoc` 三方宿主验收签字 Go，全 8 仓 / 12 公开包（9 PyPI + 3 npm `latest`）已完成纯稳定版三矩阵隔离实测并正式切正发布（协同 `markdown-kit@0.8.1` 与 `morphdoc-server@0.8.1`）。
 
 ## 五、详细规格与契约索引
 

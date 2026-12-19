@@ -19,7 +19,7 @@
 | 宿主运行模型 | 推荐配置 | 原理解析与回收约束 |
 | --- | --- | --- |
 | **长驻多 Worker / 短生命周期 `asyncio.run()`**（如 Celery Worker、按任务现建 loop） | `LlmRouter(cfg, http_client_factory=factory)`（`loop_isolated_clients=False`） | 每次借用都在当前 loop 创建并在退出借用时同 loop 关闭（兼容 ACM 与普通 `httpx.AsyncClient` 工厂），彻底避免 keep-alive TCP transport 跨 loop 绑定引发 `ResourceWarning` |
-| **自定义客户端工厂 + 常驻事件循环连接池复用**（`1.0.0rc2+`） | `LlmRouter(cfg, http_client_factory=factory, loop_isolated_clients=True)` | 通过自定义工厂懒创建并按活跃 loop 池化复用，同时纳入并发 `reload()` 二次校验、已关闭 loop 淘汰与 `aclose_current_loop()` / `aclose()` 退栈回收 |
+| **自定义客户端工厂 + 常驻事件循环连接池复用**（`1.0.0+`） | `LlmRouter(cfg, http_client_factory=factory, loop_isolated_clients=True)` | 通过自定义工厂懒创建并按活跃 loop 池化复用，同时纳入并发 `reload()` 二次校验、已关闭 loop 淘汰与 `aclose_current_loop()` / `aclose()` 退栈回收 |
 | **多线程 / 多长驻事件循环进程** | `LlmRouter(cfg, loop_isolated_clients=True)` + loop 退出前 `await router.aclose_current_loop()` | 每个活跃 loop 复用各自隔离连接池；若某个临时 loop 提前销毁，应在退出该 loop 前显式调用 `aclose_current_loop()` 释放该池 |
 | **单一全局主循环**（如 Uvicorn 单 loop Web 服务） | `LlmRouter(cfg)` 或显式注入长生命周期 `http_client` | 进程关停时统一执行 `await router.aclose()` |
 
@@ -36,11 +36,12 @@
 
 ## 二、兼容垫片（Shims）`1.x` 冻结策略
 
-为保障既有宿主平滑升级，以下三处模块重构后的兼容转发垫片在整个 **`1.x` 主版本周期内保持零报错静默兼容**（不在 `1.x` 输出破坏性移除或阻断告警），最早计划于 **`2.0.0`** 移除。新接入代码推荐直接使用规范导入路径：
+为保障既有宿主平滑升级，以下四处模块重构后的兼容转发垫片在整个 **`1.x` 主版本周期内保持零报错静默兼容**（不在 `1.x` 输出破坏性移除或阻断告警），最早计划于 **`2.0.0`** 移除。新接入代码推荐直接使用规范导入路径：
 
 | 兼容垫片路径（`1.x` 稳定保留） | 规范新导入路径 | 所属扩展依赖 |
 | --- | --- | --- |
 | `tidaltolabs.agent_runtime.sqlalchemy` | `tidaltolabs.agent_runtime_sqlalchemy` | `tidaltolabs-agent-runtime-sqlalchemy` |
+| `tidaltolabs.agent_runtime.fastapi` | `tidaltolabs.agent_runtime_fastapi` | `tidaltolabs-agent-runtime-fastapi` |
 | `tidaltolabs.agent_plugins.eval` | `tidaltolabs.agent_eval` | `tidaltolabs-agent-eval`（`[eval]`） |
 | `tidaltolabs.agent_plugins.hitl_confirm`（`HitlDraft` / `RedisHitlDraftStore` 等） | `tidaltolabs.agent_runtime.hitl_store` | `tidaltolabs-agent-runtime` |
 
