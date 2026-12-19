@@ -75,22 +75,22 @@ flowchart LR
 
 ```mermaid
 sequenceDiagram
-    participant App as 下游宿主 / agent-core
+    participant App as "下游宿主 / agent-core"
     participant Router as LlmRouter (primary -> fallbacks)
     participant Asm as assembly.assemble_chat_request
     participant Wire as Anthropic / Responses / Completions / Gemini
 
     App->>Router: stream(history, options=ChatOptions(...))
-    Note over Router: 轮次 1 使用 Claude (anthropic-messages)
-    Router->>Asm: prepare_messages + 组装 Anthropic 请求
-    Asm-->>Wire: 发射带 cache_control 与 thinking.budget 的请求
+    Note over Router: "轮次 1 使用 Claude (anthropic-messages)"
+    Router->>Asm: "prepare_messages + 组装 Anthropic 请求"
+    Asm-->>Wire: "发射带 cache_control 与 thinking.budget 的请求"
     Wire-->>App: ChatStreamChunk(thinking_signature="sig_c1", normalized_finish_reason="tool_calls")
-    App->>App: resp.to_assistant_message() 记录 source_model/signature
+    App->>App: "resp.to_assistant_message() 记录 source_model/signature"
 
-    Note over Router: 轮次 2 主模型失败或主动切至 DeepSeek / 未知模型
+    Note over Router: "轮次 2 主模型失败或主动切至 DeepSeek / 未知模型"
     Router->>Asm: prepare_messages(source_model="claude-sonnet-4-5", target="deepseek-reasoner")
-    Asm->>Asm: 检测到异构模型切换 -> 自动剥离 sig_c1 与 Claude 思考块，归一化 call_id，记录 diagnostics
-    Asm-->>Wire: 发射标准/DeepSeek 请求（零 400 签名冲突）
+    Asm->>Asm: "检测到异构模型切换 -> 自动剥离 sig_c1 与 Claude 思考块，归一化 call_id，记录 diagnostics"
+    Asm-->>Wire: "发射标准/DeepSeek 请求（零 400 签名冲突）"
     Wire-->>App: ChatResponse(normalized_finish_reason="stop", diagnostics=...)
 ```
 

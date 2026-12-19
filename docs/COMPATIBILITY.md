@@ -8,12 +8,12 @@
 
 | 子仓库 | 层级 | 运行时 | 当前版本 | 主要收口内容 |
 | --- | --- | --- | --- | --- |
-| `agent-protocol` | L0 | Python + Node | `1.0.0` | 正式版 GA（tag `983da7d`，文档校准 `9cb79e7`），冻结 SSE v1 19 帧与 LT 12 态公开契约及 `"sideEffects": false` |
-| `agent-llm` | L0 | Python | `1.0.0` | 正式版 GA（tag `75c319f`，文档校准 `4c5e1e5`），保留 `LlmRouter` 协同池化、`aclose_current_loop()`、跨线程 ACM 退栈与 `httpx>=0.27,<1.0` |
-| `safe-sql` | L0 | Python | `1.0.0` | 正式版 GA（tag `4c7be8e`，文档校准 `b082a61`），保持 `py.typed` 与零强依赖独立 L0 基座 |
-| `agent-core` | L1 | Python | `1.0.0` | 正式版 GA（tag `f0d1916`，文档校准 `276e517`），内部依赖下界 `>=1.0.0,<2.0`，保留 `ToolBatchExecutor` 批量落库与 `CancelledError` shield 护栏 |
+| `agent-protocol` | L0 | Python + Node | `1.0.0` | 正式版 GA（tag `983da7d`，文档校准 `6c63041`），冻结 SSE v1 19 帧与 LT 12 态公开契约及 `"sideEffects": false` |
+| `agent-llm` | L0 | Python | `1.0.0` | 正式版 GA（tag `75c319f`，文档校准 `b952416`），保留 `LlmRouter` 协同池化、`aclose_current_loop()`、跨线程 ACM 退栈与 `httpx>=0.27,<1.0` |
+| `safe-sql` | L0 | Python | `1.0.0` | 正式版 GA（tag `4c7be8e`，文档校准 `1499adf`），保持 `py.typed` 与零强依赖独立 L0 基座 |
+| `agent-core` | L1 | Python | `1.0.0` | 正式版 GA（tag `f0d1916`，文档校准 `71ce50b`），内部依赖下界 `>=1.0.0,<2.0`，保留 `ToolBatchExecutor` 批量落库与 `CancelledError` shield 护栏 |
 | `agent-runtime` | L1 | Python | `1.0.0`（3 包） | 正式版 GA（tag `9a43d9c`，文档校准 `2280408`），保留交付卡取消隔离、单列非外键自增主键判定与 `max_scan_rows=5000` 截断告警；修复 Python 3.10 `asyncio.TimeoutError` 测试兼容 |
-| `agent-web-core` | L1 | Node / TS | `1.0.0`（2 包） | 正式版 GA（tag `32d6d6b`，文档校准 `a093fa3`），内部依赖 `^1.0.0` 与 `"sideEffects": false`，保留 `mergeHeadersCaseInsensitive` 与 `ChartArtifactView` 对称守卫 |
+| `agent-web-core` | L1 | Node / TS | `1.0.0`（2 包） | 正式版 GA（tag `32d6d6b`，文档校准 `3a44da7`），内部依赖 `^1.0.0` 与 `"sideEffects": false`，保留 `mergeHeadersCaseInsensitive` 与 `ChartArtifactView` 对称守卫 |
 | `agent-plugins` | L2 | Python | `1.0.0`（2 包） | 正式版 GA（tag `90794bc`，文档/解包卫生校准 `41df50e`），内部依赖 `>=1.0.0,<2.0`、`markdown-kit>=0.8.1,<1.0`；`RemoteSseEvalRunner` 与 `RemoteHttpSseEvalTransport` 共享 `_validate_path_template`（`main` 已补齐 `{{literal}}` 对称解包） |
 | `agent-web-demo` | Demo | Node / Vue 3 | `1.0.0`（`private`） | 正式版 GA（tag `a2f26b0`，文档校准 `46b2cec`），对齐 `@tidaltolabs/agent-*@^1.0.0` 与全部 `markdown-kit` 依赖 `^0.8.1`，`mockFetch.ts` 版本升级至 `1.0.0` |
 
