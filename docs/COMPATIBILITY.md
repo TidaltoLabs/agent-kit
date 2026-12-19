@@ -2,53 +2,56 @@
 
 最后更新：2026-12-19
 
-本文档记录 `agent-kit` 各子仓库的演进基线、公开 PyPI / npm 包清单（含 `v1.0.0-rc.3` 生产反哺收口与 `markdown-kit@0.8.1` 协同基线）及跨仓依赖对齐状态。跨包接缝契约总表见 [跨包接缝契约总表](SEAMS.md)。
+本文档记录 `agent-kit` 各子仓库的演进基线、公开 PyPI / npm 包清单（含 `v1.0.0` 正式版 GA 与 `markdown-kit@0.8.1` 协同基线）及跨仓依赖对齐状态。跨包接缝契约总表见 [跨包接缝契约总表](SEAMS.md)。
 
-## 一、子仓库收口矩阵（`v1.0.0-rc.3`）
+## 一、子仓库收口矩阵（`v1.0.0` 正式版 GA）
 
 | 子仓库 | 层级 | 运行时 | 当前版本 | 主要收口内容 |
 | --- | --- | --- | --- | --- |
-| `agent-protocol` | L0 | Python + Node | `1.0.0rc3` / `1.0.0-rc.3` | 锁步升版至 `1.0.0-rc.3`（`4a41746`），保持 19 帧与 12 态契约及 `"sideEffects": false` |
-| `agent-llm` | L0 | Python | `1.0.0rc3` | 加固 `LlmRouter` 覆盖已关闭 `existing` 客户端与跨线程 `_schedule_loop_close` ACM 退出回收（`_bg_close_tasks` 强引用与 `coro.close()`），收紧 `httpx>=0.27,<1.0`（`bcd1b1a`） |
-| `safe-sql` | L0 | Python | `1.0.0rc3` | 锁步升版至 `1.0.0rc3`（`f92b926`），保持 `py.typed` 与零强依赖独立 L0 基座 |
-| `agent-core` | L1 | Python | `1.0.0rc3` | `ToolBatchExecutor` 批内 `tool_results` 聚合单次落库，新增 `except asyncio.CancelledError` 经 `asyncio.shield` 保护前序已完成结果不丢写，收紧 `httpx>=0.27,<1.0` 与内部下界 `>=1.0.0rc3,<2.0`（`cd991a2`） |
-| `agent-runtime` | L1 | Python | `1.0.0rc3`（3 包） | `AsyncJobManager` 在 `complete_task` 成功后隔离交付卡片异常及停机 `CancelledError`（禁止覆盖 `succeeded` 终态）；`sqlalchemy` 将自增主键跳过判定细化为单列非外键整型自增（优先于 `id_codec`）并新增 `max_scan_rows=5000` 截断上限与告警；收紧 `httpx>=0.27,<1.0`（`0e6c924`） |
-| `agent-web-core` | L1 | Node / TS | `1.0.0-rc.3`（2 包） | `agent-client` 抽取 O(n) `mergeHeadersCaseInsensitive` 助手保留键名原始大小写并消除撞键；`agent-state` 扩展 `ChartArtifactView` 元字段并在 `normalizeChartArtifactView`/`dehydrateTurnState` 对称拒绝 `null` 与数组（`3fcc1cb`） |
-| `agent-plugins` | L2 | Python | `1.0.0rc3`（2 包） | `BoundedTtlCache` 新增 `sliding_ttl` 与 `evict_under_pressure(..., include_expired, threshold_ratio)`；`markdown-kit` 下界对齐 `>=0.8.1,<1.0`；`agent-eval` 提取模块级 `_validate_path_template` 严拒格式说明符/转换标记并对齐 4 类路径模板与运行期 `.format()`；收紧 `httpx>=0.27,<1.0`（`2389991`） |
-| `agent-web-demo` | Demo | Node / Vue 3 | `1.0.0-rc.3`（`private`） | 对齐 `@tidaltolabs/agent-*@^1.0.0-rc.3` 与全部 `markdown-kit` 依赖 `^0.8.1`（含 `table-export`），`mockFetch.ts` 版本升级至 `1.0.0rc3`（`a83b711`） |
+| `agent-protocol` | L0 | Python + Node | `1.0.0` | 正式版 GA（`983da7d`），冻结 SSE v1 19 帧与 LT 12 态公开契约及 `"sideEffects": false` |
+| `agent-llm` | L0 | Python | `1.0.0` | 正式版 GA（`75c319f`），保留 `LlmRouter` 协同池化、`aclose_current_loop()`、跨线程 ACM 退栈与 `httpx>=0.27,<1.0` |
+| `safe-sql` | L0 | Python | `1.0.0` | 正式版 GA（`4c7be8e`），保持 `py.typed` 与零强依赖独立 L0 基座 |
+| `agent-core` | L1 | Python | `1.0.0` | 正式版 GA（`f0d1916`），内部依赖下界 `>=1.0.0,<2.0`，保留 `ToolBatchExecutor` 批量落库与 `CancelledError` shield 护栏 |
+| `agent-runtime` | L1 | Python | `1.0.0`（3 包） | 正式版 GA（`9a43d9c`），保留交付卡取消隔离、单列非外键自增主键判定与 `max_scan_rows=5000` 截断告警；修复 Python 3.10 `asyncio.TimeoutError` 测试兼容 |
+| `agent-web-core` | L1 | Node / TS | `1.0.0`（2 包） | 正式版 GA（`32d6d6b`），内部依赖 `^1.0.0` 与 `"sideEffects": false`，保留 `mergeHeadersCaseInsensitive` 与 `ChartArtifactView` 对称守卫 |
+| `agent-plugins` | L2 | Python | `1.0.0`（2 包） | 正式版 GA（`90794bc`），内部依赖 `>=1.0.0,<2.0`、`markdown-kit>=0.8.1,<1.0`；`RemoteSseEvalRunner` 与 `RemoteHttpSseEvalTransport` 共享 `_validate_path_template`；修复 Python 3.10/3.11 f-string 测试兼容 |
+| `agent-web-demo` | Demo | Node / Vue 3 | `1.0.0`（`private`） | 正式版 GA（`a2f26b0`），对齐 `@tidaltolabs/agent-*@^1.0.0` 与全部 `markdown-kit` 依赖 `^0.8.1`，`mockFetch.ts` 版本升级至 `1.0.0` |
 
 ## 二、公开 PyPI 包清单（共 9 个 `agent-kit` 包 + 协同 `markdown-kit` 3 个，PEP 420 `tidaltolabs.*`）
 
 | 所属仓库 | PyPI 分发名 | Import 命名空间 | 当前版本（PEP 420） | 说明 |
 | --- | --- | --- | --- | --- |
-| `agent-protocol` | `tidaltolabs-agent-protocol` | `tidaltolabs.agent_protocol` | `1.0.0rc3` | 已通过 OIDC 发布 `1.0.0rc3` |
-| `agent-llm` | `tidaltolabs-agent-llm` | `tidaltolabs.agent_llm` | `1.0.0rc3` | 已通过 OIDC 发布 `1.0.0rc3` |
-| `safe-sql` | `tidaltolabs-safe-sql` | `tidaltolabs.safe_sql` | `1.0.0rc3` | 已通过 OIDC 发布 `1.0.0rc3` |
-| `agent-core` | `tidaltolabs-agent-core` | `tidaltolabs.agent_core` | `1.0.0rc3` | 已通过 OIDC 发布 `1.0.0rc3` |
-| `agent-runtime` | `tidaltolabs-agent-runtime` | `tidaltolabs.agent_runtime` | `1.0.0rc3` | 四维正交无表微内核主包（已通过 OIDC 发布） |
-| `agent-runtime` | `tidaltolabs-agent-runtime-fastapi` | `tidaltolabs.agent_runtime_fastapi` | `1.0.0rc3` | 可选 FastAPI 路由子包（含 `py.typed`，已通过 OIDC 发布） |
-| `agent-runtime` | `tidaltolabs-agent-runtime-sqlalchemy` | `tidaltolabs.agent_runtime_sqlalchemy` | `1.0.0rc3` | SQLAlchemy 三模式适配器与 7 表包（含 `py.typed`，已通过 OIDC 发布） |
-| `agent-plugins` | `tidaltolabs-agent-plugins` | `tidaltolabs.agent_plugins` | `1.0.0rc3` | 官方 8 大 extras 插件集（已通过 OIDC 发布） |
-| `agent-plugins` | `tidaltolabs-agent-eval` | `tidaltolabs.agent_eval` | `1.0.0rc3` | 独立评测子包（已通过 OIDC 发布） |
+| `agent-protocol` | `tidaltolabs-agent-protocol` | `tidaltolabs.agent_protocol` | `1.0.0` | 已通过 OIDC 发布正式版 `1.0.0` |
+| `agent-llm` | `tidaltolabs-agent-llm` | `tidaltolabs.agent_llm` | `1.0.0` | 已通过 OIDC 发布正式版 `1.0.0` |
+| `safe-sql` | `tidaltolabs-safe-sql` | `tidaltolabs.safe_sql` | `1.0.0` | 已通过 OIDC 发布正式版 `1.0.0` |
+| `agent-core` | `tidaltolabs-agent-core` | `tidaltolabs.agent_core` | `1.0.0` | 已通过 OIDC 发布正式版 `1.0.0` |
+| `agent-runtime` | `tidaltolabs-agent-runtime` | `tidaltolabs.agent_runtime` | `1.0.0` | 四维正交无表微内核主包（已通过 OIDC 发布） |
+| `agent-runtime` | `tidaltolabs-agent-runtime-fastapi` | `tidaltolabs.agent_runtime_fastapi` | `1.0.0` | 可选 FastAPI 路由子包（含 `py.typed`，已通过 OIDC 发布） |
+| `agent-runtime` | `tidaltolabs-agent-runtime-sqlalchemy` | `tidaltolabs.agent_runtime_sqlalchemy` | `1.0.0` | SQLAlchemy 三模式适配器与 7 表包（含 `py.typed`，已通过 OIDC 发布） |
+| `agent-plugins` | `tidaltolabs-agent-plugins` | `tidaltolabs.agent_plugins` | `1.0.0` | 官方 8 大 extras 插件集（已通过 OIDC 发布） |
+| `agent-plugins` | `tidaltolabs-agent-eval` | `tidaltolabs.agent_eval` | `1.0.0` | 独立评测子包（已通过 OIDC 发布） |
 | `markdown-kit/markdown-echarts-py` | `tidaltolabs-markdown-echarts` | `tidaltolabs.markdown_echarts` | `0.8.1` | 协同生态 L0 图表校验与自动推图策略 `TableChartPolicy`（混合年份表头、`sourceHeader`/`dimensions`/单对象 `series`/`has_data_container`） |
 | `markdown-kit/markdown-mermaid-py` | `tidaltolabs-markdown-mermaid` | `tidaltolabs.markdown_mermaid` | `0.8.1` | 协同生态 L0 Mermaid 清洗与保护工具包 |
 | `markdown-kit/morphdoc-py` | `tidaltolabs-morphdoc` | `tidaltolabs.morphdoc` | `0.8.1` | 协同生态 L0 MorphDoc SDK（含 `py.typed`、`httpx>=0.27,<1.0`） |
 
 ## 三、公开 npm 包清单（共 3 个）
 
-| 所属仓库 | npm 包名 | 当前 `rc` 版本 | `latest` 稳定版本 |
+| 所属仓库 | npm 包名 | `latest` 正式版本 | 历史预发布通道 |
 | --- | --- | --- | --- |
-| `agent-protocol` | `@tidaltolabs/agent-protocol` | `1.0.0-rc.3` | `0.5.1` |
-| `agent-web-core` | `@tidaltolabs/agent-client` | `1.0.0-rc.3` | `0.5.0` |
-| `agent-web-core` | `@tidaltolabs/agent-state` | `1.0.0-rc.3` | `0.5.0` |
+| `agent-protocol` | `@tidaltolabs/agent-protocol` | `1.0.0` | `rc: 1.0.0-rc.3` / `beta: 1.0.0-beta.12` |
+| `agent-web-core` | `@tidaltolabs/agent-client` | `1.0.0` | `rc: 1.0.0-rc.3` / `beta: 1.0.0-beta.12` |
+| `agent-web-core` | `@tidaltolabs/agent-state` | `1.0.0` | `rc: 1.0.0-rc.3` / `beta: 1.0.0-beta.12` |
 
 > 注：`agent-web-demo` 设定为 `private: true`，仅作为参考样板工程提供完整对接源码与测试，不向 npm 发包。
 
-## 四、`v1.0.0-rc.3` 生产反哺收口与三矩阵验收摘要
+## 四、`v1.0.0` GA 验收与纯稳定版三矩阵实测摘要
 
-1. **连接池、批量落库与交付隔离**：`LlmRouter` 补齐替换已关闭 `existing` 客户端与跨线程关闭时的 ACM 退栈与 Task 强引用保护；`ToolBatchExecutor` 批内 `tool_results` 单次聚合落库并护住 `CancelledError` 取消前序结果；`AsyncJobManager` 在 `complete_task` 成功后彻底隔离交付卡片异常及停机取消竞态。
-2. **存量表、缓存、评测与前端 SDK**：`MappedSqlToolAuditStore` 细化单列非外键整型自增主键判定（优先跳过 `id_codec`）与 `max_scan_rows` 截断上限告警；`BoundedTtlCache` 新增 `sliding_ttl` 与 `evict_under_pressure(..., include_expired, threshold_ratio)`；`agent-eval` 提取模块级 `_validate_path_template` 严拒格式说明符/转换标记并完全对齐 4 模板运行期 `.format()`；`agent-web-core` 统一 O(n) `mergeHeadersCaseInsensitive` 并扩展对称守卫的 `ChartArtifactView` 元字段。
-3. **依赖边界与三矩阵隔离实测**：全 7 个含 `httpx` 的 Python `pyproject.toml` 统一收紧 `httpx>=0.27,<1.0`，`agent-plugins` 与 `agent-web-demo` 全量对齐 `markdown-kit@0.8.1`；`/tmp` 干净 `uv` 三套矩阵全绿——矩阵 1（最小生产，16 dists、`httpx==0.29.0`）、矩阵 2（无表微内核，17 dists、`httpx==0.29.0`、并行 2 工具单次批量 `upsert_tool_results` + `AsyncJobManager` 交付卡取消隔离 + `LlmRouter` ACM 退栈）、矩阵 3（全量，33 dists、9 个 `agent-kit` 包 `1.0.0rc3` + `py.typed` + PEP 420 `tidaltolabs.__file__ is None` + 3 个 `markdown-kit` 包 `0.8.1` + `httpx==0.29.0`）。
+1. **三方宿主签字**：`huanxi-menagement`、`big-data-project` 与 `MorphDoc` 已完成 `v1.0.0-rc.3` / `0.8.1` 全量验收并签字确认 Go for `v1.0.0`（`markdown-kit@0.8.1` 与 `morphdoc-server@0.8.1` 同步正式封板）。
+2. **GA 卫生收口**：`RemoteSseEvalRunner` 与 `RemoteHttpSseEvalTransport` 共享 `_validate_path_template` 完成对称构造期路径模板校验；修复 `agent-eval` 测试 PEP 701 嵌套引号 f-string 与 `agent-runtime` 测试 `asyncio.TimeoutError` 兼容性，`agent-runtime` 与 `agent-plugins` `CI main`（Python 3.10/3.11/3.12）全部绿灯通过。
+3. **纯稳定版三矩阵隔离实测（不带 `--prerelease` 开关）**：
+   - **矩阵 1（最小生产）**：16 dists、`httpx==0.29.0`、PEP 420 干净、零重扩展、`BoundedTtlCache(sliding_ttl=True)` 通过；
+   - **矩阵 2（无表微内核）**：17 dists、`httpx==0.29.0`、零 `sqlalchemy`/`fastapi`，并行 2 工具单次批量 `upsert_tool_results`、`AsyncJobManager` 交付卡取消隔离与 `LlmRouter` ACM 退栈通过；
+   - **矩阵 3（全量）**：33 dists，9 个 `agent-kit` 包 `1.0.0` + `py.typed` + PEP 420 `tidaltolabs.__file__ is None` + 3 个 `markdown-kit` 包 `0.8.1` + `httpx==0.29.0` + `redis==8.2.1`（零预发布泄漏），`RemoteSseEvalRunner`/`RemoteHttpSseEvalTransport` 模板拒绝与 `MappedSqlToolAuditStore` 单列自增主键/`max_scan_rows=2` 全部通过。
 
 ## 五、兼容垫片（Shims）`1.x` 冻结策略
 
