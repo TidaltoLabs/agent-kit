@@ -1,7 +1,7 @@
 ---
 title: M31 · 运行时两层收口/防泄漏/真 PG 安全与无头前端 DX 闭环
 type: milestone
-status: pending
+status: in_progress
 milestone: M31
 version_range: 1.1.0rc1 / 1.1.0-rc.1
 updated: 2026-12-19
@@ -68,14 +68,14 @@ related:
   - [ ] FastAPI：`GET /capabilities` 按 `access_policy` 过滤可见模式；无表模式要求 `TurnHistoryPort` 校验 `user_id`；`POST /conversations` 校验模式权限；`TurnLifecycleCoordinator` 路径先鉴权再建会话；SSE 流内异常兜底发 `error` 帧；全部 16 路由统一 `_raise_http_for_domain_error`；产物下载加 `X-Content-Type-Options: nosniff`；拒绝矛盾 HITL 载荷。
 
 ### M31b · `repos/agent-web-core`（2 包）
-- [ ] **客户端韧性与通用鉴权（`C74`）**：
-  - [ ] **P0-8**：修复 `AgentClient._streamRunInternal` 严格区分用户 `onFrame` 异常（立即上抛）与网络断流异常（带 jitter + `maxBackoffMs`），并将 `state.cursor` 推进移至 `onFrame` 成功后；
-  - [ ] 401 单飞刷新引入 `refreshEpoch` 防延迟请求二次触发刷新；`seqStore` 改节流写入（终态/间隔 flush）+ 有界/TTL 淘汰 + 清理旧 run 孤儿键 + `QuotaExceededError` 可恢复；`sse-reader` 支持纯 `\r` 行尾与预中止 `reader.cancel()`；`requestJson` 支持 HTTP 204；公开受鉴权保护的 `request()` / `requestBlob()`。
-- [ ] **状态归约与控制器高内聚联动（`C74`）**：
-  - [ ] 修复 `turn-reducer.ts:712` 并发子代理按 `(subagentId, stepId)` 联合键匹配、`hydrateTurnState` 保留真实 `lastSeq` 防续流文本翻倍、`circuit_breaker` 归约为 `error`/`failed`、`error` 终态与 `markCancelled` 补齐折叠与占位符/属性清理、深拷贝易变嵌套字段防可变引用泄漏；
-  - [ ] 修复 `TaskBoardController` 幽灵任务回收（服务端缺失即移除非活跃或过久失联项）、`startAutoRefresh` 停止函数代际隔离与 `dispose()`；
-  - [ ] 修复 `hitl-form.ts` `maxRevisions === 0` 语义反转（且默认上限对齐后端 `3`）、`/g` 正则无状态匹配、`initialValues` `null` 回落默认值、`select`/`multiselect`/`date` 校验；
-  - [ ] `ConversationSessionController` 自动联动 `turnController` 与 `taskBoard`、暴露 `resumeIfActive()`、`loadConversations` 加 `disposed` 与 `opEpoch` 保护、消除 `selectConversation` 重复 `/active-run` 请求、`cancelActiveRun` 先 flush 再取消；修复 `frame-batcher` 首帧多调度空转 RAF。
+- [x] **客户端韧性与通用鉴权（`C74`）**：
+  - [x] **P0-8**：修复 `AgentClient._streamRunInternal` 严格区分用户 `onFrame` 异常（立即上抛）与网络断流异常（带 jitter + `maxBackoffMs`），并将 `state.cursor` 推进移至 `onFrame` 成功后；
+  - [x] 401 单飞刷新引入 `refreshEpoch` 防延迟请求二次触发刷新；`seqStore` 改节流写入（终态/间隔 flush）+ 有界/TTL 淘汰 + 清理旧 run 孤儿键 + `QuotaExceededError` 可恢复；`sse-reader` 支持纯 `\r` 行尾与预中止 `reader.cancel()`；`requestJson` 支持 HTTP 204；公开受鉴权保护的 `request()` / `requestBlob()`。
+- [x] **状态归约与控制器高内聚联动（`C74`）**：
+  - [x] 修复 `turn-reducer.ts:712` 并发子代理按 `(subagentId, stepId)` 联合键匹配、`hydrateTurnState` 保留真实 `lastSeq` 防续流文本翻倍、`circuit_breaker` 归约为 `error`/`failed`、`error` 终态与 `markCancelled` 补齐折叠与占位符/属性清理、深拷贝易变嵌套字段防可变引用泄漏；
+  - [x] 修复 `TaskBoardController` 幽灵任务回收（服务端缺失即移除非活跃或过久失联项）、`startAutoRefresh` 停止函数代际隔离与 `dispose()`；
+  - [x] 修复 `hitl-form.ts` `maxRevisions === 0` 语义反转（且默认上限对齐后端 `3`）、`/g` 正则无状态匹配、`initialValues` `null` 回落默认值、`select`/`multiselect`/`date` 校验；
+  - [x] `ConversationSessionController` 自动联动 `turnController` 与 `taskBoard`、暴露 `resumeIfActive()`、`loadConversations` 加 `disposed` 与 `opEpoch` 保护、消除 `selectConversation` 重复 `/active-run` 请求、`cancelActiveRun` 先 flush 再取消；修复 `frame-batcher` 首帧多调度空转 RAF。
 
 ---
 
@@ -130,4 +130,13 @@ related:
 
 ## 九、验收记录
 
-> 留待 `M31` 编码验收时由执行者如实填写。
+### M31b（`repos/agent-web-core`）阶段验收记录（已完成）
+- **本地提交**：`repos/agent-web-core` `f52b80d`（版本号暂维持 `1.0.0`，锁步升版留至 `M33`；未推远端）。
+- **门禁与构建结果**（隔离消费 M29a `@tidaltolabs/agent-protocol` 本地 tarball，探针 `{ hasScopeCode: false, hasSqlTrace: false }`；结束后已干净复原 `pnpm-workspace.yaml` 与 `pnpm-lock.yaml`，零 `file:/tmp` 残留，且经临时目录确认兼容 npm `1.0.0`）：
+  - `pnpm run check`（build + typecheck + test:coverage）：**`7 passed / 51 passed`**，覆盖率 **`Stmts 90.04% | Branch 82.75% | Funcs 93.91% | Lines 90.66%`**（`agent-client` `88.66%`、`agent-state` `90.86%`）；
+  - `node .github/scripts/pack-verify.mjs`：`ESM consumer smoke OK`；
+  - 零 `any` 静态扫描通过；`git diff --check` 通过；
+  - 本地 tarball：`/tmp/agent-kit-1.1rc1-dist/tidaltolabs-agent-client-1.0.0.tgz`（`41K`）、`/tmp/agent-kit-1.1rc1-dist/tidaltolabs-agent-state-1.0.0.tgz`（`69K`）。
+- **独立审查与复审闭环**：
+  - 首轮审计 `ecdaf88d`（6 P1 + 7 P2）→ 修复 → 第二轮复审 `32fc3962`（2 P1）→ 修复 → 终审 `db89c57c`（检出 `recordUnpersisted` 1 处同源 P1）→ 根治修复 → 终审签字 **`PASS`（零 P0/P1）**。
+- **待续**：`M31a`（`repos/agent-runtime` 3 包）留待下一步 Wave 2C 推进验收。

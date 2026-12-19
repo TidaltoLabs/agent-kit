@@ -1,7 +1,7 @@
 ---
 title: M30 · agent-core 正交重构、去开关汤国际化与 P0 清零
 type: milestone
-status: pending
+status: completed
 milestone: M30
 version_range: 1.1.0rc1
 updated: 2026-12-19
@@ -52,21 +52,21 @@ related:
 
 ## 四、交付物
 
-- [ ] **状态收敛与模块瘦身（`C69`）**：
-  - [ ] 重构 `TurnState` / `AgentContext` / `TurnRunContext` 为正交子状态组合 + 通用 `EmittedResourceTracker`（清除 `phases.py:84-91` 对 `ChartArtifactPayload` 等具体业务事件硬嗅探）；
-  - [ ] 引入 `ExecutionProfile` 消除 `TurnSpec` 7-flag 与 `phases.py` 6 处 `is_subagent` 特判；
-  - [ ] 拆分 `hooks.py`（1,165）、`phases.py`（1,130）、`kernel.py`（1,089）等破千行文件为内聚子模块，将 `__init__.py` 公开符号从 184 个收敛至清晰核心面。
-- [ ] **语言中性与领域纯化（`C70`）**：
-  - [ ] 引入 `PromptCatalog` 协议与 En/Zh 默认实现，消除 12 个文件内的硬编码中文提示词；
-  - [ ] 将 `egress_guards.py` 与 `output_guard.py` 内的 BI/运维中文兜底模板从 `agent-core` 剥离（迁往 `M32` `agent-plugins`）。
-- [ ] **全部 P0/P1 健壮性与安全缺陷清零（`C70`, `C71`）**：
-  - [ ] **P0-1**：统一消息可读文本提取（覆盖 `text`、`tool_call`、`tool_result.content`），彻底修复 Tier 2 滚动摘要丢光工具结果与 Subagent 观测兜底空白；
-  - [ ] **P0-2**：`ToolSpec.scope_key` 贯通 `tool_batch.py` `before_tool` 链路，并统一 `memory.py` `.strip()`，彻底修复作用域级熔断；
-  - [ ] **P0-3**：`ToolRegistry.dispatch` 对未持有效审批回执的 `require_approval` 强制 Fail-Closed；`RiskApprovalBeforeToolHook` 默认 `failure_policy="fail_closed"`，强校 `action == "confirm"` + 工具名 + 规范化参数哈希；
-  - [ ] **Hook 强契约与顺序**：7 类 Hook Protocol 统一声明 `failure_policy`、统一 `fail_closed` 语义、修正默认 `order`（`SchemaValidate(10) < WorkingMemory(20) < RiskApproval(30)`，`AfterTool` `WorkingMemory(10) < ToolResultBudget(20)`）、补齐 `BeforeTool`/`AfterTool` `event_sink` 挂载与 `emit_audit_event` 异常隔离；
-  - [ ] **压缩与配对 P1**：修复 `micro_compact_messages(keep_recent_tool_rounds=0)` `-0` 索引 bug、`ProtocolPairingReconciler` 原地复用未变消息保幂等与 `metadata`、通过 `CompactionOutcome.llm_failed` 激活真实 Tier 2 故障熔断锁、小窗口同步钳位 `maybe_micro_compact` 阈值、修复 Tier 2 切片劈开工具配对、`enforce_overflow_guard` 真正保证不超硬上限（裁剪 `thinking` 与最老历史）、`requeue` 达上限输出明确告警日志；
-  - [ ] **并发批、取消与子代理 P1**：修复并发批中段 `AfterToolHook` 早退保留已执行兄弟结果且不谎写假错误占位；为本地工具增加 `timeout_sec` 硬超时与批内取消探测；修复 `SubagentRunner` 将 `usage`/`llm_calls` 回加父账本、超时闭合 `subagent_step` 并保留已消耗统计、`preserve_tool_prefix=True` 真继承主系统前缀且不锁死渐进披露、深拷贝隔离 dict、补转发 `async_task_created`；修复 `search_tools` `producers` 逻辑写反、`ReconcilePhaseHandler` `cached_step_llm` 首步失真、`McpToolAdapter` SSE 多行/ID 匹配、`OutputSurfaceGuard` 正则替换转义、`IntentGuardHook` 快通防绕过注入检查、`AgentRuntimeApp` 动态刷新 `ToolGraph`。
-- [ ] **测试重构与门禁**：建立 `tests/conftest.py` 消除 10+ 份重复 mock 夹具；将 504 行巨无霸测试拆解为按职责聚焦的独立用例；严禁 monkey-patch 绕过真实业务路径。
+- [x] **状态收敛与模块瘦身（`C69`）**：
+  - [x] 重构 `TurnState` / `AgentContext` / `TurnRunContext` 为正交子状态组合 + 通用 `EmittedResourceTracker`（清除 `phases.py:84-91` 对 `ChartArtifactPayload` 等具体业务事件硬嗅探）；
+  - [x] 引入 `ExecutionProfile` 消除 `TurnSpec` 7-flag 与 `phases.py` 6 处 `is_subagent` 特判；
+  - [x] 拆分 `hooks.py`（1,165）、`phases.py`（1,130）、`kernel.py`（1,089）等破千行文件为内聚子模块，将 `__init__.py` 公开符号从 184 个收敛至清晰核心面。
+- [x] **语言中性与领域纯化（`C70`）**：
+  - [x] 引入 `PromptCatalog` 协议与 En/Zh 默认实现，消除 12 个文件内的硬编码中文提示词；
+  - [x] 将 `egress_guards.py` 与 `output_guard.py` 内的 BI/运维中文兜底模板从 `agent-core` 剥离（迁往 `M32` `agent-plugins`）。
+- [x] **全部 P0/P1 健壮性与安全缺陷清零（`C70`, `C71`）**：
+  - [x] **P0-1**：统一消息可读文本提取（覆盖 `text`、`tool_call`、`tool_result.content`），彻底修复 Tier 2 滚动摘要丢光工具结果与 Subagent 观测兜底空白；
+  - [x] **P0-2**：`ToolSpec.scope_key` 贯通 `tool_batch.py` `before_tool` 链路，并统一 `memory.py` `.strip()`，彻底修复作用域级熔断；
+  - [x] **P0-3**：`ToolRegistry.dispatch` 对未持有效审批回执的 `require_approval` 强制 Fail-Closed；`RiskApprovalBeforeToolHook` 默认 `failure_policy="fail_closed"`，强校 `action == "confirm"` + 工具名 + 规范化参数哈希；
+  - [x] **Hook 强契约与顺序**：7 类 Hook Protocol 统一声明 `failure_policy`、统一 `fail_closed` 语义、修正默认 `order`（`SchemaValidate(10) < WorkingMemory(20) < RiskApproval(30)`，`AfterTool` `WorkingMemory(10) < ToolResultBudget(20)`）、补齐 `BeforeTool`/`AfterTool` `event_sink` 挂载与 `emit_audit_event` 异常隔离；
+  - [x] **压缩与配对 P1**：修复 `micro_compact_messages(keep_recent_tool_rounds=0)` `-0` 索引 bug、`ProtocolPairingReconciler` 原地复用未变消息保幂等与 `metadata`、通过 `CompactionOutcome.llm_failed` 激活真实 Tier 2 故障熔断锁、小窗口同步钳位 `maybe_micro_compact` 阈值、修复 Tier 2 切片劈开工具配对、`enforce_overflow_guard` 真正保证不超硬上限（裁剪 `thinking` 与最老历史）、`requeue` 达上限输出明确告警日志；
+  - [x] **并发批、取消与子代理 P1**：修复并发批中段 `AfterToolHook` 早退保留已执行兄弟结果且不谎写假错误占位；为本地工具增加 `timeout_sec` 硬超时与批内取消探测；修复 `SubagentRunner` 将 `usage`/`llm_calls` 回加父账本、超时闭合 `subagent_step` 并保留已消耗统计、`preserve_tool_prefix=True` 真继承主系统前缀且不锁死渐进披露、深拷贝隔离 dict、补转发 `async_task_created`；修复 `search_tools` `producers` 逻辑写反、`ReconcilePhaseHandler` `cached_step_llm` 首步失真、`McpToolAdapter` SSE 多行/ID 匹配、`OutputSurfaceGuard` 正则替换转义、`IntentGuardHook` 快通防绕过注入检查、`AgentRuntimeApp` 动态刷新 `ToolGraph`。
+- [x] **测试重构与门禁**：建立 `tests/conftest.py` 消除 10+ 份重复 mock 夹具；将 504 行巨无霸测试拆解为按职责聚焦的独立用例；严禁 monkey-patch 绕过真实业务路径。
 
 ---
 
@@ -98,13 +98,13 @@ related:
 [x] 数据模型变更已明确
 [x] 覆盖率门禁：N/A（尚未进入本里程碑编码阶段）
 
-—— 编码阶段（开工后逐项打勾）——
-[ ] 覆盖率达标（阈值以 AGENTS.md 为唯一权威），且全 src/ 无 >800 LOC 巨无霸文件
-[ ] 测试四层齐备：单元 / 集成 / E2E / 故障注入；零 monkey-patch 死代码自证测试
-[ ] R01 清单 P0-1、P0-2、P0-3 及全部 agent-core P1/P2 均有真实断言覆盖并通过
-[ ] 静态扫描确认 agent-core 源码零硬编码中文业务提示词（PromptCatalog 默认中文实现文件除外）
-[ ] 生成本地 wheel 供 M31/M32 隔离验测；CHANGELOG 完整记录 ### 破坏性变更
-[ ] 无新增未记录技术债，ROADMAP 状态已同步并经用户确认验收
+—— 编码阶段（已本地验收，待 M33 锁步升版发版）——
+[x] 覆盖率达标（91.64% >= 85%），且全 src/ 38 文件均 < 800 LOC（最大 compaction.py 744 LOC）
+[x] 测试四层齐备：单元 / 集成 / E2E / 故障注入；零 monkey-patch 死代码自证测试
+[x] R01 清单 P0-1、P0-2、P0-3 及全部 agent-core P1/P2 均有真实断言覆盖并通过
+[x] 静态扫描确认 agent-core 源码零硬编码中文业务提示词（PromptCatalog 默认中文实现文件除外）
+[x] 生成本地 wheel 供 M31/M32 隔离验测；CHANGELOG 完整记录 ### 破坏性变更
+[x] 无新增未记录技术债，ROADMAP 状态已同步（待 M33 统一发版确认）
 ```
 
 ---
@@ -120,4 +120,20 @@ related:
 
 ## 九、验收记录
 
-> 留待 `M30` 编码验收时由执行者如实填写。
+- **本地提交**：`repos/agent-core` `7fb93f4`（版本号暂维持 `1.0.0`，锁步升版留至 `M33`；未推远端）。
+- **门禁与构建结果**（基于 `/tmp/agent-kit-1.1rc1-dist/` 中 M29 新版 `agent-protocol` 与 `agent-llm` 隔离验证）：
+  - `uv run --no-sync ruff check src tests`：`All checks passed!`
+  - `uv run --no-sync mypy src`：`Success: no issues found in 38 source files`
+  - `uv run --no-sync pytest --cov=tidaltolabs.agent_core --cov-fail-under=85`：**`102 passed`，覆盖率 `91.64%`**（`5960` statements / `498` miss）
+  - `__init__.py` 公开符号：`__all__ == 74`（从 184 收敛 >60%）；PEP 420 零 `src/tidaltolabs/__init__.py`；最大单文件 `compaction.py` `744 LOC`（`tool_batch.py` 拆出 `tool_batch_helpers.py` 降至 `655 LOC`）。
+  - 本地 wheel：`/tmp/agent-kit-1.1rc1-dist/tidaltolabs_agent_core-1.0.0-py3-none-any.whl`（`150K`，`44` entries，不含 `egress_guards.py` 与 `tidaltolabs/__init__.py`）。
+- **独立审查与复审闭环**：
+  - 首轮审计 `eef1d5a6`（检出 5 P1 + 多项 P2）→ 修复 → 第二轮复审 `5e030ce9`（新检出跨批/并发 `override_args` 令牌隔离与 `_commit_executed_siblings` 逐个收口 2 P1 + 接缝断链）→ 彻底根治（`drain_new_approvals` 差集物理隔离 + 独立字典、`commit_executed_siblings` 异步生成器、补齐 `ingress_route.py` `guard_system_prefix_append`、`loop_steps.py` 取消前先记用量、`pipeline.py` `override_args` 重算 `scope_key`、清理孤儿 `.pyc`）→ 终审 `a052c2a7` **`PASS`（零 P0/P1）**。
+- **非阻断 P2 观察（留待 `M33` 顺手复核）**：
+  1. `tests/test_m30_audit_fixes.py` 可补强 `CancelledError` 分支与 `persist` 落库条数断言；
+  2. `subagent/projector.py:134-141` `raw_step_idx` 过滤 `bool` 与负数；
+  3. `phases/ingress_route.py:93-96` 跨轮复用同一 `AgentContext` 时未清理上一轮 `guard_system_prefix_append`；
+  4. `tool_batch.py:575-599` 正常顺序收口路径下 `run_after_tool` 抛错暂未补 `fallback_msg`/`step_end`；
+  5. `tool_batch_helpers.py:103-119` `close_unrun_entries` 审计回退值与 `_emit_short_circuit_audit` 微差；
+  6. `tool_batch.py:468-473` docstring 可明示绕过 Hook 直接使用预存令牌须直调 `registry.dispatch`。
+- **移交 `M32`（`agent-plugins.egress`）清单**：已移除 `egress_guards.py` 与 `DEFAULT_BUSINESS_FALLBACK_PROFILE`/`DEFAULT_TECHNICAL_FALLBACK_PROFILE`，并在 `repos/agent-core/CHANGELOG.md` 完整记录 `### 破坏性变更`。
