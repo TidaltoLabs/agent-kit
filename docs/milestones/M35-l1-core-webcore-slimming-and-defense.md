@@ -1,7 +1,7 @@
 ---
 title: M35 · L1 核心防劫持/Thinking 签名/不可变容器与 WebCore 瘦身
 type: milestone
-status: pending
+status: completed
 milestone: M35
 version_range: v1.1.0-rc.1
 updated: 2026-12-19
@@ -75,3 +75,8 @@ related:
 ## 九、进度与变更记录
 
 - `2026-12-19`：待 `M34` 收口后开工。
+- `2026-12-19`：**本地验收收口（最终只读复审 `PASS`）**：
+  - `agent-core` (`ccdf44f`)：`ruff`/`mypy` 0 错（61 文件）、`118 passed / 91%+`；`prompts.py` 723→413、`compaction.py` 744→477、`hooks/builtins.py` 663→511、`tool_batch.py` 659→635、`state.py` 389→340；`FrozenDict`/`FrozenList` 兼顾不可变与 `json.dumps`/`deepcopy`/`asdict`/`jsonschema.validate`；`merge_iso_context` 三方合并防环；窗口就近配对；多前导 `system` + `ephemeral_tail_messages` 单次自愈。
+  - `agent-web-core` (`a4469c5`)：`build`/`typecheck` 0 错、`8 文件 65 passed`（Stmts `91.71%` / Lines `93.96%`）；`seq-store.ts` 897→471、`client.ts` 1,043→413、`turn-reducer.ts` 842→440、`conversation-session.ts` 844→597；闭合 `revise` 422、`argumentsHash` 剥离与受信审批闭环、19 联判别联合 + `mergeCitations` + 终态迟到 `done` 保护、`pendingCancelEpochs` 集合与 `directStream` 取消清理。
+  - 3 个 L1 产物（`agent_core` wheel + `agent-client`/`agent-state` tarball，`1.1.0rc1`/`1.1.0-rc.1`）已重打至 `/tmp/agent-kit-1.1rc1-dist/` 并通过隔离校验；临时 overrides 已还原。
+  - 非阻塞备忘：`tool_batch_types.py:87` 可顺手加 `not isinstance(t_val, FrozenDict)` 防护。
