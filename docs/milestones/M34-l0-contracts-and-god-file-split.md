@@ -1,7 +1,7 @@
 ---
 title: M34 · L0 协议判别联合、LLM/SQL 上帝文件拆分与词法下沉
 type: milestone
-status: in_progress
+status: completed
 milestone: M34
 version_range: v1.1.0-rc.1
 updated: 2026-12-19
@@ -86,3 +86,9 @@ related:
 ## 九、进度与变更记录
 
 - `2026-12-19`：立项开工（方案 B · Wave 1）。
+- `2026-12-19`：**本地验收收口（最终只读复审 `PASS`）**：
+  - `agent-protocol` (`463dc31`)：Py `39 passed / 96.02%`、TS `7 文件 33 passed`、`ruff`/`mypy`/`tsc` 0 错；`events.py` 257、`snapshot.py` 548、`ts/src/events.ts` 243。
+  - `agent-llm` (`050e3ff`)：`98 passed / 90.53%`、`ruff`/`mypy` 0 错；`router.py` 647、`assembly.py` 479、`capabilities.py` 529。
+  - `safe-sql` (`3d39891`)：`not infra` `62 passed / 93.34%`、真 PG 16 `5 passed`、`ruff`/`mypy` 0 错；`ast_guard.py` 422、`lexer.py` 333、`limit_strip.py` 217。
+  - 总仓 `contract-check.mjs`：`73/73` 黄金夹具 + 5 项严格 Schema / 归约语义自检全绿。
+  - 4 个 L0 产物（3 wheel + 1 tarball，`1.1.0rc1`/`1.1.0-rc.1`）已重打至 `/tmp/agent-kit-1.1rc1-dist/` 并通过隔离 venv 共存校验。

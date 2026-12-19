@@ -509,6 +509,51 @@
       "expectValid": false,
       "frame": "id: 61\nevent: done\ndata: {\"seq\": 61, \"finishReason\": \"length\"}\n\n",
       "expectedError": "INVALID_JSON_PAYLOAD"
+    },
+    {
+      "id": "valid-hitl-field-metadata",
+      "description": "HitlFormField.metadata 携带 UI 扩展字段（如 textarea rows）必须被双端完整往返保留",
+      "expectValid": true,
+      "frame": "id: 62\nevent: hitl_request\ndata: {\"seq\": 62, \"requestId\": \"req_meta\", \"kind\": \"form\", \"prompt\": \"填写补充说明\", \"options\": [], \"fields\": [{\"name\": \"note\", \"label\": \"说明\", \"fieldType\": \"textarea\", \"metadata\": {\"rows\": 4, \"maxLength\": 500}}]}\n\n",
+      "expectedEvent": "hitl_request",
+      "expectedSeq": 62
+    },
+    {
+      "id": "invalid-hitl-field-null-metadata",
+      "description": "HitlFormField.metadata 为 null 必须被双端拒绝",
+      "expectValid": false,
+      "frame": "id: 63\nevent: hitl_request\ndata: {\"seq\": 63, \"requestId\": \"req_meta_bad\", \"kind\": \"form\", \"prompt\": \"p\", \"fields\": [{\"name\": \"note\", \"label\": \"说明\", \"metadata\": null}]}\n\n",
+      "expectedError": "INVALID_JSON_PAYLOAD"
+    },
+    {
+      "id": "valid-done-reasoning-tokens",
+      "description": "done.usage 携带可选 reasoningTokens 必须被双端接受并往返保留",
+      "expectValid": true,
+      "frame": "id: 64\nevent: done\ndata: {\"seq\": 64, \"finishReason\": \"stop\", \"usage\": {\"promptTokens\": 100, \"completionTokens\": 60, \"totalTokens\": 160, \"reasoningTokens\": 24}}\n\n",
+      "expectedEvent": "done",
+      "expectedSeq": 64
+    },
+    {
+      "id": "invalid-done-reasoning-tokens-negative",
+      "description": "done.usage.reasoningTokens 为负数必须被双端拒绝",
+      "expectValid": false,
+      "frame": "id: 65\nevent: done\ndata: {\"seq\": 65, \"finishReason\": \"stop\", \"usage\": {\"reasoningTokens\": -1}}\n\n",
+      "expectedError": "INVALID_JSON_PAYLOAD"
+    },
+    {
+      "id": "invalid-done-usage-snake-case",
+      "description": "done.usage 携带 snake_case reasoning_tokens 必须被双端拒绝",
+      "expectValid": false,
+      "frame": "id: 66\nevent: done\ndata: {\"seq\": 66, \"finishReason\": \"stop\", \"usage\": {\"reasoning_tokens\": 12}}\n\n",
+      "expectedError": "INVALID_JSON_PAYLOAD"
+    },
+    {
+      "id": "valid-thinking-delta-signature",
+      "description": "thinking_delta 携带可选 signature 必须被双端接受并往返保留",
+      "expectValid": true,
+      "frame": "id: 67\nevent: thinking_delta\ndata: {\"seq\": 67, \"delta\": \"分析中\", \"signature\": \"sig_abc123\"}\n\n",
+      "expectedEvent": "thinking_delta",
+      "expectedSeq": 67
     }
   ]
 }

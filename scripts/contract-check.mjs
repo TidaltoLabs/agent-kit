@@ -148,7 +148,7 @@ function matchesSchemaNode(schema, node, value, isoRe) {
     const target = defs[refName];
     if (!target) return false;
     if (target["x-calendarDateTime"]) return isValidIsoCalendarDateTime(value, isoRe);
-    if (target.type === "object" && target.properties) {
+    if (target.type === "object" && (target.properties || target.additionalProperties !== undefined)) {
       return matchesSchemaObject(schema, target, value, isoRe);
     }
     if (Array.isArray(target.enum)) {
@@ -157,6 +157,20 @@ function matchesSchemaNode(schema, node, value, isoRe) {
       return target.enum.includes(normalized);
     }
     return matchesSchemaNode(schema, target, value, isoRe);
+  }
+  if (Array.isArray(node.allOf)) {
+    if (!node.allOf.every((branch) => matchesSchemaNode(schema, branch, value, isoRe))) {
+      return false;
+    }
+  }
+  if (Array.isArray(node.oneOf)) {
+    let matchedCount = 0;
+    for (const branch of node.oneOf) {
+      if (branch.type === "null" ? value === null : matchesSchemaNode(schema, branch, value, isoRe)) {
+        matchedCount += 1;
+      }
+    }
+    if (matchedCount !== 1) return false;
   }
   if (Array.isArray(node.anyOf)) {
     return node.anyOf.some((branch) =>
@@ -167,7 +181,12 @@ function matchesSchemaNode(schema, node, value, isoRe) {
     return typeof value === "string" && node.enum.includes(value);
   }
   const types = node.type === undefined ? null : Array.isArray(node.type) ? node.type : [node.type];
-  if (!types) return assertFiniteJson(value);
+  if (!types) {
+    if (node.properties || node.additionalProperties !== undefined) {
+      return isPlainObject(value) && matchesSchemaObject(schema, node, value, isoRe);
+    }
+    return assertFiniteJson(value);
+  }
   if (value === null) return types.includes("null");
   for (const t of types) {
     if (t === "string" && typeof value === "string") {
@@ -180,7 +199,11 @@ function matchesSchemaNode(schema, node, value, isoRe) {
       return (node.minimum === undefined || value >= node.minimum) && (node.maximum === undefined || value <= node.maximum);
     }
     if (t === "boolean" && typeof value === "boolean") return true;
-    if (t === "object" && isPlainObject(value)) return assertFiniteJson(value);
+    if (t === "object" && isPlainObject(value)) {
+      return node.properties || node.additionalProperties !== undefined
+        ? matchesSchemaObject(schema, node, value, isoRe)
+        : assertFiniteJson(value);
+    }
     if (t === "array" && Array.isArray(value)) {
       return !node.items || value.every((item) => matchesSchemaNode(schema, node.items, item, isoRe));
     }
@@ -197,6 +220,16 @@ function matchesSchemaObject(schema, objSchema, raw, isoRe) {
   }
   for (const req of objSchema.required ?? []) {
     if (!Object.hasOwn(raw, req) || raw[req] === undefined) return false;
+  }
+  if (objSchema.additionalProperties === false) {
+    for (const key of Object.keys(raw)) {
+      if (!Object.hasOwn(props, key)) return false;
+    }
+  } else if (isPlainObject(objSchema.additionalProperties)) {
+    for (const key of Object.keys(raw)) {
+      if (Object.hasOwn(props, key)) continue;
+      if (!matchesSchemaNode(schema, objSchema.additionalProperties, raw[key], isoRe)) return false;
+    }
   }
   for (const [key, propSchema] of Object.entries(props)) {
     if (!Object.hasOwn(raw, key) || raw[key] === undefined) continue;
@@ -495,8 +528,14 @@ constants = {
 print(json.dumps({"cases": out, "constants": constants}, ensure_ascii=False))
 `;
 
+const pySrcDir = path.join(pyDir, "src");
+const pyEnv = {
+  ...process.env,
+  PYTHONPATH: [pySrcDir, process.env.PYTHONPATH].filter(Boolean).join(path.delimiter)
+};
 const pyProc = spawnSync(uvBin, ["run", "--no-sync", "python", "-c", pyScript], {
   cwd: pyDir,
+  env: pyEnv,
   input: JSON.stringify({ cases, tsWires: tsWireFrames }),
   encoding: "utf8"
 });
@@ -573,5 +612,147 @@ console.log("\nSchema ↔ Python ↔ TS 8 组常量对等校验通过；strict �
 printTable(["用例 ID", "TypeScript 端", "Python 端", "结论"], crossRows);
 
 if (hasMismatch) {
+  process.exit(1);
+}
+
+// 第四阶段：Schema additionalProperties: false / $ref / oneOf / allOf 校验自测 + 关键归约语义双端一致性验证
+const strictSchemaRoot = {
+  ...canonicalSchema,
+  $defs: {
+    ...canonicalSchema.$defs,
+    StrictRefObj: {
+      type: "object",
+      additionalProperties: false,
+      required: ["name"],
+      properties: { name: { type: "string" } }
+    },
+    StrictMapOnly: {
+      type: "object",
+      additionalProperties: { type: "integer", minimum: 0 }
+    }
+  }
+};
+const strictRefOk = matchesSchemaNode(strictSchemaRoot, { $ref: "#/$defs/StrictRefObj" }, { name: "ok" }, isoDateTimeRe);
+const strictRefRejectExtra = !matchesSchemaNode(
+  strictSchemaRoot,
+  { $ref: "#/$defs/StrictRefObj" },
+  { name: "ok", extra: 1 },
+  isoDateTimeRe
+);
+const strictMapOnlyOk = matchesSchemaNode(strictSchemaRoot, { $ref: "#/$defs/StrictMapOnly" }, { a: 1 }, isoDateTimeRe);
+const strictMapOnlyRejectBad = !matchesSchemaNode(
+  strictSchemaRoot,
+  { $ref: "#/$defs/StrictMapOnly" },
+  { a: -1 },
+  isoDateTimeRe
+);
+const oneOfSchema = { oneOf: [{ type: "integer" }, { type: "string", minLength: 1 }] };
+const oneOfOk =
+  matchesSchemaNode(strictSchemaRoot, oneOfSchema, 1, isoDateTimeRe) &&
+  matchesSchemaNode(strictSchemaRoot, oneOfSchema, "hi", isoDateTimeRe) &&
+  !matchesSchemaNode(strictSchemaRoot, oneOfSchema, "", isoDateTimeRe);
+const oneOfRejectAmbiguous = !matchesSchemaNode(
+  strictSchemaRoot,
+  { oneOf: [{ type: "integer" }, { type: "number" }] },
+  1,
+  isoDateTimeRe
+);
+const allOfSchema = {
+  allOf: [
+    { type: "object", required: ["a"], properties: { a: { type: "integer" } } },
+    { type: "object", required: ["b"], properties: { b: { type: "string" } } }
+  ]
+};
+const allOfOk =
+  matchesSchemaNode(strictSchemaRoot, allOfSchema, { a: 1, b: "x" }, isoDateTimeRe) &&
+  !matchesSchemaNode(strictSchemaRoot, allOfSchema, { a: 1 }, isoDateTimeRe);
+const schemaStrictSelfTestOk =
+  strictRefOk &&
+  strictRefRejectExtra &&
+  strictMapOnlyOk &&
+  strictMapOnlyRejectBad &&
+  oneOfOk &&
+  oneOfRejectAmbiguous &&
+  allOfOk;
+if (!schemaStrictSelfTestOk) {
+  console.error("\nmatchesSchemaObject/matchesSchemaNode 严格校验自检失败！", {
+    strictRefOk,
+    strictRefRejectExtra,
+    strictMapOnlyOk,
+    strictMapOnlyRejectBad,
+    oneOfOk,
+    oneOfRejectAmbiguous,
+    allOfOk
+  });
+  process.exit(1);
+}
+
+const tsCitations = tsMod.mergeCitations(
+  [{ id: "c1", label: "A" }],
+  [{ label: "A", id: "c1" }, { id: "c2", label: "B" }]
+);
+
+const reducerParityScript = `
+import json
+from tidaltolabs.agent_protocol import TurnFrameAccumulator, build_sse_frame
+
+# 1. circuit_breaker 终态统一为 phase="failed" / status="error" 且运行中步骤标为 error
+cb = TurnFrameAccumulator()
+cb.apply(build_sse_frame(1, "run_started", {"runId": "cb1", "conversationUid": "c1", "mode": "default"}))
+cb.apply(build_sse_frame(2, "step_start", {"stepId": "s1", "toolName": "sql", "title": "q"}))
+cb.apply(build_sse_frame(3, "done", {"finishReason": "circuit_breaker", "usage": {"reasoningTokens": 12}}))
+cb_snap = cb.to_snapshot()
+
+# 2. evidence_meta.citations 去重追加（键序无关）
+cit = TurnFrameAccumulator()
+cit.apply(build_sse_frame(1, "evidence_meta", {"citations": [{"id": "c1", "label": "A"}]}))
+cit.apply(build_sse_frame(2, "evidence_meta", {"citations": [{"label": "A", "id": "c1"}, {"id": "c2", "label": "B"}]}))
+cit_snap = cit.to_snapshot()
+
+# 3. 重复 step_start 保留既有 retries / subagent_steps / tool_call_id
+dup = TurnFrameAccumulator()
+dup.apply(build_sse_frame(1, "run_started", {"runId": "d1", "conversationUid": "c1", "mode": "default"}))
+dup.apply(build_sse_frame(2, "step_start", {"stepId": "s1", "toolName": "sql", "title": "首次", "toolCallId": "tc_1"}))
+dup.apply(build_sse_frame(3, "step_retry", {"stepId": "s1", "attempt": 1, "maxAttempts": 2, "reasonCode": "R"}))
+dup.apply(build_sse_frame(4, "subagent_step", {"parentStepId": "s1", "subagentId": "sa", "subagentTitle": "T", "stepId": "ss", "status": "ok", "title": "sub"}))
+dup.apply(build_sse_frame(5, "step_start", {"stepId": "s1", "toolName": "sql", "title": "重来"}))
+dup_step = dup.to_snapshot().steps[0]
+
+print(json.dumps({
+    "cbPhase": cb_snap.phase,
+    "cbStatus": cb_snap.status,
+    "cbStepStatus": cb_snap.steps[0].status,
+    "cbReasoningTokens": cb_snap.usage.get("reasoningTokens"),
+    "citations": cit_snap.citations,
+    "dupRetries": len(dup_step.retries),
+    "dupSubSteps": len(dup_step.subagent_steps),
+    "dupToolCallId": dup_step.tool_call_id,
+    "dupStatus": dup_step.status,
+    "dupLatencyMs": dup_step.latency_ms,
+}, ensure_ascii=False))
+`;
+
+const reducerProc = spawnSync(uvBin, ["run", "--no-sync", "python", "-c", reducerParityScript], {
+  cwd: pyDir,
+  env: pyEnv,
+  encoding: "utf8"
+});
+if (reducerProc.status !== 0) {
+  console.error("\nPython 归约语义校验失败：", reducerProc.stderr);
+  process.exit(reducerProc.status ?? 1);
+}
+const rp = JSON.parse(reducerProc.stdout);
+const reducerChecks = [
+  ["Schema 严格校验($ref/additionalProperties/oneOf/allOf)", schemaStrictSelfTestOk],
+  ["circuit_breaker 终态 (failed/error)", rp.cbPhase === "failed" && rp.cbStatus === "error" && rp.cbStepStatus === "error"],
+  ["done.usage.reasoningTokens 保留", rp.cbReasoningTokens === 12],
+  ["citations 去重追加双端一致", deepEqualStrict(rp.citations, tsCitations)],
+  ["重复 step_start 保留既有关系与历史", rp.dupRetries === 1 && rp.dupSubSteps === 1 && rp.dupToolCallId === "tc_1" && rp.dupStatus === "running" && rp.dupLatencyMs === 0]
+];
+const failedReducer = reducerChecks.filter(([, ok]) => !ok);
+console.log("\nSchema 严格校验与归约语义双端一致性验证：\n");
+printTable(["检查项", "结论"], reducerChecks.map(([label, ok]) => [label, ok ? "通过" : "失败"]));
+if (failedReducer.length > 0) {
+  console.error("\n发现归约语义或 Schema 校验失败：", rp);
   process.exit(1);
 }
