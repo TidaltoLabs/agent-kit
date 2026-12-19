@@ -19,3 +19,7 @@ updated: 2026-12-19
 | **D34** | `agent-runtime` 两层正交收口（砍除 `AgentSessionService`）与显式窄端口 | `accepted` | `A09` (`C72`–`C73`) / `M31` | [D34-runtime-two-layer-and-explicit-ports.md](D34-runtime-two-layer-and-explicit-ports.md) |
 | **D35** | `agent-web-core` 控制器自动联动、受鉴权通用请求与 `streamRun` 强边界容错 | `accepted` | `A09` (`C74`) / `M31`, `M32` | [D35-webcore-controller-cohesion-and-auth.md](D35-webcore-controller-cohesion-and-auth.md) |
 | **D36** | 真实基础设施（Redis/Lua + PostgreSQL + 真 SQL）、4 协议 VCR 与对抗属性测试硬门禁 | `accepted` | `A09` (`C76`) / `M33` | [D36-real-infra-vcr-and-property-testing.md](D36-real-infra-vcr-and-property-testing.md) |
+| **D37** | 执行方案 B：`v1.1.0-rc.1` 发版前一次性清零 `R03` 全部 7 项跨仓 P0 断链 | `accepted` | `A10` (`C77`–`C81`) / `M34`–`M37` | [D37-redteam-b-cross-repo-p0-closure.md](D37-redteam-b-cross-repo-p0-closure.md) |
+| **D38** | 低价值代码清零、上帝文件拆分与 SQL 词法单一源策略 | `accepted` | `A10` (`C82`) / `M34`–`M36` | [D38-low-value-code-and-god-file-slimming.md](D38-low-value-code-and-god-file-slimming.md) |
+| **D39** | 判别联合类型、不可变契约与安全优先执行序 | `accepted` | `A10` (`C80`/`C83`) / `M34`–`M35` | [D39-contract-discriminated-union-and-immutability.md](D39-contract-discriminated-union-and-immutability.md) |
+| **D40** | 真跨仓 E2E 硬门禁与多 Pod 生产红线防护 | `accepted` | `A10` (`C83`–`C84`) / `M36`–`M37` | [D40-cross-repo-e2e-and-production-redlines.md](D40-cross-repo-e2e-and-production-redlines.md) |

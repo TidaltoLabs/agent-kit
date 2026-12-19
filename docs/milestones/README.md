@@ -43,6 +43,10 @@ updated: 2026-12-19
 | [M31](M31-runtime-webcore-resilience.md) | 运行时两层收口/防泄漏/真 PG 安全与无头前端 DX 闭环 | `1.1.0rc1` / `1.1.0-rc.1` | ✅ | `M31a`←`M29`,`M30`<br>`M31b`←`M29` | **1.1 · Wave 2B/2C** | 砍除 `AgentSessionService` 与 4 垫片、修 SSE 泄漏/双删/`xread` 空转/跨 Worker 取消/PG SAVEPOINT/FastAPI 越权；修 `streamRun` 无限重连/子代理碰撞/幽灵轮询并实现控制器自动联动 |
 | [M32](M32-plugins-layering-and-demo.md) | 插件分层去抽屉化、安全/Excel 根治与 Demo 标杆化 | `1.1.0rc1` / `1.1.0-rc.1` | ✅ | `M29`–`M31` | **1.1 · Wave 3** | 插件分层+`entry_points`+Config 对象消 34/29 参+`SqlDialectAdapter`；根治 Safety/Gateway 反转、Excel `ORDER BY`/全表扫/公式注入、HITL 竞态与 Report 单趟；Demo 真 Blob PDF 与多轮闭环 |
 | [M33](M33-real-infra-r02-and-rc1.md) | 真实基础设施测试革命、`R02` 复审对照与 `v1.1.0-rc.1` 收口 | `v1.1.0-rc.1` | ✅ | `M29`–`M32` | **1.1 · Wave 4** | 落地 `check:infra`（真 Redis/PG/SQL）+ 4 协议 VCR + 属性模糊测试与巨无霸测试拆解；落盘 `R02`（88/100）对照 `R01`（73/100）并完成全 8 仓锁步 `v1.1.0-rc.1` 本地就绪 |
+| [M34](M34-l0-contracts-and-god-file-split.md) | L0 协议判别联合、LLM/SQL 上帝文件拆分与词法下沉 | `1.1.0rc1` / `1.1.0-rc.1` | 🔄 | `M33`, `R03` | **方案 B · Wave 1** | `SseEventFrame` 19 联判别联合、`metadata`/`reasoningTokens`/`circuit_breaker` 统一、拆 `router.py`/`assembly.py`/`ast_guard.py`、下沉 `safe-sql/lexer.py` |
+| [M35](M35-l1-core-webcore-slimming-and-defense.md) | L1 核心防劫持/Thinking 签名/不可变容器与 WebCore 瘦身 | `1.1.0rc1` / `1.1.0-rc.1` | ⏳ | `M34` | **方案 B · Wave 2** | 闭合 L1 层 `P0-A~E`、`PromptCatalog` 去镜像化、Spec 不可变、`seq-store.ts` ~150 LOC、拆分 `client.ts`/`turn-reducer.ts` 与控制器韧性修复 |
+| [M36](M36-runtime-plugins-demo-hardening.md) | Runtime/Plugins/Demo 全链路修复、高并发红线与 `markdown-kit` 对齐 | `1.1.0rc1` / `1.1.0-rc.1` | ⏳ | `M34`, `M35` | **方案 B · Wave 3** | 闭合全部 7 项跨仓 P0、`htmlSanitizer.ts` ~70 LOC、复用 `lexer.py`、对齐 `markdown-kit` 3 处接缝与修复多 Pod 生产红线 |
+| [M37](M37-cross-repo-e2e-and-r04-reaudit.md) | 真跨仓 E2E 门禁、`R04` 四路红队复审与 `v1.1.0-rc.1` 收口 | `v1.1.0-rc.1` | ⏳ | `M34`–`M36` | **方案 B · Wave 4** | 落地 `pnpm run test:e2e`（2 套真跨仓端到端流水线）+ 全新 4 路红队复审 `R04`（目标 `≥ 88/100`）+ 重打 12 包待发版 |
 
 > 状态约定：⏳ 未开工 / 🔄 进行中 / 🧪 编码与 E2E 已实测（待终审发版） / ✅ 已验收
 

@@ -7,7 +7,7 @@ updated: 2026-12-19
 
 # 架构文档索引
 
-本目录沉淀 `TidaltoLabs/agent-kit` 的全局架构规格与跨包强制约束（`A01`–`A09` 与 `C01`–`C76` 编号体系），供各子仓演进及工程里程碑（`M01`–`M33`）直接引用校验。
+本目录沉淀 `TidaltoLabs/agent-kit` 的全局架构规格与跨包强制约束（`A01`–`A10` 与 `C01`–`C84` 编号体系），供各子仓演进及工程里程碑（`M01`–`M37`）直接引用校验。
 
 ---
 
@@ -24,8 +24,9 @@ updated: 2026-12-19
 | **A07** | 运行时无表微内核、单仓多包拆分与双宿主反哺内收规格（`v1.0.0-beta.9`） | 如何将 `agent-runtime` 拆为无表微内核 + 持久化同构/FastAPI 契合包、独立 `agent-eval` 并内收双宿主痛点 | `active` | [A07-runtime-tableless-microkernel-and-package-split.md](A07-runtime-tableless-microkernel-and-package-split.md) |
 | **A08** | 运行时四维正交微内核（`TurnRunner` / `Coordinator`）、SA 脚手架边界与双宿主全栈闭环规格（`v1.0.0-beta.10`） | 如何解耦执行核与 Broker、根治存量表适应漏洞，并彻底清零双宿主私有穿透与 `markdown-kit` 安全/渲染缺口 | `active` | [A08-runtime-orthogonal-runner-and-host-closure.md](A08-runtime-orthogonal-runner-and-host-closure.md) |
 | **A09** | `v1.1.0` 架构纯化、边界重塑、14 项 P0 清零与真实故障淬火规格（`v1.1.0-rc.1`） | 如何在受控 Breaking Cleanup 下清除 4 处垫片与冗余门面，落地单一协议源、模型目录外置、内核状态/国际化纯化、插件分层与真 Redis/PG/VCR/属性测试门禁 | `active` | [A09-v1-1-architecture-purification-and-real-fault-hardening.md](A09-v1-1-architecture-purification-and-real-fault-hardening.md) |
+| **A10** | `v1.1.0-rc.1` 契约加固、上帝文件瘦身与跨仓 E2E 规格（方案 B） | 如何在发版前一次性清零 `R03` 全部 7 项跨仓 P0 断链、Top 10 低价值代码/上帝文件、脆弱抽象契约与多 Pod 生产红线，并落地真跨仓 `test:e2e` 门禁 | `active` | [A10-v1-1-contract-hardening-and-slimming.md](A10-v1-1-contract-hardening-and-slimming.md) |
 
-> 历史底层分包规格同步保留在 [docs/specs/](../specs/01-agent-protocol.md) 与 [docs/SEAMS.md](../SEAMS.md)（其中 `03-agent-core.md` 含早期归档设计说明，最新权威以 `A01`–`A09`、`SEAMS.md` 与 `MIGRATION.md` 为准）。
+> 历史底层分包规格同步保留在 [docs/specs/](../specs/01-agent-protocol.md) 与 [docs/SEAMS.md](../SEAMS.md)（其中 `03-agent-core.md` 含早期归档设计说明，最新权威以 `A01`–`A10`、`SEAMS.md` 与 `MIGRATION.md` 为准）。
 
 ---
 
@@ -52,7 +53,7 @@ flowchart LR
 
 ---
 
-## 三、全局约束索引（`C01`–`C76`）
+## 三、全局约束索引（`C01`–`C84`）
 
 > 规则：`C<NN>` 一旦分配不得改变语义；下游里程碑引用约束号时以此表及 `A01` 为唯一权威。
 
@@ -134,3 +135,11 @@ flowchart LR
 | `C74` | **`agent-web-core` 零死循环韧性与控制器联动**：`streamRun` 区分业务/网络异常+jitter+上限；401 `refreshEpoch`；`seqStore` 节流/淘汰；HTTP 204；公开 `request`/`requestBlob`；子代理联合键、`hydrateTurnState` 留 `lastSeq`、`circuit_breaker` 失败态、幽灵任务回收、`maxRevisions=0`；Session 自动联动 Turn/TaskBoard | 客观 / 工程 | `R01` + `D35` + `A09` |
 | `C75` | **`agent-plugins` 分层去抽屉化、策略对齐与 Demo 标杆化**：通用控制面 vs 垂直交付分层、`entry_points`、删空 extras 与 228 倾倒、Config 对象替 34/29 参、`SqlDialectAdapter`；修 Safety/Gateway 反转、Excel `ORDER BY`/全表扫/公式注入、HITL `max_revisions` 与脱敏、Report 单趟、`agent-eval` P95；Demo 真 Blob PDF/安全净化/多轮历史 | 安全 / 工程 | `R01` + `D29` + `D32` + `A09` |
 | `C76` | **真实基础设施、VCR 录播与对抗属性测试硬门禁**：`check:infra`（真 Redis/Lua + 真 PG + 真 SQL）、4 协议 VCR 录播、`hypothesis`/`fast-check` 对抗属性测试、拆解 500 行巨无霸测试与 `conftest.py`、禁 monkey-patch 死代码；验收产出 `R02` 对照 `R01` | 客观 / 工程 | `R01` + `D36` + `A09` |
+| `C77` | **零信任入站元数据与防提示词劫持**：`StartTurnBody.metadata` 与 `converters.py` 剥离/拒绝服务端保留键，服务端 `PreparedTurn` 始终优先 | 安全 | `R03` + `D37` + `A10` |
+| `C78` | **HITL 动作/脱敏/草案单一真源**：`revise`/`cancel` 禁默认 `approved: true`；脱敏键保护审批元数据；修订禁先 `consume()` 再跑 LLM 丢草案 | 工程 / 安全 | `R03` + `D37` + `A10` |
+| `C79` | **多模态思考签名与 `reasoningTokens` 全链路保真**：贯穿 `agent-protocol` → `agent-llm` → `agent-core` → `agent-runtime` 落库回载 | 协议 / 正确性 | `R03` + `D37` + `A10` |
+| `C80` | **终态语义、归约策略与 Schema 严格性唯一源**：`circuit_breaker` 统一 `failed`/`error`；`citations`/`step_start` 双端同构；19 联判别联合；`HitlFormField.metadata` 受控放行；`contract-check` 校 `additionalProperties: false` | 协议 | `R03` + `D39` + `A10` |
+| `C81` | **统一路由、分页游标与 `markdown-kit` 接缝对齐**：Demo 4 路由对齐真 FastAPI；长会话游标分页；对齐 Mermaid `option.code`/ECharts 修复返回与主题字段 | 跨仓契约 | `R03` + `D37` + `A10` |
+| `C82` | **低价值代码清零、上帝文件拆分与单一词法源**：L0 核心 `< 600–650 LOC`、`htmlSanitizer.ts` ~70 LOC、`seq-store.ts` ~150 LOC、统一 `safe-sql/lexer.py`、清零死函数与 `4×4` 嵌套重试 | 工程 | `R03` + `D38` + `A10` |
+| `C83` | **契约不可变性与安全优先执行序**：关键 Spec `kw_only=True`+只读容器、并发工具隔离、TS `readonly`、Reconciler 默认序、Multi-Pod Fencing/缺口检测/防脑裂 | 可靠性 / 安全 | `R03` + `D39` + `A10` |
+| `C84` | **真跨仓 E2E 硬门禁与红队复审达标**：`pnpm run test:e2e` 至少 2 套不经 `mockFetch` 的真跨仓端到端流水线；`R04` 严苛口径 `≥ 88/100` | 质量门禁 | `R03` + `D40` + `A10` |
