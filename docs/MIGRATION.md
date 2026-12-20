@@ -1,6 +1,6 @@
 # TidaltoLabs Agent Kit 接入选型与 `v1.0 -> v1.1` 迁移指南
 
-本指南面向 `agent-kit` **`v1.1.0`** 系列宿主应用提供接入模式选型、连接池/系统提示词关键不变量、**`v1.0.0 -> v1.1.0-rc.2` 完整破坏性变更迁移清单**、**全 24 个多参构造器 `Ports × Config` 新基线对照表**以及端到端实战代码示例。
+本指南面向 `agent-kit` **`v1.1.0`** 系列宿主应用提供接入模式选型、连接池/系统提示词关键不变量、**`v1.0.0 -> v1.1.0-rc.3` 完整破坏性变更迁移清单**、**全 24 个多参构造器 `Ports × Config` 新基线对照表**以及端到端实战代码示例。
 
 > **重要策略变化（`D29` & `v1.1.0-rc.2` 新基线）**：
 > - 原 `v1.0` 期间保留的 4 处过渡兼容垫片已在 `v1.1.0-rc.1` 彻底移除；
@@ -165,6 +165,13 @@ await verify_task_ledger_contract(ledger, owner_id="u1", check_artifact_uid=Fals
 
 ### 7. `ThrottledCardStreamSink` 与 `circuit_breaker` 终态对齐（`agent-plugins.im`）
 `on_frame()` 收到 `done(finish_reason="circuit_breaker")` 且尚未存在 `_error_text` 时，会自动切入失败/熔断态渲染（优先使用 `payload.reason_detail`，缺省回退 `CardStreamConfig.circuit_breaker_error_text`），不再把熔断终态误渲染为正常完成态。
+
+### 8. `v1.1.0-rc.3` 双宿主复验修复要点
+- **`agent-core` `tool_batch.py`（P1）**：`ToolPauseHitl` 暂停分支排除触发暂停的 `tc.id` 本身，仅对真正未执行的兄弟工具补齐 `hitl_paused_skip_reason`；单工具暂停不再抢先落库伪造 `tool_results`，确保 `TurnRunner` 的 `repair_paused_siblings` 与审批恢复真实结果写回契约完全一致。
+- **`agent-core` `phases/loop_steps.py`（P2-1）**：流式 `done` 分支改用 `getattr(chunk, "model", None)` / `getattr(chunk, "api", None)` 防御，兼容极简鸭子类型 `Chunk`。
+- **`agent-runtime-sqlalchemy` `MessageCodecAdapter`（P1）**：完整落地 `ParentJoinSpec` 外键子表读写路径（拓扑 A：无字符串 `conversation_uid` 列、仅含整型 FK 列时，统一解析 `conversation_uid -> parent_pk` 并自动 `setdefault` 回填外键与可选属主列；拓扑 B 同步修复父表查无会话时静默放行漏洞为 Fail-Closed）。
+- **`@tidaltolabs/agent-state`（P2）**：根入口 `index.ts` 补齐导出 `normalizeEvidenceTableView` 与 `normalizeChartArtifactView`。
+- **`agent-llm` `probe.py`（P2-2）**：`build_window_probe_messages` 与 `probe_context_window` 新增可选参数 `locale: Literal["en", "zh"] = "en"`（默认 `"en"` 保持中性，传 `"zh"` 生成中文双口令提示词）。
 
 ---
 

@@ -23,7 +23,7 @@ if (args.includes("--help") || args.includes("-h")) {
 
 环境变量：
   E2E_PYTHON        可选，指定已安装 9 个最新 wheels 与运行依赖的 Python 解释器
-  E2E_WHEEL_DIR     可选，指定 wheels 目录（默认 /tmp/agent-kit-1.1rc2-dist）
+  E2E_WHEEL_DIR     可选，指定 wheels 目录（默认 /tmp/agent-kit-1.1rc3-dist）
   E2E_BACKEND_MODE  可选，memory（默认）或 infra
   E2E_REDIS_URL     可选，默认 redis://127.0.0.1:16379/0
   E2E_DATABASE_URL  可选，默认 postgresql+asyncpg://agent_test:agent_test@127.0.0.1:25432/agent_test`);
@@ -39,7 +39,7 @@ const PROTOCOL_DIST = path.join(ROOT_DIR, "repos/agent-protocol/ts/dist/index.js
 const CLIENT_DIST = path.join(ROOT_DIR, "repos/agent-web-core/packages/agent-client/dist/index.js");
 const STATE_DIST = path.join(ROOT_DIR, "repos/agent-web-core/packages/agent-state/dist/index.js");
 const SERVER_SCRIPT = path.join(ROOT_DIR, "scripts/e2e/server.py");
-const DEFAULT_WHEEL_DIR = "/tmp/agent-kit-1.1rc2-dist";
+const DEFAULT_WHEEL_DIR = "/tmp/agent-kit-1.1rc3-dist";
 
 /**
  * 扫描各 Python 子仓源码与 pyproject.toml 的最新修改时间戳，用于判断预构建 wheel 是否过期。

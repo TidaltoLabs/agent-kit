@@ -172,12 +172,17 @@ class StubChatClient:
 
         # 3a. 触发高风险工具审批并走 cancel 分支（必须置于 trigger-risk-approval 之前避免子串误命中）
         if "trigger-risk-approval-cancel" in user_text:
+            # 排除 ensure_tool_call_pairing 自动补齐的配对占位，识别真实 HITL_REJECTED 拦截结果
             rejected = [
                 txt
                 for _, txt in tool_results
-                if any(tok in txt.lower() for tok in ("hitl_rejected", "cancelled", "rejected"))
-                or "拒绝" in txt
-                or "取消" in txt
+                if "[system notice]" not in txt.lower()
+                and "[系统补充]" not in txt
+                and (
+                    any(tok in txt.lower() for tok in ("hitl_rejected", "cancelled", "rejected"))
+                    or "拒绝" in txt
+                    or "取消" in txt
+                )
             ]
             if not rejected:
                 call = ToolCall(
