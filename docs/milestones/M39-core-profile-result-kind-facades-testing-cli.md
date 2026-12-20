@@ -1,7 +1,7 @@
 ---
 title: M39 · agent-core 横切 Profile、结构化占位、聚合门面、测试双打与迁移 CLI
 type: milestone
-status: pending
+status: completed
 milestone: M39
 version_range: v1.2.0-rc.1
 updated: 2026-12-20

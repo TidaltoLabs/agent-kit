@@ -1,7 +1,7 @@
 ---
 title: M43 · 终局 4 路红队盲审复验（R06）与 v1.2.0-rc.1 就绪收口
 type: milestone
-status: pending
+status: completed
 milestone: M43
 version_range: v1.2.0-rc.1
 updated: 2026-12-20

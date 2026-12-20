@@ -1,6 +1,50 @@
-# TidaltoLabs Agent Kit 接入选型与 `v1.0 -> v1.1` 迁移指南
+# TidaltoLabs Agent Kit 接入选型与迁移指南（`v1.1 -> v1.2` / `v1.0 -> v1.1`）
 
-本指南面向 `agent-kit` **`v1.1.0`（GA）** 系列宿主应用提供接入模式选型、连接池/系统提示词关键不变量、**`v1.0.0 -> v1.1.0` 完整破坏性变更迁移清单**、**全 24 个多参构造器 `Ports × Config` 新基线对照表**以及端到端实战代码示例。
+本指南面向 `agent-kit` 系列宿主应用提供 **`v1.1 -> v1.2` 零破坏演进与新特性接入指引**、静态兼容性检查 CLI 用法，并完整保留 **`v1.0.0 -> v1.1.0` 历史破坏性变更迁移清单**、**全 24 个多参构造器 `Ports × Config` 新基线对照表**及端到端实战代码示例。
+
+---
+
+## 零、`v1.1 -> v1.2` 零破坏演进与新特性接入指引（`v1.2.0-rc.1` 候选）
+
+自 `v1.2.0` 起恢复严格的 **`1.x` 向后兼容与 `N → N+1` 弃用窗口**，全部新增能力均为可选扩展，存量 `v1.1.0` 宿主无需大规模改造即可平滑升级。
+
+### 1. 一键升级体检 CLI（纯标准库 AST，零额外依赖）
+
+```bash
+# 推荐用法（输出到精确文件:行号）
+python -m tidaltolabs.agent_core.compat_check <target_dir> [--json] [--strict] [--rules AC001,AC002]
+# 等价薄包装入口
+python -m tidaltolabs.agent_core.migrate check <target_dir> [--json] [--strict] [--rules ...]
+```
+
+内置规则（映射数据来自随包 `migration_map.json`）：
+- **`AC001`（error）**：导入已移除模块（如 `tidaltolabs.agent_core.egress_guards`）或旧顶层导出（如 `ReplyLanguageExitGateHook`、`SqlSafetyExitGateHook` 等）。
+- **`AC002`（error）**：向已收敛为 `*Config` 的构造器传递废弃扁平关键字参数（如 `IntentGuardHook`、`SchemaValidateAndRepairHook`、`SubagentRunner`、`McpToolAdapter` 等）。
+- **`AC003`（warning）**：中文业务文件构造相关组件时遗漏 `prompt_catalog` / `profile`（易静默退回英文默认）。
+- **`AC004`（error / warning）**：字面量构造矛盾 `HitlResolution(action="revise"|"cancel", approved=True)` 或 `HitlResolution(action="confirm", approved=False)`，以及基于自然语言占位字符串的脆弱匹配（如 `startswith` / `in`）。
+
+### 2. `v1.2.0` 重点新能力速查表
+
+| 领域 / 层级 | 所属包 | 新增 / 增强公开 API | 解决的核心痛点 |
+| --- | --- | --- | --- |
+| **结构化 HITL 占位标记** | `agent-protocol`<br>`agent-core`<br>`agent-runtime` | `TOOL_RESULT_KINDS`、`ToolResultKind`、`ToolResultBlock.result_kind`、`get_tool_message_result_kind`、`is_placeholder_tool_message`、`make_tool_msg`、`LoopConfig.emit_hitl_waiting_placeholder`、`ToolResultUpsertItem`、`TOOL_RESULT_PLACEHOLDER_*`、`verify_tool_result_pairing_contract(..., check_placeholder_protection=True)` | 彻底告别脆弱的自然语言前缀白名单判断，保证占位态可原地覆写、真实结果不被误覆写；默认保持 `v1.1.0-rc.3` 暂停语义 |
+| **LLM 拦截器与有界多配置池** | `agent-llm` | `LlmCallInterceptor`、`LlmCallContext`、`LlmCallOutcome`、`RouterOptions(interceptors=..., handoff_policy=...)`、`KeyedRouterPool`、`config_fingerprint`、`HandoffPolicy.for_locale`、`RoutedEmbeddingClient.embed(..., disable_retry=...)` | 消除宿主自建 `OrderedDict` 路由器缓存与数百行桥接包装，在单次 attempt 层统一承接账单、配额与 Trace |
+| **SQL 泛型透传与方言 Profile** | `safe-sql` | `AllowedTableSpec[TMeta]`、`QueryStaticResult[TMeta]`、`SafeSqlProfile`、`StaticCheckErrorCode`、`STATIC_CHECK_ERROR_CODES`、`HiddenColumnSkipReason`、`HIDDEN_COLUMN_SKIP_REASONS` | 无需二次反查 `(catalog, schema, table)` 即可原样透传业务元数据；一次声明方言与默认目录，零 `sqlglot` 提前导入 |
+| **应用级横切 Profile 与聚合门面** | `agent-core` | `tidaltolabs.agent_core.prompts`（`LocaleProfile`、`AgentKitProfile`、`SupportsPromptCatalogBinding`、`clone_and_bind_prompt_catalog`；保留 `prompts_zh.py` 垫片）、`agent_core.loop`、`agent_core.guards`、`agent_core.memory` | 一处声明语种与 SQL 方言，防 7~10 处漏传静默退回英文/ANSI；常用符号聚合为 4 个稳定门面 |
+| **渐进暴露与消歧路由骨架** | `agent-core` | `DisclosureMode`（`ToolVisibilityReconciler` 三档 + `frozen_prefix_guard`）、`DisambiguationConfig`、`DisambiguationRouterHook` | KV Prefix-Safe 渐进工具暴露与零词表协议骨架消歧守卫 |
+| **官方轻量测试双打** | `agent-core`<br>`agent-runtime` | `agent_core.testing`（`ScriptedLlmRouter`、`FakeChatClient`、`FakeDecisionClient`、`FakeModelInfo`、`ScriptedReply`、`collect_turn_frames`、`make_test_context`）；`agent_runtime.testing`（`InMemoryTurnPorts`、`InMemoryToolResultPairingPort`、`InMemoryEmptyReplyFallbackPort`、`InMemoryObjectStorageBackend`） | 消除重复手写鸭子类型测试桩导致的字段缺失回归 |
+| **双层超时、存储组合与 HTTP 解耦** | `agent-runtime`<br>`agent-runtime-sqlalchemy`<br>`agent-runtime-fastapi` | `TurnRunnerConfig.timeout_grace_seconds`（及 `paused_sibling_placeholder` 自动语种派生）、`default_upsert_tool_results`、`RedisBrokerConfig.use_hash_tag`、`UNKNOWN_DIALECT` + 显式 `dialect`、`ObjectStorageBackend` / `StreamingObjectStorageBackend` / `ObjectStorageSqlArtifactStore`、`AgentRuntimeHandlers`、`ResponseWrapper`、`create_fastapi_router(..., auth_dependency=..., response_wrapper=..., include_*=...)` | 内核收口双层超时竞态与三态审计栅栏；Cluster 避免 `CROSSSLOT`；方言探测失败不再暗猜 `"postgresql"`；企业后台可渐进接管 FastAPI 路由与统一响应信封 |
+| **统一 Hydrator 与深拷贝解冻** | `@tidaltolabs/agent-state` | `hydratePersistedTurn`、`normalizePersistedTurnSnapshot`、`PersistedNormalizeOptions`、`DeepMutable`、`cloneMutable`、`toMutableChartOption`、`toMutableEvidenceTable` | 打通流式 SSE 态与历史落库态（兼容 `camelCase` / `snake_case` 与 `metadata`），解决 `readonly` 帧解冻样板 |
+| **随包 Golden Fixtures** | `agent-protocol`（Py + TS） | Python `load_golden_fixtures()`；TS `@tidaltolabs/agent-protocol/fixtures/*` | 跨 Python / TS / `agent-eval` 共享 SSE 帧、Canonical 消息与 TurnSnapshot 黄金夹具，杜绝跨端脱节 |
+| **插件零渗漏与异步防重/交付桥** | `agent-plugins`<br>`agent-eval` | `SingleAsyncDispatchPerTurnHook`、`AsyncTaskDeliveryCardBridge`、`ExcelExportConfig` 方言 Profile 贯通、双语 `_i18n`；`agent-eval` 修复 `revise` 与富遥测，新增夹具/证据表格 helper | 裸装 `agent-plugins` 非 runtime 子包零加载 `agent_runtime` 与 `safe_sql` |
+
+> **兼容提示**：
+> - 自定义 `PromptCatalog` 建议继承 `DefaultEnPromptCatalog` 或 `DefaultZhPromptCatalog`（而非裸鸭子类型），以便在启用 `frozen_prefix_guard` 等新特性时自动继承新增文案方法（如 `frozen_disclosure_notice` / `tool_not_unlocked_hint`）。
+> - `hydratePersistedTurn` / `normalizePersistedTurnSnapshot` 默认保留未知历史顶层扩展 `snake_case` 键名（不强制自动转驼峰，避免破坏依赖原键名的存量消费方）；只读 `camelCase` 字段的渲染端请按需在消费侧适配。
+
+---
+
+### 3. `v1.1.0` 历史背景（保留备查）
 
 > **重要策略变化（`D29` & `v1.1.0-rc.2` 新基线）**：
 > - 原 `v1.0` 期间保留的 4 处过渡兼容垫片已在 `v1.1.0-rc.1` 彻底移除；

@@ -1,7 +1,7 @@
 ---
 title: M41 · 插件零渗漏修复、双语/方言 Profile、异步防重与评测共享夹具
 type: milestone
-status: pending
+status: completed
 milestone: M41
 version_range: v1.2.0-rc.1
 updated: 2026-12-20

@@ -45,6 +45,21 @@
    ```
 2. **npm Registry 传播验证**：上一波 npm 包发布后，轮询 `curl -sH "Cache-Control: no-cache" https://registry.npmjs.org/<encoded_pkg>` 确认 `dist-tags.beta`（或 `latest`）已指向目标版本后再推进 `agent-web-core` / `agent-web-demo`。
 
+### 2.2 下游宿主升级：国内 PyPI 镜像滞后兜底指引
+
+多包锁步推送至官方 PyPI 后，国内镜像源（清华 / 阿里 / 腾讯等）通常存在 **5–30 分钟** 的分包同步时间差（容易出现部分包已就绪、部分包临时 404）。下游宿主若在发版窗口内遇到依赖解析失败，可临时补充官方源作为兜底（同步完成后即可移除）：
+
+- **`uv` 项目**：
+  ```bash
+  uv lock --refresh --extra-index-url https://pypi.org/simple --index-strategy unsafe-best-match
+  uv sync
+  ```
+- **`pip` 项目**：
+  ```bash
+  pip install --upgrade --extra-index-url https://pypi.org/simple "tidaltolabs-agent-runtime==<ver>"
+  ```
+- **GitHub Actions Release Notes 自动附注**：全部 6 个 Python 仓的 `.github/scripts/release_check.py` 会在生成的 Release Notes 末尾自动附加带精确版本号的国内 PyPI 镜像兜底折叠提示块。
+
 | 波次 | 仓库 | 产出包 | 说明 |
 | --- | --- | --- | --- |
 | **Wave 1A** | `TidaltoLabs/agent-protocol` | PyPI: `tidaltolabs-agent-protocol`<br>npm: `@tidaltolabs/agent-protocol` | 所有下游 Python 与 Node 包的协议基座 |

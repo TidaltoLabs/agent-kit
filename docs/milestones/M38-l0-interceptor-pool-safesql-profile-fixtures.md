@@ -1,7 +1,7 @@
 ---
 title: M38 · L0 拦截器、路由池、SafeSqlProfile 与随包 Golden Fixtures
 type: milestone
-status: pending
+status: completed
 milestone: M38
 version_range: v1.2.0-rc.1
 updated: 2026-12-20

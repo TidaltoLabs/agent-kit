@@ -1,7 +1,7 @@
 ---
 title: M40 · Runtime 双层超时/存储/FastAPI 解耦与前端统一 Hydrator
 type: milestone
-status: pending
+status: completed
 milestone: M40
 version_range: v1.2.0-rc.1
 updated: 2026-12-20

@@ -47,7 +47,9 @@
 在向 `agent-kit` 推送提交前，至少确认：
 
 - `node scripts/status.mjs` 无异常或意外游离脏状态；
-- `node scripts/version-matrix.mjs` 输出准确；
+- `node scripts/version-matrix.mjs` 输出准确（正式发版时须附带 `--strict` 校验零漂移）；
 - `node scripts/contract-check.mjs` 契约夹具与跨端校验通过；
 - `git diff --check` 无空白错误；
-- 若更新了基线指针，`docs/COMPATIBILITY.md` 与对应子仓实际 commit/tag 完全一致。
+- 若新增或修改存量适配器兼容开关（如 `allow_legacy_*`），已遵守 `O6` 成对约束（同步在 `agent-runtime.testing` 对应 `verify_*_contract` 提供配对选项与集成单测）；
+- 若改动 `agent-plugins` 非 runtime 子包或 `agent-eval`，已验证干净环境顶层导入零加载 `tidaltolabs.agent_runtime` 与 `tidaltolabs.safe_sql`（且 `src/tidaltolabs/` 下无 `__init__.py`）；
+- 若更新了基线指针或跨包接缝契约，`docs/COMPATIBILITY.md` 与 `docs/SEAMS.md` 均与对应子仓实际 commit/tag 完全一致。

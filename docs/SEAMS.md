@@ -9,19 +9,19 @@
 ```mermaid
 flowchart LR
     subgraph L0["L0 基础设施与契约层"]
-        Proto["agent-protocol<br/>(Py 1.1.0rc1 + TS 1.1.0-rc.1)"]
-        Llm["agent-llm<br/>(Py 1.1.0rc1)"]
-        SafeSql["safe-sql<br/>(Py 1.1.0rc1)"]
+        Proto["agent-protocol<br/>(Py 1.2.0rc1 + TS 1.2.0-rc.1)"]
+        Llm["agent-llm<br/>(Py 1.2.0rc1)"]
+        SafeSql["safe-sql<br/>(Py 1.2.0rc1)"]
     end
 
     subgraph L1["L1 核心内核与运行时层"]
-        Core["agent-core<br/>(ReconcileLoopKernel 1.1.0rc1)"]
-        Runtime["agent-runtime<br/>(runtime / fastapi / sqlalchemy 1.1.0rc1)"]
-        WebCore["agent-web-core<br/>(@tidaltolabs/agent-client + state 1.1.0-rc.1)"]
+        Core["agent-core<br/>(ReconcileLoopKernel 1.2.0rc1)"]
+        Runtime["agent-runtime<br/>(runtime / fastapi / sqlalchemy 1.2.0rc1)"]
+        WebCore["agent-web-core<br/>(@tidaltolabs/agent-client + state 1.2.0-rc.1)"]
     end
 
     subgraph L2["L2 插件与生态"]
-        Plugins["agent-plugins + agent-eval<br/>(1.1.0rc1)"]
+        Plugins["agent-plugins + agent-eval<br/>(1.2.0rc1)"]
         MdKit["markdown-kit<br/>(morphdoc / echarts / mermaid / stream 0.8.x)"]
     end
 
@@ -46,7 +46,7 @@ flowchart LR
   2. `agent-runtime` 已于 `v1.1.0-rc.1`（`D34`）移除冗余壳 `AgentSessionService` 及全部 4 处兼容垫片，收口为 `TurnRunner` + `TurnLifecycleCoordinator` 两层正交模型，通过 `TurnFrameAccumulator` 聚合实时 `phase_changed` 并在 `_flush_assistant()` 中落盘 12 态 `TurnSnapshot`；`LocalFsArtifactStore.save_file` 采用两阶段提交（提交成功后再 `unlink(src)`）彻底消除取消双删竞态。
   3. `agent-protocol` 在 `1.0.0-beta.6` 彻底移除旧字段与别名后，于 `1.0.0-beta.8` 补齐 Depth=0/1 `SubagentStepPayload` 与 `SnapshotSubagentStepRecord` 的 `stepIndex`/`phase`/`category`/`resultSummary` 四字段同构（禁止 wire `snake_case` 别名），`agent-core` `SubagentFrameProjector` 对 `stepIndex=0` 与起始/结束增量合并提供原生保真；落库模型保留 `PersistedProtocolModel(extra="ignore")`。
   4. `agent-web-core` 的 `@tidaltolabs/agent-state` 严格仅由第 19 类 `phase_changed`（与 `done`/`error` 终态转换）推进 `TurnViewState.phase` 与 `transitions`（直接复用 `@tidaltolabs/agent-protocol` `HitlResolution`/`HitlAction`）；`SubagentStepView` 原生归约、水合/脱水 4 字段，`AuditStepInput` 支持 `pack` 兜底；`hitl-form` 模块统一提供 `createInitialHitlFormValues`、`getHitlRevisionMeta`、`validateHitlFormValues`、`stripProtectedHitlKeys` 与 `buildSafeHitlResolution`；`groupSubagentAuditSteps` 支持多并发子代理归组；`TaskBoardController.bindConversation()` 隔离跨会话实时任务帧；F5 刷新时强制 `afterSeq=0` 回放，`getVisibleSteps(state)` 自动过滤 `hidden`/`isMeta`。
-- **变更锁定**：任何新增事件类型、字段名或错误码，必须同步更新 `agent-protocol`（Python + TS）、总仓 `fixtures/protocol-v1/sse-events.json`，并通过 `pnpm run contract`（当前 54/54 用例及双端常量/往返全通）。
+- **变更锁定**：任何新增事件类型、字段名或错误码，必须同步更新 `agent-protocol`（Python + TS，含随包 Golden Fixtures `fixtures/protocol-v1/*.json`）、总仓 `fixtures/protocol-v1/sse-events.json`，并通过 `pnpm run contract`（当前 **73/73** 用例及双端常量/往返/严格 Schema 全通）。
 
 ---
 
@@ -84,7 +84,7 @@ flowchart LR
 ---
 
 ### 接缝 6：`safe-sql` ↔ 业务宿主与插件工具（固定查询与隐式投影安全边界）
-- `safe-sql`（`1.0.0` 锁步版本）处于 L0 独立零强依赖位置，不依赖 `agent-protocol`/`agent-llm`/`agent-core`；`check_query_static(..., default_catalog: str | None = None)` 不硬编码 `"lakehouse"`；导出 `limit_strip` 模块（`TopLevelLimitScan`、`ExportLimitResult`、`scan_top_level_order_and_limit()`、`strip_or_preserve_export_limit()`、`strip_trailing_sql_comments()`），与 `agent-plugins[excel]` `prepare_export_sql` 统一协作。
+- `safe-sql`（全仓锁步版本）处于 L0 独立零强依赖位置，不依赖 `agent-protocol`/`agent-llm`/`agent-core`；提供 `SafeSqlProfile` 与 `AllowedTableSpec[TMeta]`，导出 `StaticCheckErrorCode` / `HiddenColumnSkipReason`；`check_query_static(..., default_catalog: str | None = None)` 不硬编码 `"lakehouse"`；导出 `limit_strip` 模块（`TopLevelLimitScan`、`scan_top_level_order_and_limit()`、`strip_top_level_limit()`、`strip_trailing_sql_comments()`），与 `agent-plugins[excel]` `prepare_export_sql` 统一协作。
 - 业务宿主的数据查询工具或独立 MCP 服务在执行固定查询前，统一通过 `validate_params_schema` → `validate_template` → `render_template`（词法态扫描 + 严格转义）产出确定性字面量 SQL；启用 `[ast]` 时通过 `check_query_static` 执行 `sqlglot` AST 递归沙箱校验（拦截子查询/CTE/UNION/`INTO OUTFILE` 中的非白名单表与敏感列，并改写三段反引号全限定 `EXPLAIN`）；并通过 `extract_select_physical_columns` / `inject_hidden_select_columns` 与 `excel/chunker.py`（零外部依赖原位 `PlainSelect` 改写、原表 `GROUP BY` 探测、`ChainedChunkStrategy` 与 `ChunkExecutionStats`）安全协作。
 
 ---
@@ -99,12 +99,17 @@ flowchart LR
 
 ## 三、跨版本演进与兼容性窗口
 
-- **当前候选版本基线 `v1.1.0-rc.1`（协同 `markdown-kit@0.8.x`）**：全 8 仓 / 12 公开包（9 PyPI `1.1.0rc1` + 3 npm `1.1.0-rc.1`）严格锁步统一版本号，全仓内部依赖锁定 `>=1.1.0rc1,<2.0` / `^1.1.0-rc.1`，`R02` 复审 `88/100` 且 `R01` 14 项 P0 缺陷 100% 清零（详情见 [R02](reviews/R02-v1-1-post-refactor-reaudit.md)、[COMPATIBILITY.md](COMPATIBILITY.md) 与 [MIGRATION.md](MIGRATION.md)）。
-- **受控 Breaking Cleanup（`D29`）**：原 `v1.0` 的 4 处兼容垫片（`agent_runtime.sqlalchemy`、`agent_runtime.fastapi`、`agent_plugins.eval`、`agent_plugins.hitl_confirm` 草案转发）已于 `v1.1.0-rc.1` 彻底移除，宿主须按 [MIGRATION.md](MIGRATION.md) 切换至规范导入路径。
+- **当前演进目标基线 `v1.2.0-rc.1`（协同 `markdown-kit@0.8.x`）**：基于 `v1.1.0` GA 正式版与 [R05 全景审计](reviews/R05-v1-1-ga-full-audit.md) / [A11 架构规格](architecture/A11-v1-2-dx-and-hardening.md) 推进全 8 仓 `1.2.0rc1` / `1.2.0-rc.1`（严格遵守 `1.x` 向后兼容、零重型硬依赖渗漏与 PEP 420 共存；详情见 [COMPATIBILITY.md](COMPATIBILITY.md) 与 [MIGRATION.md](MIGRATION.md)）。
+- **受控 Breaking Cleanup 历史（`D29`）**：原 `v1.0` 的 4 处兼容垫片已于 `v1.1.0` 移除；自 `v1.2.0` 起恢复严格 `1.x` 向后兼容与 `N → N+1` 弃用窗口。
+- **`v1.2.0` 新增核心接缝契约**：
+  - 统一 `ToolResultKind`（`executed`/`hitl_waiting`/`hitl_sibling_skipped`/`cancelled`/`aborted`/`pairing_repaired`）贯穿 `agent-protocol`、`agent-core` 与 `agent-runtime`；`ToolResultUpsertItem.only_if_placeholder=True` 保障占位态可覆写、真实结果不误覆写；
+  - `agent-protocol` 随包分发 Golden Fixtures（Python `load_golden_fixtures()` + TS `"./fixtures/*"`），供 `agent-eval` 等零硬路径共享验证；
+  - `agent-core` 导出 `LocaleProfile`/`AgentKitProfile`/`SupportsPromptCatalogBinding`、`safe-sql` 导出 `SafeSqlProfile`/`AllowedTableSpec[TMeta]`，`agent-plugins` 非 runtime 子包严格零 `agent-runtime` 渗漏；
+  - `@tidaltolabs/agent-state` 提供 `hydratePersistedTurn` 与 `cloneMutable` 统一流式 SSE 态与历史落库态。
 - **单一 Schema 契约与真跨仓 E2E 门禁**：`agent-protocol` 以 `schema/protocol-v1.schema.json`（`v1.1.0`）为唯一事实源，总仓 `pnpm run contract` **73/73** 夹具 + 严格 Schema/归约自检 + 双向往返全通；新增 `pnpm run check:infra`（真 Redis 7 + 真 PostgreSQL 16 容器门禁）与 **`pnpm run test:e2e`**（**12/12** 零 `mockFetch` 真跨仓端到端测试，`scripts/check.mjs --e2e`）。
 - **方案 B（`M34`–`M37` / `R04`）关键接缝加固**：
   - `StartTurnBody`/`CreateConversationBody`/`UpdateConversationBody` 拒绝保留键（HTTP 422），`ctx.system_prefix_override` 走受信任字段；
   - `GET /tasks/{task_uid}/artifact/download` 与 `GET /artifacts/{artifact_uid}` 双挂载，SSE 缺运行返 **404**、Redis 裁剪/空流缺口返 **410**，`RedisStreamBroker` 默认 `auto_fallback=False`（Fail-Closed）；
-  - 会话消息查询支持 `beforeSeq`/`afterSeq`/`limit`（默认最新页倒序取回反转 `ASC`），无表模式 `features.conversations: false` 且控制器全方法守卫零 404；
+  - 会话消息查询支持 `beforeSeq`/`afterSeq`/`limit`（默认最新页倒序取回反转 `ASC`），无表模式 `features.conversations: false` 且控制器全方法（含 `selectConversation` 与 `resumeIfActive`）守卫零 `/conversations/` 404 请求；
   - `KeyPrefixBucketChunkStrategy` 默认走 collation 安全 `SUBSTR`，无二进制 `COLLATE` 方言（MySQL/StarRocks/Doris）即使显式 `range` 亦强制回退；
   - `ChartArtifactView` 对齐 `markdown-echarts-py`（`height: string | number | null`、`aspectRatio: number | string | null`、`echartsTheme`），`to_protocol_chart()` 完整保留并提升 Mermaid `option.code -> diagramCode`。
