@@ -2,12 +2,12 @@
 title: TidaltoLabs Agent Kit 演进路线图
 type: roadmap
 status: active
-updated: 2026-12-19
+updated: 2026-12-20
 ---
 
 # TidaltoLabs Agent Kit 演进路线图
 
-本文档定义 `TidaltoLabs/agent-kit` 总仓从 `v1.0.0-beta.1` 到 `v1.0.0` GA 及 **`v1.1.0-rc.1` 架构纯化与真实故障淬火周期**的演进节奏、已落定架构决策、里程碑总表及跨仓并行拓扑波次。
+本文档定义 `TidaltoLabs/agent-kit` 总仓从 `v1.0.0-beta.1` 到 `v1.0.0` GA 及 **`v1.1.0-rc.1 / rc.2` 架构纯化、构造器新基线收敛与真实故障淬火周期**的演进节奏、已落定架构决策、里程碑总表及跨仓并行拓扑波次。
 
 ---
 
@@ -28,6 +28,7 @@ updated: 2026-12-19
 | **`v1.0.0-rc.1 ~ rc.3`** | **公开 API 面冻结与生产级收口（协同 `markdown-kit@0.7.4 ~ 0.8.1`）**：PyPI 内部依赖补齐 `<2.0` 上界、npm 三包声明 `"sideEffects": false`、`py.typed` 全齐备、4 处兼容垫片 `1.x` 静默冻结；落地 `LlmRouter` 工厂+隔离池协同及跨线程 ACM 退栈、`ToolBatchExecutor` 批落库与 `CancelledError` shield、`AsyncJobManager` 交付卡取消隔离、`deliver_final_card_reply` 净化、`BoundedTtlCache` 滑动 TTL 与热配置、三大无表微内核窄端口契约测试 | PyPI `1.0.0rc1 ~ 1.0.0rc3`（全 9 包 OIDC）<br>npm `rc` tag `1.0.0-rc.1 ~ rc.3`<br>`markdown-kit` `0.8.1` | ✅ 已验收发布 |
 | **`v1.0.0` GA** | **正式版切正发布**：三方宿主（`huanxi-menagement`、`big-data-project`、`MorphDoc`）终审签字 Go；补齐 `RemoteSseEvalRunner` 对称路径模板校验、修复 Python 3.10/3.11 测试兼容；纯稳定版三矩阵（无 `--prerelease`）全绿通过 | PyPI `1.0.0`（全 9 包 PEP 740）<br>npm `latest` `1.0.0`（全 3 包）<br>`agent-web-demo` `1.0.0` | ✅ 已正式发布 GA |
 | **`v1.1.0-rc.1`** | **架构刮骨疗毒、领域纯化、14 项 P0 清零与真实基础设施测试革命（`R01` → `A09` / `M29`–`M33` → `R02`）+ 方案 B 红队深度清零（`R03` → `A10` / `M34`–`M37` → `R04`）+ 方案 1 发版前清债**：`R03` 4 路红队审计检出 7 项跨仓 P0 与上帝文件/低价值代码债（`66/100`）；经 `M34`–`M37` + `M37-Fix` 根治后，追加方案 1 清债（`safe-sql` 方言简称别名、统一唯一 `utc_now()`、拆薄 `redis_broker.py` 与 `hitl_confirm.py`、3 仓 `hypothesis`/`fast-check` 属性模糊测试再挖并修复 4 处真实边界 Bug、真 Redis/PG `test:e2e:infra` **14/14** 全绿），复审 **`PASS`（0 P0 / 0 P1）** | PyPI `1.1.0rc1`（9 包 OIDC 已发布，PEP 420 共存 OK）<br>npm `rc` tag `1.1.0-rc.1`（3 包 OIDC 已发布，`latest` 保留 `1.0.0`）<br>`agent-web-demo` `1.1.0-rc.1`（CI 通过） | ✅ 已验收发布（RC 预发布） |
+| **`v1.1.0-rc.2`** | **全套件 24 个多参构造器 `Ports × Config` 新基线重构 + 双宿主实测反馈 8 项打磨**：不背旧扁平参数兼容包袱，一口气将全 8 仓全部 24 个 `>= 10` 参公开类构造器收敛为纯净 `Ports × Config` / `Spec`（AST 扫描 `24 → 0`）；同步落地 `HitlResolution` 对称校验、`EvidenceTablePayload/View<TMeta>` 泛型、`ModelCapabilityRegistry(..., strip_version_suffix)`、`adapters` 再导出 `SystemOneAdapter`/`register_systemone_adapter`、`safe-sql` `unresolved_tables`+`extract_referenced_tables`、`TimeContextSuffixHook` 挂载自动继承语种、`verify_task_ledger_contract(..., check_artifact_uid)`、`ThrottledCardStreamSink` `circuit_breaker` 熔断态渲染，及 `excel/__init__.py` 零 `agent-runtime` 隔离修复与 `O1`/`O5` 闭合 | PyPI `1.1.0rc2`（9 包 OIDC 已发布，PEP 420 共存 OK）<br>npm `rc` tag `1.1.0-rc.2`（3 包 OIDC 已发布，`latest` 保留 `1.0.0`）<br>`agent-web-demo` `1.1.0-rc.2`（CI 通过） | ✅ 已验收发布（RC 预发布） |
 
 > 覆盖率门禁与代码规范以总仓及各子仓 [AGENTS.md](AGENTS.md) 为唯一权威标准，本路线图不重复定义数字阈值。
 
@@ -82,7 +83,7 @@ updated: 2026-12-19
 
 ---
 
-## 三、里程碑总表（`M01`–`M33` · 含 `v1.0.0` GA 与 `v1.1.0-rc.1`）
+## 三、里程碑总表（`M01`–`M37` · 含 `v1.0.0` GA、`v1.1.0-rc.1` 与 `v1.1.0-rc.2`）
 
 | 编号 | 名称 | 目标版本 | 涉及子仓 | 依赖 | 并行批次 | 一句话目标（可演示 / 可度量） | 状态 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -169,8 +170,9 @@ flowchart LR
 
 | 编号 | 观察项 | 当前状态与保留原因 | 真实消费观察指标 | 推进触发条件 |
 | --- | --- | --- | --- | --- |
-| **O1** | 重量级服务构造器 `*Config` 收敛 | 涉及 9–10 个构造器（`HitlConfirmHook` 23、`Coordinator` 20、`EmbeddedAuditStore` 20、`SessionRunner` 19、`ExcelWorkbook` 19、`TurnRunner` 18、`RedisStreamBroker` 18、`AsyncEvalRunner` 16、`PdfRenderClient` 15、`EvalRunner` 15）；明确保留 `local_tool`、`EventMapper.*`、`AgentApp.run_turn` 的 keyword-only 参数 DX | 三方宿主升 `1.1.0-rc.1` 时是否频繁传错参数、难以复用预设配置或重复组装相同选项 | 至少 2 个宿主反馈装配痛感或新增必填参数使构造签名突破可维护阈值时，在 `v1.2` 或 `v2.0` 统一收敛为 `*Config` |
+| **O1** | ~~重量级服务构造器 `*Config` 收敛~~ | ✅ **已于 `v1.1.0-rc.2` 全量闭合**（零旧扁平参数兼容包袱，全 8 仓 24 个 `>= 10` 参公开类构造器 AST 扫描 `24 → 0`） | 已迁移为 `Ports × Config` / `Spec` 新基线 | 已闭合 |
 | **O2** | 4 个略超 `650 LOC` 单职责文件 | `artifacts.py`（675）、`HitlPromptCard.vue`（672）、`conversation-session.ts`（668）、`scheduler.py`（659）均仅超 9–25 行，职责内聚且易读，硬拆收益为负 | 后续迭代中是否出现单文件持续膨胀、合并冲突频发或局部修改回归风险升高 | 任一文件增长超过 `750 LOC` 或出现明显职责分裂时自然拆分 |
 | **O3** | Playwright 浏览器级 Demo UI E2E | 当前已落地无头跨仓 E2E（内存 `12/12` + 真 Redis/PG `14/14`），覆盖完整 HTTP/SSE/HITL/持久化契约；引入真实浏览器会拉长本地门禁耗时 | 真实消费中是否出现纯协议/状态层 E2E 无法拦截的 Vue 组件渲染、流式滚动或下载交互回归 | 拟在独立夜间/发版前 CI 流水线接入，不拖慢本地秒级门禁 |
 | **O4** | 其余子仓属性模糊测试扩面 | 已覆盖 4/8 仓（`safe-sql`、`agent-plugins`、`agent-web-core`、`agent-web-demo`），本轮已实测挖出 4 处真实安全/原型链边界 Bug | `agent-core` 状态机跃迁图、`agent-llm` 四协议转换器与 `agent-protocol` 往返编解码是否出现边界异常 | 在 `v1.2` 按故障分布优先为 `agent-core` 状态跃迁与 `agent-llm` converter 补充 `hypothesis` 属性测试 |
-| **O5** | `agent-web-demo` `dangerousUrlArb` 断言微收紧 | 方案 1 红队复审提出的 P2 建议：`tests/sanitizer.property.test.ts` 可直接断言 `expect(sanitized).toBe("")` | 无功能风险 | 随下次 `agent-web-demo` 测试改动顺手收紧 |
+| **O5** | ~~`agent-web-demo` `dangerousUrlArb` 断言微收紧~~ | ✅ **已于 `v1.1.0-rc.2` 顺手闭合**（`tests/sanitizer.property.test.ts` 已收紧为 `expect(sanitized).toBe("")`） | 已验证通过 | 已闭合 |
+| **O6** | 存量适配器兼容开关与契约测试成对约束 | 内部工程规范 PR Checklist（采纳 `big-data-project` 审查建议） | 凡是在 `agent-runtime-sqlalchemy` 新增存量表兼容开关（如 `allow_legacy_*`），必须同步在 `agent-runtime.testing` 对应 `verify_*_contract` 中配对提供兼容选项并加集成单测 | 长期生效（防止兼容模式跑不过官方契约套件） |

@@ -38,6 +38,11 @@ from tidaltolabs.agent_llm.types import (
     TokenUsage,
     ToolCall,
 )
+from tidaltolabs.agent_plugins.hitl_config import (
+    HitlCallbacks,
+    HitlConfirmConfig,
+    HitlPolicyConfig,
+)
 from tidaltolabs.agent_plugins.hitl_confirm import MultiRoundHitlConfirmHook
 from tidaltolabs.agent_protocol import (
     AsyncTaskRecord,
@@ -53,8 +58,12 @@ from tidaltolabs.agent_runtime import (
     InMemoryRunBroker,
     InMemoryTaskLedgerStore,
     LocalFsArtifactStore,
+    RedisBrokerConfig,
+    RedisBrokerConnection,
     TurnLifecycleCoordinator,
+    TurnPorts,
     TurnRunner,
+    TurnRunnerConfig,
     to_protocol_chart,
 )
 from tidaltolabs.agent_runtime.hitl_store import HitlDraft, InMemoryHitlDraftStore
@@ -451,12 +460,12 @@ async def _build_backend_runtime(
                 fail_open=False,
             )
             broker = RedisStreamBroker(
-                redis_client=redis_client,
-                key_prefix=f"{key_prefix}run:",
+                RedisBrokerConnection(redis_client=redis_client),
+                config=RedisBrokerConfig(key_prefix=f"{key_prefix}run:"),
             )
             tableless_broker = RedisStreamBroker(
-                redis_client=redis_client,
-                key_prefix=f"{key_prefix}tl:",
+                RedisBrokerConnection(redis_client=redis_client),
+                config=RedisBrokerConfig(key_prefix=f"{key_prefix}tl:"),
             )
         except Exception:
             await _cleanup_infra()
@@ -568,15 +577,21 @@ async def _build_backend_runtime(
 
     runtime_app.register_hook(
         MultiRoundHitlConfirmHook(
-            tool_names=("draft_report_export",),
-            task_kind="e2e_report_export",
-            draft_store=draft_store,
-            request_builder=_build_draft_request,
-            protected_arg_keys={"sql", "datasource_id"},
-            on_revise=_on_revise,
-            on_before_confirm=_on_before_confirm,
-            max_revisions=3,
-            ttl_seconds=600,
+            HitlConfirmConfig(
+                tool_names=("draft_report_export",),
+                task_kind="e2e_report_export",
+                draft_store=draft_store,
+                request_builder=_build_draft_request,
+                policy=HitlPolicyConfig(
+                    protected_arg_keys={"sql", "datasource_id"},
+                    max_revisions=3,
+                    ttl_seconds=600,
+                ),
+                callbacks=HitlCallbacks(
+                    on_revise=_on_revise,
+                    on_before_confirm=_on_before_confirm,
+                ),
+            )
         )
     )
 
@@ -677,10 +692,12 @@ async def _build_backend_runtime(
 
     runner = TurnRunner(
         app=runtime_app,
-        history=conv_store,
-        summary_port=summary_port,
-        audits=audit_store,
-        auto_compact_history=False,
+        ports=TurnPorts(
+            history=conv_store,
+            summary_port=summary_port,
+            audits=audit_store,
+        ),
+        config=TurnRunnerConfig(auto_compact_history=False),
     )
     coordinator = TurnLifecycleCoordinator(
         broker=broker,
@@ -703,8 +720,8 @@ async def _build_backend_runtime(
     stateless_history = _StatelessHistoryStore()
     tableless_runner = TurnRunner(
         app=runtime_app,
-        history=stateless_history,
-        auto_compact_history=False,
+        ports=TurnPorts(history=stateless_history),
+        config=TurnRunnerConfig(auto_compact_history=False),
     )
     tableless_coordinator = TurnLifecycleCoordinator(
         broker=tableless_broker,
