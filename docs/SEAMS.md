@@ -9,19 +9,19 @@
 ```mermaid
 flowchart LR
     subgraph L0["L0 基础设施与契约层"]
-        Proto["agent-protocol<br/>(Py 1.2.0rc1 + TS 1.2.0-rc.1)"]
-        Llm["agent-llm<br/>(Py 1.2.0rc1)"]
-        SafeSql["safe-sql<br/>(Py 1.2.0rc1)"]
+        Proto["agent-protocol<br/>(Py 1.2.0rc3 + TS 1.2.0-rc.3)"]
+        Llm["agent-llm<br/>(Py 1.2.0rc3)"]
+        SafeSql["safe-sql<br/>(Py 1.2.0rc3)"]
     end
 
     subgraph L1["L1 核心内核与运行时层"]
-        Core["agent-core<br/>(ReconcileLoopKernel 1.2.0rc1)"]
-        Runtime["agent-runtime<br/>(runtime / fastapi / sqlalchemy 1.2.0rc1)"]
-        WebCore["agent-web-core<br/>(@tidaltolabs/agent-client + state 1.2.0-rc.1)"]
+        Core["agent-core<br/>(ReconcileLoopKernel 1.2.0rc3)"]
+        Runtime["agent-runtime<br/>(runtime / fastapi / sqlalchemy 1.2.0rc3)"]
+        WebCore["agent-web-core<br/>(@tidaltolabs/agent-client + state 1.2.0-rc.3)"]
     end
 
     subgraph L2["L2 插件与生态"]
-        Plugins["agent-plugins + agent-eval<br/>(1.2.0rc1)"]
+        Plugins["agent-plugins + agent-eval<br/>(1.2.0rc3)"]
         MdKit["markdown-kit<br/>(morphdoc / echarts / mermaid / stream 0.8.x)"]
     end
 
@@ -99,7 +99,7 @@ flowchart LR
 
 ## 三、跨版本演进与兼容性窗口
 
-- **当前演进目标基线 `v1.2.0-rc.1`（协同 `markdown-kit@0.8.x`）**：基于 `v1.1.0` GA 正式版与 [R05 全景审计](reviews/R05-v1-1-ga-full-audit.md) / [A11 架构规格](architecture/A11-v1-2-dx-and-hardening.md) 推进全 8 仓 `1.2.0rc1` / `1.2.0-rc.1`（严格遵守 `1.x` 向后兼容、零重型硬依赖渗漏与 PEP 420 共存；详情见 [COMPATIBILITY.md](COMPATIBILITY.md) 与 [MIGRATION.md](MIGRATION.md)）。
+- **当前演进目标基线 `v1.2.0-rc.3`（协同 `markdown-kit@0.8.x`）**：基于 `v1.1.0` GA 正式版、[R05 全景审计](reviews/R05-v1-1-ga-full-audit.md) / [A11 架构规格](architecture/A11-v1-2-dx-and-hardening.md) 与 [R07 终局深度自审](reviews/R07-v1-2-ga-pre-release-audit.md)（**`PASS · 0 P0 / 0 P1`**），全 8 仓已锁步推进至 `1.2.0rc3` / `1.2.0-rc.3`（严格遵守 `1.x` 向后兼容、零重型硬依赖渗漏与 PEP 420 共存；详情见 [COMPATIBILITY.md](COMPATIBILITY.md) 与 [MIGRATION.md](MIGRATION.md)）。
 - **受控 Breaking Cleanup 历史（`D29`）**：原 `v1.0` 的 4 处兼容垫片已于 `v1.1.0` 移除；自 `v1.2.0` 起恢复严格 `1.x` 向后兼容与 `N → N+1` 弃用窗口。
 - **`v1.2.0` 新增核心接缝契约**：
   - 统一 `ToolResultKind`（`executed`/`hitl_waiting`/`hitl_sibling_skipped`/`cancelled`/`aborted`/`pairing_repaired`）贯穿 `agent-protocol`、`agent-core` 与 `agent-runtime`；`ToolResultUpsertItem.only_if_placeholder=True` 保障占位态可覆写、真实结果不误覆写；

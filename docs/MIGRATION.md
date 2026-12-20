@@ -4,7 +4,7 @@
 
 ---
 
-## 零、`v1.1 -> v1.2` 零破坏演进与新特性接入指引（`v1.2.0-rc.2` 候选）
+## 零、`v1.1 -> v1.2` 零破坏演进与新特性接入指引（`v1.2.0-rc.3` 候选）
 
 自 `v1.2.0` 起恢复严格的 **`1.x` 向后兼容与 `N → N+1` 弃用窗口**，全部新增能力均为可选扩展，存量 `v1.1.0` 宿主无需大规模改造即可平滑升级。
 
@@ -43,7 +43,21 @@ python -m tidaltolabs.agent_core.migrate check <target_dir> [--json] [--strict] 
 > - 自定义 `PromptCatalog` 建议继承 `DefaultEnPromptCatalog` 或 `DefaultZhPromptCatalog`（而非裸鸭子类型），以便在启用 `frozen_prefix_guard` 等新特性时自动继承新增文案方法（如 `frozen_disclosure_notice` / `tool_not_unlocked_hint`）。
 > - `hydratePersistedTurn` / `normalizePersistedTurnSnapshot` 默认保留未知历史顶层扩展 `snake_case` 键名（不强制自动转驼峰，避免破坏依赖原键名的存量消费方）；`v1.2.0-rc.2` 起可通过 `PersistedNormalizeOptions.camelizeLegacyMetadataKeys` 与 `legacyMetadataKeyAliases` 按需开启驼峰化与显式重命名。
 
-### 3. `v1.2.0-rc.2` 双宿主联审修复与打磨要点
+### 3. `v1.2.0-rc.3` R07 终局深度自审加固要点（零破坏性修复）
+
+基于 `v1.2.0-rc.2` 执行的 [R07 终局深度自审与三轮红队复审](reviews/R07-v1-2-ga-pre-release-audit.md) 一次性根治全部 **1 P0 + 13 P1 + 2 二轮增补 P1 + 精选高价值 P2**（全部向后兼容）：
+- **`ObjectStorageSqlArtifactStore` 对称编解码与隔离安全（P0 + 2×P1）**：读/删路径统一走 `_normalize_expected_owner()`（对称调用 `try_encode_owner`，兼容变换型 `owner_codec`、`int` 含 `0`/`"007"` 与 `None`）；全路径（`SELECT`/`UPDATE`/`DELETE`/`purge_expired`）统一叠加 `*self._spec.base_where`；`metadata` 仅在 `INSERT` 且不在 `fixed_values` 时默认 `{}`，`UPDATE` 不清空既有 `metadata`；`save`/`save_file` 写前拦阻跨用户/无主覆写，`_upsert_metadata` 并发分支同步属主约束；补偿删除前复查 `_key_exists()` 防并发新建 TOCTOU 误删；新增 `wait_background_tasks()`。
+- **FastAPI SSE 首帧超时断连修复（P1）**：`stream_sse_response` 在 `closing_async_iter(raw_stream)` 内层先 cancel 并等待 `pending_first_task` 退出后再调用 `raw_stream.aclose()`，根治 `RuntimeError: aclose(): asynchronous generator is already running`，确保 `on_disconnect()` 自动取消生效。
+- **终态超时竞态与 `_flush_task` 全路径纳管（2×P1）**：`TurnRunner` / `TurnLifecycleCoordinator` 增加 `not saw_terminal` 保护并保留宽限期自然完成的 `salvaged_terminal` 终态帧，确保 DB 审计、终态帧与 Outcome 一致；`_cancel_and_track_flush_task()` 统一覆盖 5 条外部取消与 `aclose()` 超时路径。
+- **`KeyedRouterPool` 活跃命中防泄漏与 `OpenAiEmbeddingsAdapter`（P1 + P2）**：`get_or_create()` 命中活跃键时立即将 TTL 过期路由器写入 `_pending_close` 彻底杜绝永久泄漏；`aclose_current_loop()` 防取消丢待关、`aclose()` 后置快照 `_bg_close_tasks`；补 `raise_for_inline_error`。
+- **`safe-sql` 嵌套结构体点号列与 `EXISTS <struct>.*` 封堵（P1 + P2）**：补齐 2/3/4 段结构体点号访问解析与 `EXISTS / COUNT (<struct>.*)` 列级拦截（表级 `u.*` 零误杀）；`StaticCheckIssue.details` 包装为只读 `MappingProxyType`。
+- **`agent-core` KV 前缀保真与 `AgentContext.step`（P1 + P2）**：`register_progressive_disclosure(disclosure_mode=...)` 同步 `kernel._cfg` 且 `with_pipeline` 保真（守住 `SubagentSpec(preserve_tool_prefix=True)` KV 前缀）；新增 `AgentContext.step: int = 0`（每轮复位、每步同步）；`compat_check` 4 处误漏报修复；`fallback_builder` 透传显式 `prompt_catalog`；Step 1 resolver 消除无变化双调；读侧兼容 camelCase `resultKind`。
+- **`agent-web-core` 历史元数据确定性与 `customArtifacts`（2×P1）**：`mergeLegacyMetadata` 严格按三档确定性优先级写入（`原键 > 显式 alias > 通用 camelize`），与键序无关；`hydrateTurnState` 的 `customArtifacts` 完整贯通 `itemOptions`。
+- **`agent-plugins` + `agent-eval` 并发与终态保护（2×P1 + P2）**：`SingleAsyncDispatchPerTurnHook` 结合真实 `AgentContext.step` 实现同一步并发拦截、跨步释放过期占位；`AsyncTaskDeliveryCardBridge` 补 per-`task_uid` 锁、全终态互斥单调保护（阻断回滚与跨终态互覆，仅同终态补充字段放行）与延迟 `_remember_view`；`excel/granularity.py` 支持 `sql_profile`；`ReportFastRouteHook` 接入双语 `_i18n`；`GoldenEvalRunner._run_one` 接入 `RichTelemetryBuffer`。
+- **L0 协议与 7 仓 GA 发版防呆（P1 + P2）**：7 仓 `release_check*` 收紧 CHANGELOG 精确版本边界（防 `1.2.0` 误匹配 `1.2.0-rc.x` 或 `## [1.2.0]-rc.2`），6 Python 仓 AST 校验 `__init__.__version__`；`agent-plugins` 仅在预发布 Tag 输出 `--prerelease=allow`；`agent-protocol` `release.yml` npm 发布补齐幂等跳过与 `--no-provenance` 回退；`TurnUsage.cache_hit_pct` 拒收数字字符串、外部 `BaseModel` 走 wire 校验。
+- **`agent-runtime` Redis 代理与混合回退（P2）**：Lua 路径直传 `stream_maxlen` 与 `compute_xadd_kwargs` `VAR_KEYWORD` 兼容；`eval_lua_cached` 兼容禁用 `SCRIPT` 的云代理；混合 `tool_result` 部分回退剥离脏占位标记/收窄 `placeholderCallIds`。
+
+### 4. `v1.2.0-rc.2` 双宿主联审修复与打磨要点
 
 针对 `huanxi-menagement` 与 `big-data-project` 对 `v1.2.0-rc.1` 的双份 `Conditional Go` 反馈，`v1.2.0-rc.2` 收口全部 **3 项 P1 + 6 项 P2**：
 - **跨包占位 metadata 双写/双认/双清（P1）**：`agent-runtime` 维持 `TOOL_RESULT_PLACEHOLDER_META_KEY = "placeholder"`，写入占位时双写 `"placeholder": True` + `"is_placeholder": True` + `"result_kind"`，部分覆写保留双键、完全覆写双清、读端双认；`agent-core.context.is_placeholder_tool_message` 同步兼容识别 `"is_placeholder"`、`"placeholder"` 与 `result_kind in PLACEHOLDER_RESULT_KINDS`。
@@ -58,7 +72,7 @@ python -m tidaltolabs.agent_core.migrate check <target_dir> [--json] [--strict] 
 
 ---
 
-### 4. `v1.1.0` 历史背景（保留备查）
+### 5. `v1.1.0` 历史背景（保留备查）
 
 > **重要策略变化（`D29` & `v1.1.0-rc.2` 新基线）**：
 > - 原 `v1.0` 期间保留的 4 处过渡兼容垫片已在 `v1.1.0-rc.1` 彻底移除；
