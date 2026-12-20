@@ -39,6 +39,7 @@ python -m tidaltolabs.agent_core.migrate check <target_dir> [--json] [--strict] 
 | **插件零渗漏与异步防重/交付桥** | `agent-plugins`<br>`agent-eval` | `SingleAsyncDispatchPerTurnHook`、`AsyncTaskDeliveryCardBridge`、`ExcelExportConfig` 方言 Profile 贯通、双语 `_i18n`；`agent-eval` 修复 `revise` 与富遥测，新增夹具/证据表格 helper | 裸装 `agent-plugins` 非 runtime 子包零加载 `agent_runtime` 与 `safe_sql` |
 
 > **兼容提示**：
+> - 实现了 `SupportsPromptCatalogBinding` 的插件 Hook（如 `MultiRoundHitlConfirmHook`、`TwoStageSafetyGuardHook`、`GatewayQuotaReconciler` 等）挂载到 `AgentRuntimeApp` 时会自动跟随 `app.prompt_catalog` 语种；未显式传入 `DefaultZhPromptCatalog()` / `LocaleProfile.zh()` 的存量中文宿主升级至 `1.2.0` 后将随默认目录统一切换为英文，请在启动处按清单显式声明语种。
 > - 自定义 `PromptCatalog` 建议继承 `DefaultEnPromptCatalog` 或 `DefaultZhPromptCatalog`（而非裸鸭子类型），以便在启用 `frozen_prefix_guard` 等新特性时自动继承新增文案方法（如 `frozen_disclosure_notice` / `tool_not_unlocked_hint`）。
 > - `hydratePersistedTurn` / `normalizePersistedTurnSnapshot` 默认保留未知历史顶层扩展 `snake_case` 键名（不强制自动转驼峰，避免破坏依赖原键名的存量消费方）；只读 `camelCase` 字段的渲染端请按需在消费侧适配。
 
