@@ -4,7 +4,7 @@
 
 ---
 
-## 零、`v1.1 -> v1.2` 零破坏演进与新特性接入指引（`v1.2.0-rc.1` 候选）
+## 零、`v1.1 -> v1.2` 零破坏演进与新特性接入指引（`v1.2.0-rc.2` 候选）
 
 自 `v1.2.0` 起恢复严格的 **`1.x` 向后兼容与 `N → N+1` 弃用窗口**，全部新增能力均为可选扩展，存量 `v1.1.0` 宿主无需大规模改造即可平滑升级。
 
@@ -27,7 +27,7 @@ python -m tidaltolabs.agent_core.migrate check <target_dir> [--json] [--strict] 
 
 | 领域 / 层级 | 所属包 | 新增 / 增强公开 API | 解决的核心痛点 |
 | --- | --- | --- | --- |
-| **结构化 HITL 占位标记** | `agent-protocol`<br>`agent-core`<br>`agent-runtime` | `TOOL_RESULT_KINDS`、`ToolResultKind`、`ToolResultBlock.result_kind`、`get_tool_message_result_kind`、`is_placeholder_tool_message`、`make_tool_msg`、`LoopConfig.emit_hitl_waiting_placeholder`、`ToolResultUpsertItem`、`TOOL_RESULT_PLACEHOLDER_*`、`verify_tool_result_pairing_contract(..., check_placeholder_protection=True)` | 彻底告别脆弱的自然语言前缀白名单判断，保证占位态可原地覆写、真实结果不被误覆写；默认保持 `v1.1.0-rc.3` 暂停语义 |
+| **结构化 HITL 占位标记** | `agent-protocol`<br>`agent-core`<br>`agent-runtime` | `TOOL_RESULT_KINDS`、`ToolResultKind`、`ToolResultBlock.result_kind`、`get_tool_message_result_kind`、`is_placeholder_tool_message`、`make_tool_msg`、`LoopConfig.emit_hitl_waiting_placeholder`、`ToolResultUpsertItem`、`TOOL_RESULT_PLACEHOLDER_*`、`verify_tool_result_pairing_contract(..., check_placeholder_protection=False)` | 彻底告别脆弱的自然语言前缀白名单判断，保证占位态可原地覆写、真实结果不被误覆写；默认保持 `v1.1.0` 契约兼容，改造完成的宿主显式传 `check_placeholder_protection=True` 开启严检 |
 | **LLM 拦截器与有界多配置池** | `agent-llm` | `LlmCallInterceptor`、`LlmCallContext`、`LlmCallOutcome`、`RouterOptions(interceptors=..., handoff_policy=...)`、`KeyedRouterPool`、`config_fingerprint`、`HandoffPolicy.for_locale`、`RoutedEmbeddingClient.embed(..., disable_retry=...)` | 消除宿主自建 `OrderedDict` 路由器缓存与数百行桥接包装，在单次 attempt 层统一承接账单、配额与 Trace |
 | **SQL 泛型透传与方言 Profile** | `safe-sql` | `AllowedTableSpec[TMeta]`、`QueryStaticResult[TMeta]`、`SafeSqlProfile`、`StaticCheckErrorCode`、`STATIC_CHECK_ERROR_CODES`、`HiddenColumnSkipReason`、`HIDDEN_COLUMN_SKIP_REASONS` | 无需二次反查 `(catalog, schema, table)` 即可原样透传业务元数据；一次声明方言与默认目录，零 `sqlglot` 提前导入 |
 | **应用级横切 Profile 与聚合门面** | `agent-core` | `tidaltolabs.agent_core.prompts`（`LocaleProfile`、`AgentKitProfile`、`SupportsPromptCatalogBinding`、`clone_and_bind_prompt_catalog`；保留 `prompts_zh.py` 垫片）、`agent_core.loop`、`agent_core.guards`、`agent_core.memory` | 一处声明语种与 SQL 方言，防 7~10 处漏传静默退回英文/ANSI；常用符号聚合为 4 个稳定门面 |
@@ -41,11 +41,24 @@ python -m tidaltolabs.agent_core.migrate check <target_dir> [--json] [--strict] 
 > **兼容提示**：
 > - 实现了 `SupportsPromptCatalogBinding` 的插件 Hook（如 `MultiRoundHitlConfirmHook`、`TwoStageSafetyGuardHook`、`GatewayQuotaReconciler` 等）挂载到 `AgentRuntimeApp` 时会自动跟随 `app.prompt_catalog` 语种；未显式传入 `DefaultZhPromptCatalog()` / `LocaleProfile.zh()` 的存量中文宿主升级至 `1.2.0` 后将随默认目录统一切换为英文，请在启动处按清单显式声明语种。
 > - 自定义 `PromptCatalog` 建议继承 `DefaultEnPromptCatalog` 或 `DefaultZhPromptCatalog`（而非裸鸭子类型），以便在启用 `frozen_prefix_guard` 等新特性时自动继承新增文案方法（如 `frozen_disclosure_notice` / `tool_not_unlocked_hint`）。
-> - `hydratePersistedTurn` / `normalizePersistedTurnSnapshot` 默认保留未知历史顶层扩展 `snake_case` 键名（不强制自动转驼峰，避免破坏依赖原键名的存量消费方）；只读 `camelCase` 字段的渲染端请按需在消费侧适配。
+> - `hydratePersistedTurn` / `normalizePersistedTurnSnapshot` 默认保留未知历史顶层扩展 `snake_case` 键名（不强制自动转驼峰，避免破坏依赖原键名的存量消费方）；`v1.2.0-rc.2` 起可通过 `PersistedNormalizeOptions.camelizeLegacyMetadataKeys` 与 `legacyMetadataKeyAliases` 按需开启驼峰化与显式重命名。
+
+### 3. `v1.2.0-rc.2` 双宿主联审修复与打磨要点
+
+针对 `huanxi-menagement` 与 `big-data-project` 对 `v1.2.0-rc.1` 的双份 `Conditional Go` 反馈，`v1.2.0-rc.2` 收口全部 **3 项 P1 + 6 项 P2**：
+- **跨包占位 metadata 双写/双认/双清（P1）**：`agent-runtime` 维持 `TOOL_RESULT_PLACEHOLDER_META_KEY = "placeholder"`，写入占位时双写 `"placeholder": True` + `"is_placeholder": True` + `"result_kind"`，部分覆写保留双键、完全覆写双清、读端双认；`agent-core.context.is_placeholder_tool_message` 同步兼容识别 `"is_placeholder"`、`"placeholder"` 与 `result_kind in PLACEHOLDER_RESULT_KINDS`。
+- **契约测试向后兼容（P1）**：`verify_tool_result_pairing_contract(..., check_placeholder_protection=False)` 默认值改回 `False`（避免未实现 `only_if_placeholder=True` 的存量 `1.1.0` 宿主直接红灯）；完成适配后显式传 `check_placeholder_protection=True` 开启严检。
+- **`ObjectStorageSqlArtifactStore` 存量表编码与固定列修复（P1）**：`owner_id` / `expected_owner_id` 兼容 `str | int | None`，`_upsert_metadata` 的 `INSERT` 路径走 `TableMappingSpec.encode_owner` 并合并 `fixed_values`（`UPDATE` 路径排除 `created_at` 与非重叠 `fixed_values`），`_load_checked` / `delete` 按 `str(...)` Fail-Closed 归一化属主比对。
+- **`compat_check` CLI 3 项修复（P2）**：区分 `AgentRuntimeApp`（唯一支持 `profile=`）与 `LoopConfig` 等其余组件（仅提示 `prompt_catalog=` / `AgentKitProfile`）；同作用域内传入带 `prompt_catalog`/`profile` 的 `AgentRuntimeApp` 时对 `LoopConfig` 免报 `AC003`；`migration_map.json` 增补常见中文暂停占位前缀并扩 `AC004` 扫描赋值容器字面量。
+- **`register_hook` 返回值与浅拷贝绑定语义（P2）**：`AgentRuntimeApp.register_hook(hook)` 改为返回浅拷贝并绑定 `prompt_catalog` 后的实际挂载对象 `eff_hook`（忽略返回值的旧调用方零影响）；若单测需检验绑定后的行为，请接收返回值调用。
+- **高频导出与 `AgentKitProfile` 工厂补齐（P2）**：`tidaltolabs.agent_core` 顶层 `__all__` 新增导出 `LocaleProfile` 与 `AgentKitProfile`；`AgentKitProfile` 新增 `working_memory(**kwargs)`、`subagent_runner_config(**kwargs)`、`micro_compact_messages(messages, **kwargs)`；`tidaltolabs.agent_runtime.testing` 重导出 `InMemoryConversationStore`。
+- **连接池累计驱逐观测（P2）**：`KeyedRouterPool.retired_count` 在 docstring 明确为“待回收/在途退役条目数”，新增单调递增只读属性 `evicted_total` 记录历史累计过期/驱逐/退役次数（不随 `aclose()` 归零）。
+- **历史扩展键驼峰化与别名映射（P2）**：`@tidaltolabs/agent-state` `PersistedNormalizeOptions` 新增可选 `camelizeLegacyMetadataKeys?: boolean`（默认 `false`）与 `legacyMetadataKeyAliases?: Readonly<Record<string, string>>`（优先级：`alias > camelize > 原键`，不覆写既有键，拦截 `__proto__` / `constructor` / `prototype`）。
+- **方言参数兼容与 `Literal` 注释（P2）**：`BoundSessionProvider` 与 `SessionFactoryProvider` 新增兼容参数 `dialect: str | None = None`（与 `dialect_name` 冲突 Fail-Fast 抛 `ValueError`）；`safe-sql` 注明 `StaticCheckErrorCode` 与 `HiddenColumnSkipReason` 为 `typing.Literal` 类型别名（可用 `typing.get_args(...)` 反射，配套常量为 `frozenset[str]`）。
 
 ---
 
-### 3. `v1.1.0` 历史背景（保留备查）
+### 4. `v1.1.0` 历史背景（保留备查）
 
 > **重要策略变化（`D29` & `v1.1.0-rc.2` 新基线）**：
 > - 原 `v1.0` 期间保留的 4 处过渡兼容垫片已在 `v1.1.0-rc.1` 彻底移除；

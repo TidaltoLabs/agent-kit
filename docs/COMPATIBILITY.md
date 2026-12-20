@@ -1,23 +1,23 @@
 # 版本兼容矩阵
 
-最后更新：2026-12-20
+最后更新：2026-12-21
 
-本文档记录 `agent-kit` 各子仓库的演进基线、公开 PyPI / npm 包清单（当前公网正式稳定基线 **`v1.1.0` GA**；预发布候选 **`v1.2.0-rc.1`** 已全 8 仓锁步公网发布并终验全绿，协同 `markdown-kit@0.8.x`）及跨仓依赖对齐状态。跨包接缝契约总表见 [跨包接缝契约总表](SEAMS.md)，`v1.1 -> v1.2` 零破坏演进与 `v1.0 -> v1.1` 历史迁移对照见 [迁移指南](MIGRATION.md)。
+本文档记录 `agent-kit` 各子仓库的演进基线、公开 PyPI / npm 包清单（当前公网正式稳定基线 **`v1.1.0` GA**；预发布候选 **`v1.2.0-rc.2`** 已全 8 仓锁步公网发布并终验全绿，协同 `markdown-kit@0.8.x`）及跨仓依赖对齐状态。跨包接缝契约总表见 [跨包接缝契约总表](SEAMS.md)，`v1.1 -> v1.2` 零破坏演进与 `v1.0 -> v1.1` 历史迁移对照见 [迁移指南](MIGRATION.md)。
 
-## 一、`v1.2.0-rc.1` 锁步预发布子仓库矩阵（✅ 已公网发布并终验全绿）
+## 一、`v1.2.0-rc.2` 锁步预发布子仓库矩阵（✅ 已公网发布并终验全绿）
 
-> 说明：全部 8 个子仓已通过 [R06 终局四路红队盲审](reviews/R06-v1-2-redteam-reverification.md) **`PASS · 94/100 · 0 P0 / 0 P1`**，跨仓依赖已统一锁步对齐 `>=1.2.0rc1,<2.0` / `^1.2.0-rc.1`（`version-matrix.mjs --strict` **0 漂移**），并按 `L0 -> L1 -> L2 -> Demo` 拓扑完成公网发布（7 个发包仓均已推送 Tag `v1.2.0-rc.1`；`agent-web-demo` 仅推送 `main` 且远端 CI 绿灯）。npm 预发布走 `rc` dist-tag 隔离，不影响 `latest=1.1.0`。
+> 说明：全部 8 个子仓已合入两大生产宿主（`huanxi-menagement` 与 `big-data-project`）针对 `v1.2.0-rc.1` 反馈的全部 **3 项 P1 + 6 项 P2** 精准修复，并通过独立红队交叉审查 **`PASS（0 P0 / 0 P1）`**。跨仓依赖已统一锁步对齐 `>=1.2.0rc2,<2.0` / `^1.2.0-rc.2`（`version-matrix.mjs --strict` **0 漂移**），按 `L0 -> L1 -> L2 -> Demo` 拓扑完成公网发布（7 个发包仓均已推送 Tag `v1.2.0-rc.2`；`agent-web-demo` 仅推送 `main` 且远端 CI 绿灯）。npm 预发布走 `rc` dist-tag 隔离，不影响 `latest=1.1.0`。
 
 | 子仓库 | 层级 | 运行时 | 已发布 RC 版本 | Commit / Tag | 当前状态与核心演进 |
 | --- | --- | --- | --- | --- | --- |
-| `agent-protocol` | L0 | Python + Node | `1.2.0rc1` / `1.2.0-rc.1` | `42a5495` / `v1.2.0-rc.1` | `ToolResultKind`、`load_golden_fixtures()` / TS `./fixtures/*`、3 项 P1 修复、CI 镜像兜底 + PR 模板；`R06` `94/100` |
-| `agent-llm` | L0 | Python | `1.2.0rc1` | `bd76069` / `v1.2.0-rc.1` | `LlmCallInterceptor`、`KeyedRouterPool`、`HandoffPolicy.for_locale`、`RoutedEmbeddingClient.embed(disable_retry)`、`hypothesis` 属性测试；`R06` `93/100` |
-| `safe-sql` | L0 | Python | `1.2.0rc1` | `30f55f2` / `v1.2.0-rc.1` | `AllowedTableSpec[TMeta]` / `QueryStaticResult[TMeta]`、`SafeSqlProfile`、`StaticCheckErrorCode`、`HiddenColumnSkipReason`、`pg`/`sr` 别名归一化；`R06` `97/100` |
-| `agent-core` | L1 | Python | `1.2.0rc1` | `d469e22` / `v1.2.0-rc.1` | `ToolResult.result_kind`、`emit_hitl_waiting_placeholder`、`LocaleProfile`/`AgentKitProfile`、`loop`/`guards`/`memory` 门面、`testing` 双打、`compat_check`/`migrate` CLI、`DisambiguationRouterHook`、`12×12` 属性测试；`R06` `95/100` |
-| `agent-web-core` | L1 | Node / TS | `1.2.0-rc.1`（2 包） | `4498cdd` / `v1.2.0-rc.1` | `hydratePersistedTurn` / `cloneMutable`、无表态零 404（含 `resumeIfActive` / `selectConversation`）、节流热路径优化、`sse-reader` 零分配熔断与 `maxTotalReconnects`；`R06` `94/100` |
-| `agent-runtime` | L1 | Python | `1.2.0rc1`（3 包） | `9d66776` / `v1.2.0-rc.1` | `timeout_grace_seconds` 双层超时与三态审计栅栏、批量部分提交保护、`eval_lua_cached` 代理兼容、`artifacts/` 拆分、`ObjectStorageSqlArtifactStore`、`UNKNOWN_DIALECT`、`AgentRuntimeHandlers`、`InMemoryTurnPorts`；`R06` `96/100` |
-| `agent-plugins` | L2 | Python | `1.2.0rc1`（2 包） | `30daeb3` / `v1.2.0-rc.1` | 零 `agent_runtime` / `safe_sql` 渗漏、双语 `_i18n`（跟随 `app.prompt_catalog`）、`SafeSqlProfile`、`SingleAsyncDispatchPerTurnHook`、`AsyncTaskDeliveryCardBridge`、`agent-eval` `revise` 修复与共享夹具；`R06` `93/100` |
-| `agent-web-demo` | Demo | Node / Vue 3 | `1.2.0-rc.1`（`private`） | `9f632a3`（仅 `main`） | 依赖对齐 `^1.2.0-rc.1`、卸载调用 `seqStore.dispose()`、remote 模式去硬编码 `"conv_demo_1"`、`mockFetch.ts` 版本对齐；40/40 测试通过、远端 CI 绿灯；`R06` `93/100` |
+| `agent-protocol` | L0 | Python + Node | `1.2.0rc2` / `1.2.0-rc.2` | `db9037a` / `v1.2.0-rc.2` | 锁步升版 `1.2.0rc2` / `1.2.0-rc.2`（延续 `ToolResultKind`、`load_golden_fixtures()` / TS `./fixtures/*`）；Actions `50648502965` 通过 |
+| `agent-llm` | L0 | Python | `1.2.0rc2` | `daea3be` / `v1.2.0-rc.2` | `KeyedRouterPool` 明确 `retired_count` 口径并新增累计只读属性 `evicted_total`；Actions `50648518175` 通过 |
+| `safe-sql` | L0 | Python | `1.2.0rc2` | `0636065` / `v1.2.0-rc.2` | 文档注释注明 `StaticCheckErrorCode` 与 `HiddenColumnSkipReason` 为 `typing.Literal` 类型别名（配套常量为 `frozenset[str]`）；Actions `50648534088` 通过 |
+| `agent-core` | L1 | Python | `1.2.0rc2` | `bc90f2d` / `v1.2.0-rc.2` | `is_placeholder_tool_message` 兼容识别 `placeholder`/`is_placeholder`/`result_kind`、`compat_check` 3 项修复、`register_hook` 返回 `eff_hook`、顶层导出 `LocaleProfile`/`AgentKitProfile` 与 3 新工厂；Actions `50649017678` 通过 |
+| `agent-web-core` | L1 | Node / TS | `1.2.0-rc.2`（2 包） | `4ad186c` / `v1.2.0-rc.2` | `PersistedNormalizeOptions` 新增 `camelizeLegacyMetadataKeys` 与 `legacyMetadataKeyAliases`（防原型污染、不覆写既有键）；Actions `50648995326` 通过 |
+| `agent-runtime` | L1 | Python | `1.2.0rc2`（3 包） | `5f131a0` / `v1.2.0-rc.2` | 占位 metadata 双写/双认/双清、`verify_tool_result_pairing_contract` 默认 `check_placeholder_protection=False`、`ObjectStorageSqlArtifactStore` 落实 `owner_codec`/`fixed_values`/属主归一化、`InMemoryConversationStore` 重导出、`dialect=` 兼容；Actions `50649283186` 通过 |
+| `agent-plugins` | L2 | Python | `1.2.0rc2`（2 包） | `d41f9d3` / `v1.2.0-rc.2` | 锁步升版并对齐全部上游 `>=1.2.0rc2,<2.0`（保留 `markdown-kit>=0.8.1,<1.0`），19 模块零 `agent_runtime`/`safe_sql` 渗漏；Actions `50649676808` 通过 |
+| `agent-web-demo` | Demo | Node / Vue 3 | `1.2.0-rc.2`（`private`） | `c6b3e24`（仅 `main`） | 依赖对齐 `^1.2.0-rc.2`、`mockFetch.ts` 版本对齐；40/40 测试与远端 CI `50649478739` 通过 |
 
 ## 二、子仓库收口矩阵（`v1.1.0` GA 已正式发布基线）
 
@@ -38,15 +38,15 @@
 
 | 所属仓库 | PyPI 分发名 | Import 命名空间 | 正式稳定线 (`GA`) | 预发布 RC 线（已发布） | 上一正式版 |
 | --- | --- | --- | --- | --- | --- |
-| `agent-protocol` | `tidaltolabs-agent-protocol` | `tidaltolabs.agent_protocol` | `1.1.0` | `1.2.0rc1` | `1.0.0` |
-| `agent-llm` | `tidaltolabs-agent-llm` | `tidaltolabs.agent_llm` | `1.1.0` | `1.2.0rc1` | `1.0.0` |
-| `safe-sql` | `tidaltolabs-safe-sql` | `tidaltolabs.safe_sql` | `1.1.0` | `1.2.0rc1` | `1.0.0` |
-| `agent-core` | `tidaltolabs-agent-core` | `tidaltolabs.agent_core` | `1.1.0` | `1.2.0rc1` | `1.0.0` |
-| `agent-runtime` | `tidaltolabs-agent-runtime` | `tidaltolabs.agent_runtime` | `1.1.0` | `1.2.0rc1` | `1.0.0` |
-| `agent-runtime` | `tidaltolabs-agent-runtime-fastapi` | `tidaltolabs.agent_runtime_fastapi` | `1.1.0` | `1.2.0rc1` | `1.0.0` |
-| `agent-runtime` | `tidaltolabs-agent-runtime-sqlalchemy` | `tidaltolabs.agent_runtime_sqlalchemy` | `1.1.0` | `1.2.0rc1` | `1.0.0` |
-| `agent-plugins` | `tidaltolabs-agent-plugins` | `tidaltolabs.agent_plugins` | `1.1.0` | `1.2.0rc1` | `1.0.0` |
-| `agent-plugins` | `tidaltolabs-agent-eval` | `tidaltolabs.agent_eval` | `1.1.0` | `1.2.0rc1` | `1.0.0` |
+| `agent-protocol` | `tidaltolabs-agent-protocol` | `tidaltolabs.agent_protocol` | `1.1.0` | `1.2.0rc2` | `1.0.0` |
+| `agent-llm` | `tidaltolabs-agent-llm` | `tidaltolabs.agent_llm` | `1.1.0` | `1.2.0rc2` | `1.0.0` |
+| `safe-sql` | `tidaltolabs-safe-sql` | `tidaltolabs.safe_sql` | `1.1.0` | `1.2.0rc2` | `1.0.0` |
+| `agent-core` | `tidaltolabs-agent-core` | `tidaltolabs.agent_core` | `1.1.0` | `1.2.0rc2` | `1.0.0` |
+| `agent-runtime` | `tidaltolabs-agent-runtime` | `tidaltolabs.agent_runtime` | `1.1.0` | `1.2.0rc2` | `1.0.0` |
+| `agent-runtime` | `tidaltolabs-agent-runtime-fastapi` | `tidaltolabs.agent_runtime_fastapi` | `1.1.0` | `1.2.0rc2` | `1.0.0` |
+| `agent-runtime` | `tidaltolabs-agent-runtime-sqlalchemy` | `tidaltolabs.agent_runtime_sqlalchemy` | `1.1.0` | `1.2.0rc2` | `1.0.0` |
+| `agent-plugins` | `tidaltolabs-agent-plugins` | `tidaltolabs.agent_plugins` | `1.1.0` | `1.2.0rc2` | `1.0.0` |
+| `agent-plugins` | `tidaltolabs-agent-eval` | `tidaltolabs.agent_eval` | `1.1.0` | `1.2.0rc2` | `1.0.0` |
 
 协同 `markdown-kit` 公开包依赖维持：`tidaltolabs-markdown-echarts>=0.8.1,<1.0`、`tidaltolabs-markdown-mermaid>=0.8.1,<1.0`、`tidaltolabs-morphdoc>=0.8.1,<1.0`。
 
@@ -54,9 +54,9 @@
 
 | 所属仓库 | npm 包名 | `latest` 稳定线（已发布） | `rc` 预发布线（已发布） | `rc` 历史线 |
 | --- | --- | --- | --- | --- |
-| `agent-protocol` | `@tidaltolabs/agent-protocol` | `1.1.0` | `1.2.0-rc.1` | `1.1.0-rc.3` |
-| `agent-web-core` | `@tidaltolabs/agent-client` | `1.1.0` | `1.2.0-rc.1` | `1.1.0-rc.3` |
-| `agent-web-core` | `@tidaltolabs/agent-state` | `1.1.0` | `1.2.0-rc.1` | `1.1.0-rc.3` |
+| `agent-protocol` | `@tidaltolabs/agent-protocol` | `1.1.0` | `1.2.0-rc.2` | `1.2.0-rc.1` / `1.1.0-rc.3` |
+| `agent-web-core` | `@tidaltolabs/agent-client` | `1.1.0` | `1.2.0-rc.2` | `1.2.0-rc.1` / `1.1.0-rc.3` |
+| `agent-web-core` | `@tidaltolabs/agent-state` | `1.1.0` | `1.2.0-rc.2` | `1.2.0-rc.1` / `1.1.0-rc.3` |
 
 > 注：`agent-web-demo` 保持 `private: true`，不向 npm 发包。
 
@@ -68,11 +68,11 @@
 - 公网 npm `dist-tags` 核验：3 包 `latest` 均已切换至 **`1.1.0`**。
 - 双宿主联合终审（基于 `v1.1.0-rc.3`，与 GA 零业务逻辑差异）：`huanxi-menagement` 与 `big-data-project` 均已签字 **`Go for v1.1.0 GA`**。
 
-## 六、`v1.2.0-rc.1` 公网预发布终验摘要
+## 六、`v1.2.0-rc.2` 公网预发布终验摘要
 
-- `node scripts/version-matrix.mjs --strict`：**0 漂移**，全 12 包锁步 `1.2.0rc1` / `1.2.0-rc.1`，全部跨仓内部依赖统一对齐 `>=1.2.0rc1,<2.0` / `^1.2.0-rc.1`（`markdown-kit` 依赖维持 `>=0.8.1,<1.0` / `^0.8.1`）。
+- `node scripts/version-matrix.mjs --strict`：**0 漂移**，全 12 包锁步 `1.2.0rc2` / `1.2.0-rc.2`，全部跨仓内部依赖统一对齐 `>=1.2.0rc2,<2.0` / `^1.2.0-rc.2`（`markdown-kit` 依赖维持 `>=0.8.1,<1.0` / `^0.8.1`）。
 - `node scripts/contract-check.mjs`：Schema 严格校验 + 5 项归约语义一致性 + 全部黄金夹具均一致通过。
-- 公网 PyPI 无缓存隔离安装全部 9 个 `1.2.0rc1` 包（`--refresh --no-cache --default-index https://pypi.org/simple --prerelease=allow`）：**`PUBLIC_PYPI_9PKG_12RC1_PEP420_OK: 9`**（`tidaltolabs.__file__ is None`）。
-- 公网 PyPI 裸装 `tidaltolabs-agent-plugins==1.2.0rc1` + `tidaltolabs-agent-eval==1.2.0rc1` 导入 19 个非 runtime 模块：**`PUBLIC_PYPI_ZERO_LEAK_OK: 19`**（零 `agent_runtime` 与零 `safe_sql` 渗漏）。
-- 公网 npm `dist-tags` 核验：3 包均为 **`rc: "1.2.0-rc.1"`**、**`latest: "1.1.0"`**（稳定线未受影响）。
-- `agent-web-demo`（`9f632a3`，`private: true`，仅 `main`）：远端 CI **`success`**（40/40 用例 + 构建全绿）。
+- 公网 PyPI 无缓存隔离安装全部 9 个 `1.2.0rc2` 包（`--refresh --no-cache --default-index https://pypi.org/simple --prerelease=allow`）：**`PUBLIC_PYPI_9PKG_12RC2_PEP420_OK: 9`**（`tidaltolabs.__file__ is None`）、**`FIXTURES_AND_RC2_GUARDS_OK: 3`**（验证 `load_golden_fixtures("sse-events.json")`、跨包 `is_placeholder_tool_message` 识别 `TOOL_RESULT_PLACEHOLDER_META_KEY`、`LocaleProfile`/`AgentKitProfile` 顶层导出、`InMemoryConversationStore` 重导出及 `verify_tool_result_pairing_contract` 默认 `check_placeholder_protection is False`）。
+- 公网 PyPI 裸装 `tidaltolabs-agent-plugins==1.2.0rc2` + `tidaltolabs-agent-eval==1.2.0rc2` 导入 19 个非 runtime 模块：**`PUBLIC_PYPI_ZERO_LEAK_OK: 19`**（零 `agent_runtime` 与零 `safe_sql` 渗漏）。
+- 公网 npm `dist-tags` 核验：**`PUBLIC_NPM_3PKG_RC2_OK`**（3 包均为 **`rc: "1.2.0-rc.2"`**、**`latest: "1.1.0"`**，稳定线未受影响）。
+- `agent-web-demo`（`c6b3e24`，`private: true`，仅 `main`）：远端 CI **`50649478739` success**（40/40 用例 + `vite build` 全绿）。
