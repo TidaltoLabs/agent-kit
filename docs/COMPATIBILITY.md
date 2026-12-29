@@ -1,8 +1,31 @@
 # 版本兼容矩阵
 
-最后更新：2026-12-21
+最后更新：2026-12-29
 
-本文档记录 `agent-kit` 各子仓库的演进基线、公开 PyPI / npm 包清单（当前公网正式稳定基线 **`v1.2.0` GA**，已全 8 仓锁步正式发布并通过纯稳定版公网全生态终验；协同 `markdown-kit@0.8.x`）及跨仓依赖对齐状态。跨包接缝契约总表见 [跨包接缝契约总表](SEAMS.md)，`v1.1 -> v1.2` 零破坏演进与 `v1.0 -> v1.1` 历史迁移对照见 [迁移指南](MIGRATION.md)。
+本文档记录 `agent-kit` 各子仓库的演进基线、公开 PyPI / npm 包清单及跨仓依赖对齐状态：
+- **当前公网正式稳定基线**：**`v1.2.0` GA**（8 子仓 / 12 公开包：9 PyPI + 3 npm；协同 `markdown-kit@0.8.x`）。
+- **当前本地候选演进快照**：**`v1.3.0`**（规划升级为 **9 子仓 / 13 公开包：10 PyPI + 3 npm**，全部为本地未 `git push` / 未发布候选，详见下方「零」节）。
+
+跨包接缝契约总表见 [跨包接缝契约总表](SEAMS.md)，`v1.2 -> v1.3` / `v1.1 -> v1.2` 演进与 `v1.0 -> v1.1` 历史迁移对照见 [迁移指南](MIGRATION.md)。
+
+## 零、`v1.3.0` 本地候选子仓库快照（⚠️ 本地未 push / 未发布）
+
+> [!WARNING]
+> 下表记录的 9 个子仓库分支与 Commit 均为**本地未 push 候选状态**，尚未推送至远端或发布至 PyPI / npm；线上生产消费方请继续锁定已发布的 **`v1.2.0` GA** 稳定基线。第 9 个独立子仓库 `TidaltoLabs/agent-evolve` 尚待创建远端仓、绑定 PyPI OIDC Trusted Publisher（workflow `publish.yml`）并加入 `.gitmodules`。
+
+| 子仓库 | 层级 | 运行时 | 当前本地分支 | 本地 Commit | 包清单版本（本地） | 入 `.gitmodules` | 核心候选内容 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `agent-protocol` | L0 | Python + Node | `feat/v1.3-m44` | `c19ddb3` | `1.2.0` / `1.2.0`（待升版） | 是 | M44a：`run_started`/`done`/`DecisionTelemetry`/`TurnSnapshot`/`TurnAuditRecord` 可选 `runtimeKey`/`checkpointId`/`checkpointSha`（缺省零 diff） |
+| `agent-llm` | L0 | Python | `feat/v1.3-m44` | `ff7b1fc` | `1.2.0`（待升版） | 是 | M44b：`EvolveBudgetGuard`/`BudgetExceededError` 与 `deterministic_shuffle_candidates`/`build_blind_judgment_spec` |
+| `safe-sql` | L0 | Python | `feat/v1.3-m44` | `8153cdd` | `1.2.0`（待升版） | 是 | M44c：只读契约边界测试（`src/` 零改动，62 项导出完备、`mypy --strict` 全过） |
+| `agent-core` | L1 | Python | `feat/v1.3-m45` | `081e452` | `1.2.0`（待升版） | 是 | M45：`SurfaceSpec`、`HarnessBundle`/`HarnessCheckpoint`、`apply_checkpoint_overlay`、`SurfaceValidator`、`ShadowWriteInterceptor`（`ToolRiskLevel.READ`）、`evidence_boundary_block` |
+| `agent-runtime` | L1 | Python | `feat/v1.3-m46a` | `d16620a` | `1.2.0`（3 包，待升版） | 是 | M46a：`CheckpointStore`/`CheckpointResolver`/`EvolveRunStore`、Pin-on-Ingress、`CheckpointLeaseCache`、`CheckpointArchiver`（固定 6 项防 TarSlip）、FastAPI 管理路由（默认关闭） |
+| `agent-web-core` | L1 | Node / TS | `feat/v1.3-m46b` | `682819a` | `1.2.0`（2 包，待升版） | 是 | M46b：`CheckpointSeriesState`、三线收敛纯函数（保留 `null`）、溯源字段透传、5 类管理 API 客户端、收口 `O2` 拆分 `conversation-session.ts` |
+| `agent-plugins` | L2 | Python | `feat/v1.3-m47` | `1bbd0f8` | `1.2.0`（2 包，待升版） | 是 | M47：`agent-eval` 五件套（`runmark`/`judge` `None!=0`/`BlindComparator`/`LeakageTripwire`/`CanonicalTrajectoryRenderer`）、`ThreeSetGate`、`demo.py` 及零依赖 `tools_manifest.py` |
+| `agent-evolve` | L2 | Python | `main` | `f770def` | `1.3.0rc1`（独立第 10 PyPI 包） | **否（待建仓）** | M48：新建第 9 独立子仓（`EpochGitWorkspace`、`ExperienceLibrary`、`RestTraceSource`、`EvolveEngine`/`EvolveWorker`、`publish.yml` OIDC 模板、`Dockerfile.evolve` 含非 root `chown`） |
+| `agent-web-demo` | Demo | Node / Vue 3 | `feat/v1.3-m49-demo` | `0ce443f` | `1.2.0`（`private`，薄类型对齐） | 是 | M49：超管版本切换调试栏、纯 SVG 三线收敛图（`null` 断线 + 过拟合警示）、Diff/因果证据、Approve/Reject 裁决表单与 `.tar.gz` Blob 下载示范 |
+
+> 注：本地临时产物暂存于 `/tmp/agent-kit-1.3rc1-dist/`（10 个 wheel + 3 个 tgz = 13 包），各仓尚未合并 `main`、未打远端 Tag、未执行 `git push`。
 
 ## 一、`v1.2.0` GA 锁步正式版子仓库矩阵（✅ 已公网正式发布并终验全绿）
 
@@ -34,7 +57,7 @@
 | `agent-plugins` | L2 | Python | `1.1.0`（2 包） | `e0eb3f1` / `v1.1.0` | 插件分层、`entry_points`、11 构造器 `*Config` 收敛、`ThrottledCardStreamSink` 熔断态对齐、零 `agent-runtime` 渗漏；锁步切正 `1.1.0` |
 | `agent-web-demo` | Demo | Node / Vue 3 | `1.1.0`（`private`） | `908edb4`（仅 `main`） | 依赖对齐 `^1.1.0`、`mockFetch.ts` 对齐 `1.1.0`、`htmlSanitizer.ts` 注释节点修复；37/37 测试通过、远端 CI 绿灯 |
 
-## 三、公开 PyPI 包清单（共 9 个 `agent-kit` 包，PEP 420 `tidaltolabs.*`）
+## 三、公开 PyPI 包清单（既有 9 包已发布 + 第 10 包本地候选，PEP 420 `tidaltolabs.*`）
 
 | 所属仓库 | PyPI 分发名 | Import 命名空间 | 正式稳定线 (`GA`) | 历史 RC 线（`v1.2.0`） | 上一正式版 |
 | --- | --- | --- | --- | --- | --- |
@@ -47,6 +70,7 @@
 | `agent-runtime` | `tidaltolabs-agent-runtime-sqlalchemy` | `tidaltolabs.agent_runtime_sqlalchemy` | `1.2.0` | `1.2.0rc3` | `1.1.0` |
 | `agent-plugins` | `tidaltolabs-agent-plugins` | `tidaltolabs.agent_plugins` | `1.2.0` | `1.2.0rc3` | `1.1.0` |
 | `agent-plugins` | `tidaltolabs-agent-eval` | `tidaltolabs.agent_eval` | `1.2.0` | `1.2.0rc3` | `1.1.0` |
+| `agent-evolve`（待建仓） | `tidaltolabs-agent-evolve` | `tidaltolabs.agent_evolve` | 未发布（待 `v1.3.0`） | 本地候选 `1.3.0rc1` | — |
 
 协同 `markdown-kit` 公开包依赖维持：`tidaltolabs-markdown-echarts>=0.8.1,<1.0`、`tidaltolabs-markdown-mermaid>=0.8.1,<1.0`、`tidaltolabs-morphdoc>=0.8.1,<1.0`。
 

@@ -99,6 +99,37 @@ export const REPOS = [
 ];
 
 /**
+ * 尚未注册到 `.gitmodules` 的可选第 9+ 独立子仓库清单。
+ *
+ * 说明：待 `TidaltoLabs/agent-evolve` 远端仓库创建并加入 `.gitmodules` 后，
+ * 将该条目迁入上方 `REPOS`（位于 `agent-plugins` 之后、`agent-web-demo` 之前），
+ * 即可正式纳入全生态 9 子仓 / 13 公开包（10 PyPI + 3 npm）锁步治理与 `--strict` 校验。
+ *
+ * @type {RepoMeta[]}
+ */
+export const OPTIONAL_REPOS = [
+  {
+    name: "agent-evolve",
+    path: "repos/agent-evolve",
+    layer: "L2",
+    runtime: "python",
+    verifyScript: "pytest",
+    publishable: true,
+    pyExtras: ["server", "runtime"],
+    description: "离线 Harness² 自进化引擎（Epoch 0 历史工作 Git、跨代经验库与归档打包；待建仓入 .gitmodules 后纳入 9 仓 / 13 包锁步）"
+  }
+];
+
+/**
+ * 返回本地已检出初始化的可选未注册独立子仓库列表（不改动既有 8 个 submodule 行为）。
+ *
+ * @returns {RepoMeta[]} 本地已存在且初始化的可选子仓库数组
+ */
+export function detectOptionalRepos() {
+  return OPTIONAL_REPOS.filter((repo) => isRepoInitialized(repo));
+}
+
+/**
  * 获取子仓库绝对路径。
  *
  * @param {RepoMeta} repo - 子仓库元信息

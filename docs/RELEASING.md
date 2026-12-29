@@ -1,27 +1,46 @@
 # TidaltoLabs Agent Kit 协同发版手册（PyPI & npm）
 
-> 本文档定义 `agent-kit` 旗下 **9 个 PyPI 包**（6 个 Python 仓库，含单仓多包的 `agent-runtime` 3 包与 `agent-plugins` 2 包）与 **3 个 npm 包** 的 OIDC 凭据清单、拓扑发版顺序、Pre-release 预发布双端映射规范及正式版切正 SOP。
+> 本文档定义 `agent-kit` 的 OIDC 凭据清单、拓扑发版顺序、Pre-release 预发布双端映射规范及正式版切正 SOP。
+> - **当前线上稳定基线（`v1.2.0` GA）**：8 子仓 / **12 个公开包**（9 个 PyPI 包 + 3 个 npm 包）。
+> - **自 `v1.3.0` 起目标范围**：新增第 9 个独立子仓库 `TidaltoLabs/agent-evolve`（本地路径 `repos/agent-evolve`），全生态升级为 **9 子仓 / 13 个公开包**（**10 个 PyPI 包** + 3 个 npm 包）。
 > 核心策略：与 `TidaltoLabs/markdown-kit` 一致，通过 GitHub Actions 在安全环境下自动完成构建、校验、`twine check` / tarball 隔离验证与公开发布。
 
 ---
 
 ## 一、OIDC Trusted Publishers 凭据清单
 
-### 1.1 PyPI Trusted Publishers（OIDC 免密钥发布，共 9 个包）
+### 1.1 PyPI Trusted Publishers（OIDC 免密钥发布，既有 9 包 + 待绑定第 10 包）
 
-所有 Python 发布仓库均在 [PyPI Publishing 管理页面](https://pypi.org/manage/account/publishing/) 与 GitHub `pypi` Environment 完成 OIDC 绑定：
+既有 6 个 Python 发布仓库（9 个包）均已在 [PyPI Publishing 管理页面](https://pypi.org/manage/account/publishing/) 与 GitHub `pypi` Environment 完成 OIDC 绑定；第 10 个包 `tidaltolabs-agent-evolve`（第 9 独立仓 `TidaltoLabs/agent-evolve`）待远端建仓后由用户完成 OIDC 绑定：
 
-| # | PyPI Project Name | GitHub Owner | Repository Name | Workflow Name | Environment Name |
-| --- | --- | --- | --- | --- | --- |
-| 1 | `tidaltolabs-agent-protocol` | `TidaltoLabs` | `agent-protocol` | `release.yml` | `pypi` |
-| 2 | `tidaltolabs-agent-llm` | `TidaltoLabs` | `agent-llm` | `release.yml` | `pypi` |
-| 3 | `tidaltolabs-safe-sql` | `TidaltoLabs` | `safe-sql` | `release.yml` | `pypi` |
-| 4 | `tidaltolabs-agent-core` | `TidaltoLabs` | `agent-core` | `release.yml` | `pypi` |
-| 5 | `tidaltolabs-agent-runtime` | `TidaltoLabs` | `agent-runtime` | `release.yml` | `pypi` |
-| 6 | `tidaltolabs-agent-runtime-fastapi` | `TidaltoLabs` | `agent-runtime` | `release.yml` | `pypi` |
-| 7 | `tidaltolabs-agent-runtime-sqlalchemy` | `TidaltoLabs` | `agent-runtime` | `release.yml` | `pypi` |
-| 8 | `tidaltolabs-agent-plugins` | `TidaltoLabs` | `agent-plugins` | `release.yml` | `pypi` |
-| 9 | `tidaltolabs-agent-eval` | `TidaltoLabs` | `agent-plugins` | `release.yml` | `pypi` |
+| # | PyPI Project Name | GitHub Owner | Repository Name | Workflow Name | Environment Name | 状态 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | `tidaltolabs-agent-protocol` | `TidaltoLabs` | `agent-protocol` | `release.yml` | `pypi` | 已绑定 |
+| 2 | `tidaltolabs-agent-llm` | `TidaltoLabs` | `agent-llm` | `release.yml` | `pypi` | 已绑定 |
+| 3 | `tidaltolabs-safe-sql` | `TidaltoLabs` | `safe-sql` | `release.yml` | `pypi` | 已绑定 |
+| 4 | `tidaltolabs-agent-core` | `TidaltoLabs` | `agent-core` | `release.yml` | `pypi` | 已绑定 |
+| 5 | `tidaltolabs-agent-runtime` | `TidaltoLabs` | `agent-runtime` | `release.yml` | `pypi` | 已绑定 |
+| 6 | `tidaltolabs-agent-runtime-fastapi` | `TidaltoLabs` | `agent-runtime` | `release.yml` | `pypi` | 已绑定 |
+| 7 | `tidaltolabs-agent-runtime-sqlalchemy` | `TidaltoLabs` | `agent-runtime` | `release.yml` | `pypi` | 已绑定 |
+| 8 | `tidaltolabs-agent-plugins` | `TidaltoLabs` | `agent-plugins` | `release.yml` | `pypi` | 已绑定 |
+| 9 | `tidaltolabs-agent-eval` | `TidaltoLabs` | `agent-plugins` | `release.yml` | `pypi` | 已绑定 |
+| 10 | `tidaltolabs-agent-evolve` | `TidaltoLabs` | `agent-evolve` | `publish.yml` | `pypi`（及可选 `testpypi`） | **待建仓后绑定** |
+
+#### 第 10 包 `tidaltolabs-agent-evolve` PyPI OIDC Trusted Publisher 配置清单
+
+待远端仓库 `TidaltoLabs/agent-evolve` 创建并首次推送 `main` 后，逐项完成以下配置（仓库内 `.github/workflows/publish.yml` 已就绪，启用 PEP 740 `attestations: true` 与 `skip-existing: true`）：
+
+- [ ] **GitHub 仓库创建**：创建公开或受控仓 `TidaltoLabs/agent-evolve`，推送本地 `repos/agent-evolve` 的 `main` 分支。
+- [ ] **GitHub Environments**：创建 `pypi` Environment（如需 TestPyPI 预演另建 `testpypi` Environment）。
+- [ ] **PyPI Trusted Publisher 绑定**（注意 Workflow 文件名为 `publish.yml`，而非既有 6 仓的 `release.yml`）：
+  - **PyPI Project Name**：`tidaltolabs-agent-evolve`
+  - **Owner**：`TidaltoLabs`
+  - **Repository name**：`agent-evolve`
+  - **Workflow name**：`publish.yml`
+  - **Environment name**：`pypi`
+- [ ] **TestPyPI（可选）**：同参数绑定至 `https://test.pypi.org/manage/account/publishing/`，Environment 填 `testpypi`。
+- [ ] **Tag 与 PEP 440 校验**：`publish.yml` 监听 `'v[0-9]+.[0-9]+.[0-9]+'` 与 `'v[0-9]+.[0-9]+.[0-9]+-*'`，发版前确认 `pyproject.toml` 与 `__init__.__version__` 与 Tag 严格一致（如 `v1.3.0-rc.1` ↔ `1.3.0rc1`，`v1.3.0` ↔ `1.3.0`）。
+- [ ] **总仓纳入锁步**：建仓推送后，在总仓将 `repos/agent-evolve` 注册至 `.gitmodules`，并把 `scripts/repos.mjs` 中 `OPTIONAL_REPOS` 内的 `agent-evolve` 条目迁入 `REPOS`（位于 `agent-plugins` 之后、`agent-web-demo` 之前），即可正式纳入 `9 仓 / 13 包` `version-matrix.mjs --strict` 校验。
 
 ### 1.2 npm Trusted Publishers（`@tidaltolabs` Scope，OIDC + Provenance）
 
@@ -33,9 +52,9 @@
 
 ---
 
-## 二、拓扑发版顺序（`L0 -> L1 -> L2`）
+## 二、拓扑发版顺序（`L0 -> L1 -> L2 -> agent-evolve -> Demo`）
 
-因隔离 wheel / tarball 验证及公共依赖解析要求上游包已在 PyPI / npm 索引可见，任何跨层发版必须严格按以下拓扑波次推进（确认上一波 PyPI / npm CDN 刷新后，再推进下一波）；且**自 `v1.0.0-beta.8` 起，全 8 仓严格执行锁步统一版本号发版规则**——每次发版必须覆盖下方列表中的所有 7 个发包仓并同步对齐 `agent-web-demo`（即使单仓无功能改动也须同步更新版本号与 `CHANGELOG.md` 并推 Tag）：
+因隔离 wheel / tarball 验证及公共依赖解析要求上游包已在 PyPI / npm 索引可见，任何跨层发版必须严格按以下拓扑波次推进（确认上一波 PyPI / npm CDN 刷新后，再推进下一波）；且**自 `v1.0.0-beta.8` 起严格执行锁步统一版本号发版规则**（`v1.2.0` 为 8 仓 / 12 包；自 `v1.3.0` 起纳入 `agent-evolve` 后为全 **9 仓 / 13 包**，即使单仓无功能改动也须同步更新版本号与 `CHANGELOG.md` 并推 Tag）：
 
 ### 2.1 CDN 传播轮询确认（禁止盲推下一波）
 
@@ -69,6 +88,8 @@
 | **Wave 2B** | `TidaltoLabs/agent-web-core` | npm: `@tidaltolabs/agent-client`、`@tidaltolabs/agent-state` | 依赖 `@tidaltolabs/agent-protocol` |
 | **Wave 2C** | `TidaltoLabs/agent-runtime` | PyPI: `tidaltolabs-agent-runtime`、`tidaltolabs-agent-runtime-fastapi`、`tidaltolabs-agent-runtime-sqlalchemy` | 依赖 `agent-protocol` 与 `agent-core`（单仓 3 包） |
 | **Wave 3** | `TidaltoLabs/agent-plugins` | PyPI: `tidaltolabs-agent-plugins`、`tidaltolabs-agent-eval` | 依赖全部 L0/L1 Python 包及 `markdown-kit` / `morphdoc`（单仓 2 包） |
+| **Wave 3B**（自 `v1.3.0` 起） | `TidaltoLabs/agent-evolve` | PyPI: `tidaltolabs-agent-evolve` | 核心依赖 `agent-protocol`/`agent-llm`/`agent-core`/`agent-eval`，**必须排在 Wave 3 PyPI CDN 传播验证通过之后**；workflow 为 `publish.yml` |
+| **Demo** | `TidaltoLabs/agent-web-demo` | 无（`private: true`） | 仅同步依赖至 `^X.Y.Z` 并推送 `main`，不打发布 Tag |
 | **收口** | `TidaltoLabs/agent-kit` | 总仓指针与文档基线 | 同步 `repos/*` 指针、`docs/COMPATIBILITY.md` 与 `docs/SEAMS.md` |
 
 > 注：`agent-web-demo` 标记为 `"private": true`，仅作为参考样板源码仓库，**不打发布 tag、不发 npm 包**。
@@ -97,4 +118,15 @@
 3. 严格按 Wave 1A/1B/1C → Wave 2A/2B/2C → Wave 3 推送正式 `v1.0.0` Tag：PyPI 9 包已发布稳定版 `1.0.0`，npm 3 包已切换 `latest` dist-tag 至 `1.0.0`。
 4. 纯稳定版（不带 `--prerelease`）三矩阵隔离共存冒烟、`node scripts/version-matrix.mjs --strict` 与 `node scripts/contract-check.mjs` 已全部通过并收口 `agent-kit` 总仓基线文档。
 
-> 后续 `1.0.x` / `1.x.0` 发版沿用本 SOP 执行，保持全 8 仓严格锁步与 `L0 -> L1 -> L2` 拓扑顺序。
+> 后续 `1.0.x` / `1.x.0` 发版沿用本 SOP 执行，保持全仓严格锁步与拓扑顺序。
+
+### 3.3 `v1.3.0-rc.1 -> v1.3.0` 锁步发版检查清单（9 仓 / 13 包）
+
+1. **前置确认**：完成 `R08` 终局红队复审（`0 P0 / 0 P1`）、`TidaltoLabs/agent-evolve` 远端建仓与 PyPI OIDC Trusted Publisher 绑定，并将 `repos/agent-evolve` 加入 `.gitmodules` 及迁入 `scripts/repos.mjs` 的 `REPOS`。
+2. **发布 `v1.3.0-rc.1`（预发布渠道隔离）**：
+   - Python 10 包版本统一为 PEP 440 `1.3.0rc1`（跨仓依赖下界 `>=1.3.0rc1,<2.0`），npm 3 包统一为 `1.3.0-rc.1`（自动发往 `rc` dist-tag，不覆写 `latest`）；
+   - 按 **Wave 1A/1B/1C (`L0`) → Wave 2A/2B/2C (`L1`) → Wave 3 (`agent-plugins` 2 包) → Wave 3B (`agent-evolve`) → Demo (`agent-web-demo` 切换包直引)** 逐波验证 CDN 传播后推进；
+   - 隔离安装全 10 个 PyPI `1.3.0rc1` 包验证 PEP 420 共存与最小 5 包零污染，并由双宿主联审签字。
+3. **切正 `v1.3.0` GA**：
+   - 全部 9 仓锁步升至 `1.3.0`（内部依赖 `>=1.3.0,<2.0` / `^1.3.0`），按相同拓扑顺序推送 `v1.3.0` 正式 Tag；
+   - 核验 `node scripts/version-matrix.mjs --strict`（全 9 仓 / 13 包 **0 漂移**）、`node scripts/contract-check.mjs` 与纯稳定版公网隔离共存终验，最后收口 `agent-kit` 总仓指针与 `docs/COMPATIBILITY.md`。

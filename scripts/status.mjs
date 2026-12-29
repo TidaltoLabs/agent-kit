@@ -1,4 +1,4 @@
-import { getRepoDir, isRepoInitialized, parseRepoFilter, printTable, ROOT_DIR, runGit } from "./repos.mjs";
+import { detectOptionalRepos, getRepoDir, isRepoInitialized, parseRepoFilter, printTable, ROOT_DIR, runGit } from "./repos.mjs";
 
 const args = process.argv.slice(2);
 
@@ -17,6 +17,13 @@ if (args.includes("--help") || args.includes("-h")) {
 
 const jsonMode = args.includes("--json");
 const repos = parseRepoFilter(args);
+const hasExplicitFilter = args.some(
+  (arg) =>
+    arg === "--repo" ||
+    arg.startsWith("--repo=") ||
+    arg === "--runtime" ||
+    arg.startsWith("--runtime=")
+);
 
 // 从总仓索引读取各子模块已记录的预期提交哈希
 const gitlinks = new Map();
@@ -112,4 +119,29 @@ if (jsonMode) {
       r.pointerSync
     ])
   );
+
+  // 未显式筛选子仓时，附加提示本地已存在但尚未注册到 .gitmodules 的可选独立仓（如 agent-evolve）
+  if (!hasExplicitFilter) {
+    const optionalRepos = detectOptionalRepos();
+    if (optionalRepos.length > 0) {
+      const optRows = optionalRepos.map((repo) => {
+        const cwd = getRepoDir(repo);
+        const headCommit = runGit(["rev-parse", "HEAD"], cwd).stdout;
+        const shortCommit = headCommit ? headCommit.slice(0, 7) : "-";
+        const branchRes = runGit(["symbolic-ref", "--short", "HEAD"], cwd);
+        const branch = branchRes.ok ? branchRes.stdout : "detached";
+        const describeRes = runGit(["describe", "--tags", "--always"], cwd);
+        const tag = describeRes.ok ? describeRes.stdout : shortCommit;
+        const statusRes = runGit(["status", "--porcelain"], cwd);
+        const dirtyLines = statusRes.stdout ? statusRes.stdout.split("\n").filter(Boolean) : [];
+        const worktree = dirtyLines.length === 0 ? "干净" : `${dirtyLines.length} 项变更`;
+        return [repo.name, repo.layer, repo.runtime, branch, tag, shortCommit, worktree, "-", "未入 .gitmodules"];
+      });
+      console.log("\n检测到本地未注册到 .gitmodules 的可选独立子仓（建仓加入后纳入 9 仓 / 13 包锁步）：\n");
+      printTable(
+        ["仓库", "层级", "运行时", "分支", "标签/描述", "提交", "工作区", "vs origin/main", "总仓指针"],
+        optRows
+      );
+    }
+  }
 }

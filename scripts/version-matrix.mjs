@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { getRepoDir, isRepoInitialized, parseRepoFilter, printTable, REPOS } from "./repos.mjs";
+import { detectOptionalRepos, getRepoDir, isRepoInitialized, parseRepoFilter, printTable, REPOS } from "./repos.mjs";
 
 const args = process.argv.slice(2);
 
@@ -21,6 +21,13 @@ if (args.includes("--help") || args.includes("-h")) {
 const strictMode = args.includes("--strict");
 const jsonMode = args.includes("--json");
 const repos = parseRepoFilter(args);
+const hasExplicitFilter = args.some(
+  (arg) =>
+    arg === "--repo" ||
+    arg.startsWith("--repo=") ||
+    arg === "--runtime" ||
+    arg.startsWith("--runtime=")
+);
 
 /**
  * 解析两段式或三段式语义化版本号及可选预发布段（如 `2.0` / `1.0.0-beta.6` / `1.0.0b6` / `1.0.0rc1`）。
@@ -350,20 +357,68 @@ for (const { repo, pyPkg } of pyManifests) {
 
 const hasDrift = crossRepoDeps.some((d) => d.status !== "对齐" && d.status !== "跨生态(markdown-kit)");
 
+// 可选检测本地已检出但尚未加入 .gitmodules 的独立子仓（例如 repos/agent-evolve），不影响既有 8 仓严格校验
+const optionalPythonPackages = [];
+const optionalCrossRepoDeps = [];
+if (!hasExplicitFilter) {
+  for (const repo of detectOptionalRepos()) {
+    if (repo.runtime !== "python" && repo.runtime !== "dual") continue;
+    const repoDir = getRepoDir(repo);
+    for (const pyToml of collectPyprojectFiles(repoDir)) {
+      const pyPkg = parsePyprojectManifest(pyToml);
+      if (!pyPkg) continue;
+      optionalPythonPackages.push({
+        repo: repo.name,
+        layer: repo.layer,
+        name: pyPkg.name,
+        version: pyPkg.version,
+        note: "未入 .gitmodules（待建仓后纳入 9 仓 / 13 包锁步）"
+      });
+      const groups = [
+        { field: "dependencies", deps: pyPkg.dependencies },
+        ...pyPkg.optionalDependencies.map((opt) => ({
+          field: `optional-dependencies.${opt.group}`,
+          deps: opt.deps
+        }))
+      ];
+      for (const { field, deps } of groups) {
+        for (const depSpec of deps) {
+          const m = /^(tidaltolabs-[a-z0-9-]+)\s*(.*)$/i.exec(depSpec);
+          if (!m) continue;
+          const depName = m[1];
+          const spec = m[2].trim() || "*";
+          const isSibling = SIBLING_ECOSYSTEM_RE.test(depName);
+          const latest = publishedPyMap.get(depName) ?? null;
+          const status = isSibling ? "跨生态(markdown-kit)" : evaluatePySpec(spec, latest);
+          optionalCrossRepoDeps.push({
+            consumerRepo: repo.name,
+            consumerPkg: pyPkg.name,
+            field,
+            targetPkg: depName,
+            declaredSpec: spec,
+            ecosystemVersion: isSibling ? "markdown-kit" : (latest ?? "-"),
+            status
+          });
+        }
+      }
+    }
+  }
+}
+
 if (jsonMode) {
-  console.log(
-    JSON.stringify(
-      {
-        initializedRepos: initializedCount,
-        publishedPackages,
-        publishedPythonPackages,
-        crossRepoDeps,
-        hasDrift
-      },
-      null,
-      2
-    )
-  );
+  const payload = {
+    initializedRepos: initializedCount,
+    publishedPackages,
+    publishedPythonPackages,
+    crossRepoDeps,
+    hasDrift
+  };
+  if (optionalPythonPackages.length > 0) {
+    payload.optionalPythonPackages = optionalPythonPackages;
+    payload.optionalCrossRepoDeps = optionalCrossRepoDeps;
+    payload.optionalNote = "检测到未注册到 .gitmodules 的本地独立子仓；待远端建仓加入 .gitmodules 后纳入全 9 仓 / 13 包锁步与 --strict 校验。";
+  }
+  console.log(JSON.stringify(payload, null, 2));
 } else if (initializedCount === 0) {
   console.log("当前尚无已初始化的子仓库（Phase 0 规格定稿期）。规划包清单请见 docs/COMPATIBILITY.md。");
 } else {
@@ -395,6 +450,29 @@ if (jsonMode) {
         d.status
       ])
     );
+  }
+
+  if (optionalPythonPackages.length > 0) {
+    console.log(`\n[可选预览] 检测到 ${optionalPythonPackages.length} 个未注册到 .gitmodules 的本地独立 PyPI 包（待建仓后纳入 9 仓 / 13 包锁步）：\n`);
+    printTable(
+      ["所属仓库", "层级", "PyPI 包名", "本地版本", "状态说明"],
+      optionalPythonPackages.map((p) => [p.repo, p.layer, p.name, p.version, p.note])
+    );
+    if (optionalCrossRepoDeps.length > 0) {
+      console.log("\n[可选预览] 未注册独立子仓的跨仓依赖兼容性（不计入既有 8 仓 --strict 判定）：\n");
+      printTable(
+        ["消费仓库", "消费包", "依赖类型", "目标包", "声明版本", "生态当前版本", "状态"],
+        optionalCrossRepoDeps.map((d) => [
+          d.consumerRepo,
+          d.consumerPkg,
+          d.field,
+          d.targetPkg,
+          d.declaredSpec,
+          d.ecosystemVersion,
+          d.status
+        ])
+      );
+    }
   }
 }
 

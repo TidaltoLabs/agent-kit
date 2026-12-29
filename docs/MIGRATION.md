@@ -1,6 +1,102 @@
-# TidaltoLabs Agent Kit 接入选型与迁移指南（`v1.1 -> v1.2` / `v1.0 -> v1.1`）
+# TidaltoLabs Agent Kit 接入选型与迁移指南（`v1.2 -> v1.3` / `v1.1 -> v1.2` / `v1.0 -> v1.1`）
 
-本指南面向 `agent-kit` 系列宿主应用提供 **`v1.1 -> v1.2` 零破坏演进与新特性接入指引**、静态兼容性检查 CLI 用法，并完整保留 **`v1.0.0 -> v1.1.0` 历史破坏性变更迁移清单**、**全 24 个多参构造器 `Ports × Config` 新基线对照表**及端到端实战代码示例。
+本指南面向 `agent-kit` 系列宿主应用提供 **`v1.2.0 -> v1.3.0` 零破坏增量接入指南**（本地候选，待发版转正）、**`v1.1 -> v1.2` 零破坏演进指引**、静态兼容性检查 CLI 用法，并完整保留 **`v1.0.0 -> v1.1.0` 历史破坏性变更迁移清单**与**全 24 个多参构造器 `Ports × Config` 新基线对照表**。
+
+---
+
+## 零-A、`v1.2.0 -> v1.3.0` 零破坏增量接入指南（本地候选，待发版转正）
+
+> [!NOTE]
+> `v1.3.0` 严格遵循 `1.x` 向后兼容纪律：全部新增能力均默认关闭或可选，存量 `v1.2.0` 宿主**零改表、零破坏**即可平滑升级；公网线上稳定基线仍为 `v1.2.0` GA（见 [COMPATIBILITY.md](COMPATIBILITY.md)）。
+
+### 1. 静态冷更新优先接入步骤（推荐默认形态，零 DB 建表）
+
+1. **导出工具契约摘要**：在宿主 CI 或启动构建期调用 `tidaltolabs.agent_plugins.tools_manifest.export_tools_manifest(app, "surface/tools_manifest.json")`（纯鸭子协议，零 `agent_runtime` / `agent_evolve` 依赖）。
+2. **声明不可变 `SurfaceSpec`**：定义允许读写边界、常驻字符上限、冻结工具、最大风险上限与防泄密 glob（模板见第 2 节）。
+3. **默认静态目录加载**：使用 `agent-runtime` 内置 `StaticDirectoryCheckpointStore`（零 DB）配合 `DefaultCheckpointResolver` + `builtin_fallback`；未配置 `checkpoint_resolver` 时行为 100% 等同 `v1.2.0`。
+4. **保持管理路由默认关闭**：`create_fastapi_router(..., include_evolve_admin=False)` 为默认值，静态冷更新宿主无需暴露任何在线管理 API。
+5. **人工审阅与冷更新合入**：后台 Worker 产出的 `ckpt_<runtime_key>_<id>.tar.gz`（固定 6 项）通过 `CheckpointArchiver.verify()` 后，人工下载审阅并合入业务主仓随版本发版，开启下一代 0 历史 Epoch。
+
+### 2. 宿主 `SurfaceSpec` 声明模板
+
+```python
+from tidaltolabs.agent_core import ToolRiskLevel
+from tidaltolabs.agent_core.checkpoint import SurfaceSpec
+
+# 声明受控可编辑表面与安全边界（构造期严格拦截 ..、绝对路径、越界与 FORBIDDEN 风险上限）
+surface_spec = SurfaceSpec(
+    runtime_key="sales-analytics",
+    always_on_keys=("system_prompt.md", "guardrails.yaml"),
+    always_on_max_chars=12_000,
+    read_allowlist=("surface/", "prompts/", "skills/"),
+    editable_surface=("surface/prompts/", "surface/skills/", "surface/guardrails.yaml"),
+    frozen_tools=("execute_readonly_sql", "get_table_schema"),
+    # 枚举值为 ToolRiskLevel.READ（并非 READ_ONLY）
+    max_risk_ceiling=ToolRiskLevel.READ,
+    leak_globs=("**/.env*", "**/secrets/**", "**/golden_holdout/**"),
+    skill_trigger_required=True,
+)
+```
+
+> 提示：可在本地或 CI 使用 `SurfaceValidator().validate(surface_spec, bundle, app.registry)` 检出死权重 Skill、常驻超帽、悬空工具引用与权限放宽；`ShadowWriteInterceptor` 仅精确放行 `ToolRiskLevel.READ`，其余非只读/未知风险工具一律 Fail-Closed 模拟拦截。
+
+### 3. 差分镜像 `Dockerfile.evolve` 接入手册
+
+独立子仓 `repos/agent-evolve/templates/Dockerfile.evolve` 提供参考差分镜像模板（与 `templates/k8s-evolve-worker.yaml` 配套），在不污染线上 Serving 主镜像的前提下，以 `FROM ${BASE_APP_IMAGE}` 增量叠加 `tidaltolabs-agent-evolve`、`tidaltolabs-agent-eval` 与 `git`：
+
+```dockerfile
+# 以业务主服务镜像作为底座，确保 ToolRegistry 与依赖锁文件 100% 同源零漂移
+ARG BASE_APP_IMAGE=ghcr.io/tidaltolabs/example-app:1.3.0
+FROM ${BASE_APP_IMAGE}
+
+ARG EVOLVE_VERSION=1.3.0rc1
+ARG EVAL_VERSION=1.3.0rc1
+
+USER root
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && pip install --no-cache-dir \
+       "tidaltolabs-agent-evolve==${EVOLVE_VERSION}" \
+       "tidaltolabs-agent-eval==${EVAL_VERSION}"
+
+ENV EVOLVE_WORKSPACE_ROOT=/var/lib/agent-evolve
+RUN mkdir -p "${EVOLVE_WORKSPACE_ROOT}/epoch_git" \
+             "${EVOLVE_WORKSPACE_ROOT}/archives" \
+             "${EVOLVE_WORKSPACE_ROOT}/persistent" \
+    && chown -R 65532:65532 "${EVOLVE_WORKSPACE_ROOT}"
+
+# 独立 Worker 进程以非 root 运行，严禁与线上 Serving 共进程
+USER 65532:65532
+WORKDIR /app
+
+ENTRYPOINT ["python", "-m", "tidaltolabs.agent_evolve.worker"]
+```
+
+接入要点：
+- **双区卷隔离**：将 `${EVOLVE_WORKSPACE_ROOT}/epoch_git` 与 `archives`（可按代归档）与 `persistent`（经验库 R、黄金回归集，换代绝不清零）挂载到独立持久卷；模板已含 `chown -R 65532:65532` 避免无 PVC `fsGroup` 场景报 `PermissionError`。
+- **受鉴权只读拉取**：通过 `RestTraceSource`（Bearer 或 HMAC 鉴权）经只读分页 REST 拉取脱敏 `TraceCase`，严禁 Evolve Worker 直连生产主库。
+- **预算与探针双熔断**：启动期必配 `EvolveBudgetGuard(max_tokens=..., max_usd=..., max_calls=...)` 与 `ShadowWriteInterceptor`。
+
+### 4. 可选 PostgreSQL DDL 参考与无表热更切换路径
+
+默认静态冷更新模式**无需建表**。仅当宿主需要在线灰度切换 `canary` / `active`、持久化演进运行账本与提供后台 Approve/Reject 页面时，按 [A12 §四](architecture/A12-v1-3-harness-checkpoint-and-evolve-architecture.md) 建三张可选参考表：
+
+- `agent_harness_checkpoint`（不可变 Checkpoint 版本系列，含 `runtime_key`、`tenant_scope`、`content_sha256`、`bundle_json`、`status`、`review_note`）
+- `agent_runtime_routing_policy`（每个 `runtime_key + tenant_scope` 唯一一行的 `active_checkpoint_id` 与 `canary_rules_json`）
+- `agent_evolve_run`（跨代演进任务可观测账本：三线分数 `diag_score` / `regression_score` / `holdout_score`、`tokens_used`、`cost_usd`、`stage`）
+
+从无表冷更新平滑切换至可选热更的步骤：
+1. 实现 `CheckpointStore` 与 `EvolveRunStore` 协议并用 `tidaltolabs.agent_runtime.testing.verify_checkpoint_store_contract()` / `verify_evolve_run_store_contract()` 跑通契约自检；
+2. 将 `DefaultCheckpointResolver` 指向 DB `CheckpointStore`（保留 `builtin_fallback` 兜底）；
+3. 在 `create_fastapi_router(...)` / `AgentRuntimeHandlers(...)` 显式开启 `include_evolve_admin=True`，**必须同时传入 `admin_auth_dependency` 与受控的 `archive_base_dir`**（将归档下载物理限制在授权目录内，防路径越界与依赖元数据信任风险）；
+4. 仅限超管在前端调试栏携带 `explicitCheckpointId` 实测 `canary` 版本，确认三线指标达标后再调用 `PUT /routing` 推进 `active`。
+
+### 5. `agent-web-demo` 薄类型待发版直引说明
+
+- 在 `v1.3.0` 公网发版前，`repos/agent-web-demo` 暂未改写 `package.json` 依赖（保持 `^1.2.0`，避免写死本地 `/tmp` tarball 路径）。
+- `repos/agent-web-demo/src/types/checkpoint.ts` 以薄类型接口与纯函数严格对齐 `M46b`（`@tidaltolabs/agent-client` / `@tidaltolabs/agent-state`）精确字段名（`CheckpointRecord`、`EvolveRunRecord`、`RuntimeRoutingPolicy`、`CheckpointSeriesState`）与 `M44a` 可选溯源字段 `checkpointSha`。
+- **待 `v1.3.0` 正式版（或 `rc`）发布至 npm 后**，直接将 `agent-web-demo` 的薄类型切换为从 `@tidaltolabs/agent-client` 与 `@tidaltolabs/agent-state` 直引，并同步升级 `package.json` 依赖范围至 `^1.3.0`。
 
 ---
 

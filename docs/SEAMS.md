@@ -1,6 +1,6 @@
 # 跨包接缝契约总表（Seam Contracts）
 
-本文档作为 `TidaltoLabs/agent-kit` 的唯一跨包接缝契约（Seam Contracts）事实参考，集中锁定全部 8 个子仓库之间以及与协同生态 `TidaltoLabs/markdown-kit` 之间的数据流转、接口边界、故障隔离与版本升级不变量。
+本文档作为 `TidaltoLabs/agent-kit` 的唯一跨包接缝契约（Seam Contracts）事实参考，集中锁定已发布基线（8 子仓 / 12 公开包，`v1.2.0` GA）及 `v1.3.0` 本地候选（新增第 9 独立子仓 `TidaltoLabs/agent-evolve`，升级为 **9 子仓 / 13 公开包：10 PyPI + 3 npm**）之间，以及与协同生态 `TidaltoLabs/markdown-kit` 之间的数据流转、接口边界、故障隔离与版本升级不变量。
 
 ---
 
@@ -113,3 +113,69 @@ flowchart LR
   - 会话消息查询支持 `beforeSeq`/`afterSeq`/`limit`（默认最新页倒序取回反转 `ASC`），无表模式 `features.conversations: false` 且控制器全方法（含 `selectConversation` 与 `resumeIfActive`）守卫零 `/conversations/` 404 请求；
   - `KeyPrefixBucketChunkStrategy` 默认走 collation 安全 `SUBSTR`，无二进制 `COLLATE` 方言（MySQL/StarRocks/Doris）即使显式 `range` 亦强制回退；
   - `ChartArtifactView` 对齐 `markdown-echarts-py`（`height: string | number | null`、`aspectRatio: number | string | null`、`echartsTheme`），`to_protocol_chart()` 完整保留并提升 Mermaid `option.code -> diagramCode`。
+
+---
+
+## 四、`v1.3.0` 本地候选跨包接缝契约（Harness Checkpoint 与离线自进化）
+
+> [!NOTE]
+> 以下接缝契约已在各子仓本地候选分支（见 [COMPATIBILITY.md](COMPATIBILITY.md)）落地并通过独立复核；公网线上稳定基线仍为 **`v1.2.0` GA**。完整架构约束 `C85`–`C94` 参见 [A12 架构规格](architecture/A12-v1-3-harness-checkpoint-and-evolve-architecture.md)。
+
+```mermaid
+flowchart LR
+    Proto["agent-protocol (Py + TS)<br/>runtimeKey / checkpointId / checkpointSha"]
+    Llm["agent-llm<br/>EvolveBudgetGuard / blind_judge"]
+    Core["agent-core<br/>SurfaceSpec / HarnessCheckpoint<br/>SurfaceValidator / ShadowWriteInterceptor"]
+    Rt["agent-runtime (3 包)<br/>CheckpointStore / EvolveRunStore<br/>Pin-on-Ingress / CheckpointArchiver"]
+    Web["agent-web-core (2 包)<br/>CheckpointSeriesState / 管理 API 客户端"]
+    Plg["agent-plugins + agent-eval<br/>tools_manifest / ThreeSetGate / 五件套"]
+    Evo["agent-evolve (第 9 独立仓)<br/>EpochGitWorkspace / RestTraceSource<br/>ExperienceLibrary / EvolveEngine"]
+
+    Proto -- "可选溯源字段 (缺省零 diff)" --> Core & Rt & Web
+    Llm -- "预算熔断 / 确定性盲评洗牌" --> Evo & Plg
+    Core -- "声明式 Overlay + 风险收紧" --> Rt & Evo
+    Core -- "ShadowWriteInterceptor (ToolRiskLevel.READ)" --> Evo
+    Rt -. "受鉴权管理 REST + .tar.gz 归档" .-> Web & Evo
+    Plg -- "tools_manifest / ThreeSetGate" --> Evo
+```
+
+### 4.1 协议可选溯源字段与 `Pin-on-Ingress`（`C85` / `C88`）
+- **`agent-protocol`（Py + TS）**：在 `run_started`、`done`、`DecisionTelemetry`（无独立 `TurnTelemetry` 类）、`TurnSnapshot` 与 `TurnAuditRecord` 新增可选可空字符串字段 `runtimeKey`、`checkpointId`、`checkpointSha`（Python 按 `snake_case` + `camelCase` alias 约定，全部默认 `None` / `undefined`）。未传入时 `exclude_none=True` 序列化对全部 `v1.2.0` 黄金夹具字节级零 diff；`TurnFrameAccumulator` 支持构造锁定与 Pin-on-Ingress 补空透传防覆写。
+- **`agent-runtime` Pin-on-Ingress**：`TurnRunner` 与 `TurnLifecycleCoordinator` 在抢占 Broker 槽位前完成解析与鉴权（未配置 `checkpoint_resolver` 时 100% 保持 `v1.2.0` 行为）：
+  - 非超管携带 `explicitCheckpointId` 立即抛 `CheckpointAccessError`（HTTP **403**，零脏状态）；
+  - 入口解析出的 `runtime_key`、`checkpoint_id`、`checkpoint_sha` 焊死至 `RunMeta.metadata`、`run_started`、`done`、`done.telemetry`、`TurnSnapshot` 与 `TurnAuditRecord`；
+  - 即使后台并发热切 `active_checkpoint_id`，在途 Turn 及 HITL 暂停恢复（含空正文卡与跨进程持久化）全程锁定原 `checkpoint_id + sha`；存储故障自动回落 `builtin_fallback`。
+- **`agent-web-core`**：`@tidaltolabs/agent-state` 在 `TurnViewState`、`reduceTurnFrame` 与 `hydratePersistedTurn` 按 Pin-on-Ingress 透传三字段（未传时省略键保持零 diff），新增 `CheckpointSeriesState` 与三线收敛归一化纯函数（严格保留未评分项 `null`，不伪造为 `0`）。
+
+### 4.2 `SurfaceSpec`、`HarnessCheckpoint` 与静态校验（`C86` / `C87`）
+- **`SurfaceSpec`**（`tidaltolabs.agent_core.checkpoint`）：不可变 `dataclass(frozen=True, kw_only=True)`，声明 `runtime_key`、`always_on_keys`、`always_on_max_chars`、`read_allowlist`、`editable_surface`、`frozen_tools`、`max_risk_ceiling`、`leak_globs`、`skill_trigger_required`；构造期严格拒绝空/非法 `runtime_key`、`..`、绝对路径、`~`、反斜杠、盘符、URI scheme、`editable_surface` 越界与 `FORBIDDEN` 风险上限。
+- **`HarnessBundle` / `HarnessCheckpoint`**：纯声明式资产不可变契约，`canonical_json_dumps()` 与 `compute_content_sha256()` 输出键序无关 SHA-256（与 `agent-runtime` `compute_bundle_sha256` 字节级一致）；`from_dict()` / `to_dict()` 递归拒收可执行脚本/Hook 键名、代码注入特征与可执行扩展名；`apply_checkpoint_overlay()` 使用单调收紧包装器，严禁放宽代码层 `AccessPolicy`、`ToolRiskLevel`、`allow_subagent` 与安全预算。
+- **`SurfaceValidator`**：检出 `runtime_key` 不匹配、路径逃逸、白名单越界、常驻字符超帽、死权重 Skill、悬空工具/脚本引用、冻结工具禁用、畸形 Hook 配置、权限放宽及 `leak_globs`/敏感标记词命中，汇总返回 `SurfaceValidationReport(ok, issues, stats)`。
+
+### 4.3 `CheckpointStore` / `EvolveRunStore` 与管理路由纵深建议（`C88` / `C94`）
+- **无表窄端口**：`tidaltolabs.agent_runtime.checkpoint_ports` 定义 `CheckpointStore`、`CheckpointResolver`、`EvolveRunStore` 协议与 `RuntimeRoutingPolicy`、`EvolveRunRecord`、`PinnedCheckpointRef`；内置零 DB 实现 `StaticDirectoryCheckpointStore`、`InMemoryCheckpointStore`、`InMemoryEvolveRunStore` 与 `CheckpointLeaseCache`（`RLock` + 有界 LRU + `lease_count` 租约计数，支持无锁热切与 `CancelledError` 异常安全归还）。
+- **契约自检器**：`tidaltolabs.agent_runtime.testing` 新增 `verify_checkpoint_store_contract()` 与 `verify_evolve_run_store_contract()`。
+- **FastAPI 管理路由默认关闭与纵深建议**：`agent-runtime-fastapi` 通过 `include_evolve_admin: bool = False` 默认不挂载任何新路由；开启时强制要求宿主传入 `admin_auth_dependency`，挂载 5 类管理端点（`GET /checkpoints`、`GET /checkpoints/{checkpoint_id}/download`、`POST /checkpoints/{checkpoint_id}/review`、`GET/PUT /routing`、`GET /evolve/runs`）。
+  > [!IMPORTANT]
+  > **生产宿主安全纵深建议**：当启用 `include_evolve_admin=True` 挂载管理路由时，**务必显式传入受控的 `archive_base_dir` 参数**（将归档读取路径物理限制在授权目录内）。若省略 `archive_base_dir`（默认 `None`），下载路径虽已校验 `validate_checkpoint_id` 并拒绝 symlink，但仍依赖 `CheckpointStore` 返回的归档路径元数据可信度；传入受控 `archive_base_dir` 可与 `Content-Disposition: attachment`、`X-Content-Type-Options: nosniff`、`X-Checkpoint-Sha256` 共同构成完整纵深防御。
+
+### 4.4 `ShadowWriteInterceptor` 与探针写副作用硬熔断（`C90`）
+- 位于 `tidaltolabs.agent_core.checkpoint.shadow`（并在 `agent_core.hooks` 与顶层重导出），实现为 `BeforeToolHook(order=0, failure_policy="fail_closed")`。
+- 严格校验 `spec is not None and type(spec.risk_level) is ToolRiskLevel and spec.risk_level is ToolRiskLevel.READ` 才放行（注：实际枚举值为 **`ToolRiskLevel.READ`**，并非 `READ_ONLY`；完整枚举为 `READ` / `SAFE_WRITE` / `APPROVAL_REQUIRED` / `FORBIDDEN`）。
+- 其余非只读、未知风险或伪造 `"read"` 工具一律返回确定性模拟 `ToolShortCircuitOk` 并记录脱敏 `ShadowCallRecord`，拦截率 100%。
+
+### 4.5 `CheckpointArchiver` 固定 6 项确定性 `.tar.gz` 与防 TarSlip（`C92`）
+- `agent-runtime` 与 `agent-evolve` 共用一致的确定性打包与验包规范（`agent-evolve` 核心保持零 `agent-runtime` 硬依赖，内置兼容实现）。
+- 归档包固定包含 6 项：`manifest.json`、`surface/`、`patches/`、`eval_report.json`、`EVIDENCE.md`、`checksums.sha256`。
+- 打包与解包全量拦截 `..`、绝对路径、反斜杠、盘符、NUL 字节、symlink/hardlink/特殊设备文件、可执行键名/扩展名，并校验体积/成员上限与全包 SHA-256 指纹，彻底杜绝 TarSlip 路径穿越。
+
+### 4.6 `ThreeSetGate`、`agent-eval` 五件套与 `tools_manifest`（`C87` / `C89` / `C93`）
+- **`ThreeSetGate`**（`tidaltolabs.agent_eval`）：同步校验诊断集 `diag`（提升或达标）、全量黄金回归集 `regression`（零退化，默认容差 `0.0`）与隐藏留出集 `holdout`（不低于基线并校验样本量下限防小样本噪声），输出结构化 `ThreeSetGateVerdict`（含 `overfit_suspected`）。
+- **评测配套原语**：`runmark`（双指纹原子标记 `checkpoint_sha256` + `case_inputs_sha256` + `contract_version`）、`judge.py`（固化 `None != 0`、`graded=False` 不入均值分母不入缓存）、`BlindComparator`（`sha1(case_id|seed)` 确定性双射洗牌与反序双评 `flip_detected`）、`LeakageTripwire`（敏感标记词拦截与脱敏偏移摘要，支持 `ignore_fields` 精确放行）、`CanonicalTrajectoryRenderer`（硬断言 `obs_trunc >= 10_000`，默认 `50_000`）。
+- **`tools_manifest`**（`tidaltolabs.agent_plugins.tools_manifest`）：零 `agent_runtime`、零 `agent_evolve` 依赖，通过鸭子协议从 `ToolRegistry` 或 `AgentRuntimeApp` 原子导出确定性精简 `tools_manifest.json`（工具名、描述、参数 Schema、`riskLevel` 摘要）。
+
+### 4.7 `EpochGitWorkspace`、`ExperienceLibrary` 与 `RestTraceSource`（`C91` / `C93` / `C94`）
+- **`EpochGitWorkspace`**（`tidaltolabs.agent_evolve`）：锚定 `app_version` + `app_base_commit`；检测到发版换代时先将旧工作 Git 归档至 `archives/<runtime_key>/<old_epoch>/`，再初始化 **0 历史 Initial Commit**（`git rev-list --count HEAD == 1`）；收敛通过后原子提交 Checkpoint Commit + `ckpt/<id>` Tag，可选附带经 `git apply --check` 校验的 `.patch`。
+- **`ExperienceLibrary`**：独立持久化于 `persistent/<runtime_key>/library/<domain>/`，换代字节级零丢失；支持四态因果归因（`helped` / `hurt` / `no_observed_effect` / `confounded`）与 `NO_ENTRY`，以及 `record_human_review()` 将审批/驳回批注回流并重建轻量 `INDEX.md`。
+- **`RestTraceSource`**：通过受 Bearer / HMAC 鉴权的只读分页 REST API 拉取脱敏 `TraceCase`，内置游标断点续拉、429 退避重试与入站 `LeakageTripwire` 清洗；绝不直连生产主库。
+- **预算与隔离边界**：`EvolveBudgetGuard`（`agent-llm`）以 `threading.Lock` 锁存 `max_tokens` / `max_usd` / `max_calls` 三维硬上限，超限抛 `BudgetExceededError(retryable=False)`；`tidaltolabs-agent-evolve` 归属第 9 独立子仓（PEP 420，零 `sqlalchemy` / `fastapi` / `agent-runtime` 硬依赖），最小生产包顶层导入零加载 `agent_evolve` 与 `agent_eval`。

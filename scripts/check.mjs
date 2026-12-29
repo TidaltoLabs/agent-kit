@@ -2,7 +2,7 @@ import { existsSync, readdirSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { getRepoDir, isRepoInitialized, parseRepoFilter, printTable } from "./repos.mjs";
+import { detectOptionalRepos, getRepoDir, isRepoInitialized, parseRepoFilter, printTable } from "./repos.mjs";
 
 const args = process.argv.slice(2);
 
@@ -351,6 +351,13 @@ printTable(
   ["仓库", "层级", "运行时", "结果", "耗时"],
   summary.map((s) => [s.name, s.layer, s.runtime, s.status, s.seconds])
 );
+
+const optionalRepos = detectOptionalRepos();
+if (optionalRepos.length > 0) {
+  console.log(
+    `\n提示: 检测到本地未注册到 .gitmodules 的可选独立子仓（${optionalRepos.map((r) => r.name).join(", ")}），未纳入当前 8 仓默认批量门禁；待远端建仓并加入 .gitmodules 后将迁入 REPOS 纳入 9 仓 / 13 包锁步。`
+  );
+}
 
 const hasFailure = summary.some((s) => s.status.startsWith("失败"));
 process.exit(hasFailure ? 1 : 0);
