@@ -30,8 +30,8 @@
 
 待远端仓库 `TidaltoLabs/agent-evolve` 创建并首次推送 `main` 后，逐项完成以下配置（仓库内 `.github/workflows/publish.yml` 已就绪，启用 PEP 740 `attestations: true` 与 `skip-existing: true`）：
 
-- [ ] **GitHub 仓库创建**：创建公开或受控仓 `TidaltoLabs/agent-evolve`，推送本地 `repos/agent-evolve` 的 `main` 分支。
-- [ ] **GitHub Environments**：创建 `pypi` Environment（如需 TestPyPI 预演另建 `testpypi` Environment）。
+- [x] **GitHub 仓库创建**：已创建公开仓 `TidaltoLabs/agent-evolve`，已推送 `repos/agent-evolve` 的 `main` 分支（`@ b71b723`）并登记至 `.gitmodules`。
+- [x] **GitHub Environments**：已通过 GitHub API 创建 `pypi` 与 `testpypi` Environment。
 - [ ] **PyPI Trusted Publisher 绑定**（注意 Workflow 文件名为 `publish.yml`，而非既有 6 仓的 `release.yml`）：
   - **PyPI Project Name**：`tidaltolabs-agent-evolve`
   - **Owner**：`TidaltoLabs`

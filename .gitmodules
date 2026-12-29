@@ -23,3 +23,7 @@
 	path = repos/safe-sql
 	url = git@github.com:TidaltoLabs/safe-sql.git
 	branch = main
+[submodule "repos/agent-evolve"]
+	path = repos/agent-evolve
+	url = git@github.com:TidaltoLabs/agent-evolve.git
+	branch = main
