@@ -1,6 +1,39 @@
-# TidaltoLabs Agent Kit 接入选型与迁移指南（`v1.2 -> v1.3` / `v1.1 -> v1.2` / `v1.0 -> v1.1`）
+# TidaltoLabs Agent Kit 接入选型与迁移指南（`v1.3-rc.1 -> rc.2` / `v1.2 -> v1.3` / `v1.1 -> v1.2` / `v1.0 -> v1.1`）
 
-本指南面向 `agent-kit` 系列宿主应用提供 **`v1.2.0 -> v1.3.0` 零破坏增量接入指南**（本地候选，待发版转正）、**`v1.1 -> v1.2` 零破坏演进指引**、静态兼容性检查 CLI 用法，并完整保留 **`v1.0.0 -> v1.1.0` 历史破坏性变更迁移清单**与**全 24 个多参构造器 `Ports × Config` 新基线对照表**。
+本指南面向 `agent-kit` 系列宿主应用提供 **`v1.3.0-rc.1 -> v1.3.0-rc.2` 升级说明**（本地候选，已过 R09 盲审待发版）、**`v1.2.0 -> v1.3.0` 零破坏增量接入指南**、**`v1.1 -> v1.2` 零破坏演进指引**、静态兼容性检查 CLI 用法，并完整保留 **`v1.0.0 -> v1.1.0` 历史破坏性变更迁移清单**与**全 24 个多参构造器 `Ports × Config` 新基线对照表**。
+
+---
+
+## 零-B、`v1.3.0-rc.1 -> v1.3.0-rc.2` 增量校准升级说明（本地候选，未 push）
+
+> [!NOTE]
+> **1.x 零破坏声明**：相对于已发布正式稳定线 `v1.2.0` GA 仍保持严格零破坏；`v1.3.0-rc.1 -> v1.3.0-rc.2` 属于 RC 预发布期针对双真实宿主联审校准的演进调整（见 [R09 报告](reviews/R09-v1-3-rc2-redteam-audit.md) 与 [SEAMS.md §五](SEAMS.md)）。若你的宿主已先行对接 `v1.3.0-rc.1` 管理面 API，请逐项核对以下变更。
+
+### 1. 审批与路由状态解耦（行为语义校准）
+- **`approve` 默认目标状态变化**：`POST /checkpoints/{checkpoint_id}/review` 在 `decision="approve"` 且未传 `targetStatus` 时，默认写入新状态 **`approved`**（不再直接跃迁为线上 `active`）。如需审批同时灰度/激活，须显式传 `targetStatus: "canary" | "active"`。
+- **`reject` 必填非空理由**：`decision="reject"` 且 `reason` 为空或纯空白时，服务端返回 HTTP **422**。
+- **门禁失败拦截（HTTP 409）**：当 `eval_summary` 中顶层 `gatePassed`/`gate_passed` 或嵌套 `gate_verdict.passed`/`gateVerdict.passed` 为 `False` 时，直接 `approve` 返回 HTTP **409**（`CHECKPOINT_GATE_FAILED`）。仅在确需人工特批时显式传 `forceOverride: true` 与非空 `reason`。
+- **`PUT /routing` 禁止激活非可路由态**：`activeCheckpointId` 及全部 `canaryRules[*].checkpointId` 均须处于 `approved`/`canary`/`active` 状态；指向 `draft`/`rejected`/`archived` 将返回 HTTP **409**（`CHECKPOINT_NOT_ROUTABLE`）。
+
+### 2. 管理面详情与检视响应结构对齐
+- **`GET /checkpoints/{checkpoint_id}`（`CheckpointDetailResponse`）**：为嵌套结构 `{ record, archiveAvailable, archiveSha256?, surfaceFileCount, patchCount }`。使用 `@tidaltolabs/agent-client` 的调用方请改为读取 `detail.record.checkpointId` / `detail.record.status`。
+- **`GET /checkpoints/{checkpoint_id}/inspection`（`CheckpointInspectionResponse`）**：
+  - `patches` 元素结构统一为 `{ path, content, size?, truncated? }`（移除必填 `name`）；
+  - `surfaceFiles` 为对象数组 `{ path, content, size }[]`（不再是 `string[]`）；
+  - `surfaceDiff` 为 `{ hasParent, added, removed, changed, unifiedDiff } | null`（不再直接渲染为字符串）。
+- **触发/取消响应对齐**：`TriggerEvolveRunRequest` 使用 `reason?` 与 `options?`（保留可选 `@deprecated metadata?` 兼容）；`CancelEvolveRunResponse` 新增可选 `message?`。
+
+### 3. 新增独立管理/Worker 路由与对象存储归档配置
+- **无 Coordinator 管理路由**：无需再为管理后台构造完整 `TurnLifecycleCoordinator`，直接挂载 `create_evolve_admin_router(...)`（10 端点，强制 `admin_auth_dependency`）。
+- **Worker 内部闭环路由**：挂载 `create_evolve_worker_router(..., worker_auth_dependency=..., prefix="/internal/evolve")`（`POST /internal/evolve/runs`、`POST /internal/evolve/checkpoints`、`GET /internal/evolve/reviews`），必须配置与管理端独立的 `worker_auth_dependency`（交叉调用返 **403**）。Worker 侧 `RestStageReporter` 同时发送 `timestamp` 与 `event_timestamp` 并默认限读 16 MiB。
+- **对象存储无状态归档**：无本地共享盘的多 Pod 宿主，可传入 `ObjectStorageCheckpointArchiveAdapter` 实现 `CheckpointArchiveStorage` 窄端口；使用本地盘仍默认 `LocalFsCheckpointArchiveStorage`。
+- **可选参考表适配器**：无需手写 SQL 即可选用 `SqlAlchemyCheckpointStore` / `SqlAlchemyEvolveRunStore`（独立 `MetaData` 3 表，`agent_evolve_run` 含 `overfit_suspected` 与 `eval_summary_json`）或映射存量表的 `MappedSqlCheckpointStore` / `MappedSqlEvolveRunStore`。
+
+### 4. 安全校验、录播回放与前端适配
+- **`ShadowWriteInterceptor` / `ToolRecordReplayInterceptor`**：新增仅收紧参数 `deny_tools` 与 `deny_predicate`；离线回放可传入 `ToolReplayFixture`（`order=1`，`fail_closed`/`shadow_stub`/`passthrough`）。
+- **`tenant_scope` 全链路隔离**：`global` 保持 `rc.1` 既有目录布局不变；启用多租户时通过 `tenant_scope` 隔离至 `tenants/<scope>/`。
+- **前端 `CheckpointAdminClient` 与 `unwrapResponse`**：若宿主后端使用统一响应信封（如 `{ code, data }`），向 `new CheckpointAdminClient({ baseUrl, unwrapResponse })` 传入解包函数；通过 `AgentClient` 内部复用时勿重复解包。`agent-web-demo` 过拟合预警阈值 `DEFAULT_OVERFIT_GAP_THRESHOLD` 已与 `agent-web-core` 统一为 `0.15`。
+- **路由灰度属性匹配**：`CanaryRoutingRule` 新增可选 `allowAttributes`（Python `allow_attributes`），按任意键命中允许值集合。
 
 ---
 

@@ -27,6 +27,26 @@
 
 > 注：公网 PyPI 全 10 包 `==1.3.0rc1` 无缓存隔离共存验证通过（`tidaltolabs.__file__ is None`），`tidaltolabs-agent-evolve==1.3.0rc1` 最小隔离零加载 `sqlalchemy`/`fastapi`/`uvicorn`/`agent_runtime`/`safe_sql` 验证通过；已通过 [R08 双轮红队盲审](reviews/R08-v1-3-redteam-audit.md)（**`PASS · P0=0, P1=0`**）。
 
+## 零-B、`v1.3.0-rc.2` 本地候选子仓库矩阵（待发版确认，未 push）
+
+> [!NOTE]
+> 以下为基于 `v1.3.0-rc.1` 叠加真实宿主联审校准的本地候选基线（**全部未 `git push`、未打 Tag、未发包**），已通过 [R09 第二轮独立只读红队盲审](reviews/R09-v1-3-rc2-redteam-audit.md)（**`PASS · P0=0, P1=0`**）。**当前全部 9 仓包版本号仍锁步保留 `1.3.0rc1` / `1.3.0-rc.1`**，待发版确认后再统一升版至 `1.3.0rc2` / `1.3.0-rc.2` 并按拓扑推送 Tag 发布；上方 `v1.3.0-rc.1` 线上基线表保持不变。
+
+| 子仓库 | 层级 | 运行时 | 当前本地候选版本（待升版） | 本地分支 / Commit | 较 `rc.1` 状态 | 核心演进摘要 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `agent-protocol` | L0 | Python + Node | `1.3.0rc1` / `1.3.0-rc.1` | `feat/v1.3-rc2` / `5515737` | 本地改动未推 | `AsyncTaskRecord` 可选溯源三字段与 Pin-on-Ingress 合并语义 |
+| `agent-llm` | L0 | Python | `1.3.0rc1` | `main` / `5ab20c4` | 无代码改动 | 保持 `v1.3.0-rc.1`（待锁步同步升版） |
+| `safe-sql` | L0 | Python | `1.3.0rc1` | `main` / `5b1b26d` | 无代码改动 | 保持 `v1.3.0-rc.1`（待锁步同步升版） |
+| `agent-core` | L1 | Python | `1.3.0rc1` | `feat/v1.3-rc2` / `fdf2756` | 本地改动未推 | `ShadowWriteInterceptor` `deny_tools`/`deny_predicate`、`ToolRecordReplayInterceptor`、`hook_param_bounds`、`resolve_prompt_slot` |
+| `agent-web-core` | L1 | Node / TS | `1.3.0-rc.1`（2 包） | `feat/v1.3-rc2` / `af12de9`（含 `29f108d`） | 本地改动未推 | 独立 `CheckpointAdminClient`、`unwrapResponse`、`detectOverfitSuspected`、R09 P1-01/P1-02 与 P2-1 对齐 |
+| `agent-runtime` | L1 | Python | `1.3.0rc1`（3 包） | `feat/v1.3-rc2` / `89fef54`（含 `1c6a321`） | 本地改动未推 | `CheckpointArchiveStorage`/对象存储适配、独立管理与 Worker 路由、SQLAlchemy 3 表适配器、`checkpoint_pinning`、R09 P1-03..P1-09 |
+| `agent-plugins` | L2 | Python | `1.3.0rc1`（2 包） | `main` / `ab9946a` | 无代码改动 | 保持 `v1.3.0-rc.1`（待锁步同步升版） |
+| `agent-evolve` | L2 | Python | `1.3.0rc1`（第 10 PyPI 包） | `feat/v1.3-rc2` / `518cffe`（含 `e6004b3`） | 本地改动未推 | 双向控制面闭环、`tenant_scope`、敏感键归一化拦截、录播回放、R09 P1-03/P1-07 与 SSRF/原子写加固 |
+| `agent-web-demo` | Demo | Node / Vue 3 | `1.3.0-rc.1`（`private`） | `feat/v1.3-rc2` / `4f3ba7d`（含 `6f30786`） | 本地改动未推 | `approved` 7 态、预览/审阅面板、R09 P1-02 对齐、过拟合阈值 `0.15` |
+| `agent-kit`（总仓） | 治理 | Node ESM | — | `main` / `bacfe22`（含 `bf3137e`） | 领先远端 `7975103` | `test_v13_rc2_closed_loop_e2e.py` 与 7 项 R09 P1 回归断言 |
+
+> 验证摘要：本地 `/tmp/agent-kit-1.3rc2-dist/` 13 个产物（10 `.whl` + 3 `.tgz`）通过 `test_v13_rc2_closed_loop_e2e.py`、`test_v13_evolve_e2e.py`、`contract-check.mjs`（73/73）、`version-matrix.mjs --strict` 与 `min5-venv` 零反向泄漏哨兵。
+
 ## 一、`v1.2.0` GA 锁步正式版子仓库矩阵（✅ 已公网正式发布并终验全绿）
 
 > 说明：基于 `v1.2.0-rc.2` 双宿主联审与 [R07 终局深度自审与三轮红队复审](reviews/R07-v1-2-ga-pre-release-audit.md)（**`PASS · 0 P0 / 0 P1`**），经 `v1.2.0-rc.3` 获两大真实业务宿主（`huanxi-menagement` 与 `big-data-project`）双双签字 **`Go for v1.2.0 GA`** 后，全部 8 个子仓零业务逻辑差异锁步切正至 **`v1.2.0` GA**。跨仓依赖统一对齐 `>=1.2.0,<2.0` / `^1.2.0`（`version-matrix.mjs --strict` **0 漂移**），按 `L0 -> L1 -> L2 -> Demo` 拓扑完成公网发布（7 个发包仓均已推送正式 Tag `v1.2.0`；`agent-web-demo` 仅推送 `main` 且远端 CI 绿灯）。npm 3 包 `dist-tags.latest` 均已切换至 **`1.2.0`**（历史 `rc` dist-tag 保持 `1.2.0-rc.3`）。

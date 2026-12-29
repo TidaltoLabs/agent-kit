@@ -316,3 +316,18 @@ flowchart TB
 
 - `draft-v1`（`2026-12-29`）：基于 `agent-kit v1.2.0` GA（`base_commit: 084dde84644087d7300a3b8a2f88c745741c02b9`）初始定稿。待 `M49` 真实宿主 PoC（`Q1`–`Q4`）完成后按实测结果追加 `v1.3` 校准节。
 - `symbol-sync`（`2026-12-29`）：按 [R08 双轮红队盲审报告](../reviews/R08-v1-3-redteam-audit.md)（P2-10）修正本文残留的两个旧符号名：`ToolRiskLevel.READ_ONLY` → `ToolRiskLevel.READ`（见 `agent_core/policy.py`）、`TurnTelemetry` → `DecisionTelemetry`（见 `agent_protocol/tasks.py`）；全部 9 仓本地候选已通过 R08 第二轮独立盲审（**PASS · P0=0, P1=0**），真模型 `Q1`–`Q4` PoC 探针待用户确认后执行。
+
+---
+
+## 九、`v1.3.0-rc.2` 真实宿主接入校准演进
+
+基于 `v1.3.0-rc.1` 上线后寰汐与数据中台两份只读接入审查的真实宿主反馈，本轮 `v1.3.0-rc.2` 本地候选（已通过 [R09 双轮红队盲审](../reviews/R09-v1-3-rc2-redteam-audit.md) **`PASS · P0=0, P1=0`**）完成以下 6 项架构校准，保持对 `v1.2.0` GA 零破坏与对 `agent-runtime` 零反向依赖边界不变：
+
+1. **无 Coordinator 管理面解耦**：拆出独立 `create_evolve_admin_router`（`EvolveAdminHandlers`）与 `create_evolve_worker_router`（`EvolveWorkerHandlers`，强制独立 `worker_auth_dependency`），管理后台与控制面无需实例化在线对话 `TurnLifecycleCoordinator` 即可独立挂载，并配套独立 `MetaData` 的 3 表 SQLAlchemy 适配器（`MappedSqlCheckpointStore` / `MappedSqlEvolveRunStore` 及默认薄封装）与前端轻量 `CheckpointAdminClient`。
+2. **对象存储无状态归档**：抽象 `CheckpointArchiveStorage` 窄端口，在 `LocalFsCheckpointArchiveStorage` 之外提供 `ObjectStorageCheckpointArchiveAdapter`（流式读取与 SHA-256 校验、防越界 `prefix`/空 `bucket`/symlink 逃逸），支撑多 Pod 无共享本地盘部署与安全只读 `/inspection` 预览。
+3. **离线录播回放与细粒度 `READ` 工具收紧**：`ShadowWriteInterceptor`（硬锁 `order=0`）增设仅收紧参数 `deny_tools` 与 `deny_predicate`（异常/非法返回一律 Fail-Closed）；新增 `ToolRecordReplayInterceptor`（硬锁 `order=1`）与 `ToolReplayFixture` 支撑离线无副作用确定性回放；`SurfaceSpec` 增加 `hook_param_bounds` 参数区间约束。
+4. **审批与路由状态解耦**：`CheckpointStatus` 扩展 `approved` 态（7 态模型），默认 `approve -> approved` 而非直接上线 `active`；门禁失败（含顶层与嵌套 `gate_verdict.passed`）拦截为 HTTP 409 除非显式 `forceOverride` + 非空 `reason`；`PUT /routing` 强制拦截 `draft`/`rejected`/`archived` 等非可路由状态（`activeCheckpointId` 与全部 `canaryRules` 一视同仁）。
+5. **Worker 与控制面双向闭环及 `overfit_suspected` 持久化**：打通 `POST /internal/evolve/runs`、`POST /internal/evolve/checkpoints` 与 `GET /internal/evolve/reviews` 双向闭环（含全量分页游标防淹没、终态不可变与跨运行时/租户归属冲突 409）；`overfit_suspected` 与 `eval_summary` 正式落入 `EvolveRunRecord` 及 `agent_evolve_run` 物理表，确保拒收态过拟合结论权威可追溯。同时补齐 `AsyncTaskRecord` 可选溯源三字段、`checkpoint_pinning` / `verify_pinned_checkpoint`、`CanaryRoutingRule.allow_attributes` 与全链路 `tenant_scope` 隔离。
+6. **明确延后项（留后续版本按实证需求推进）**：
+   - `ExperienceLibrary` 与 `TraceCursorStore` 的远程对象存储 / DB 端口抽象（当前仍基于受控持久卷 + `FileTraceCursorStore` 原子写入）；
+   - `ToolRiskPolicy.risk_ceiling` 与 `role_extractor` 等宿主细粒度策略扩展端口。

@@ -193,6 +193,16 @@ flowchart LR
 
 > 历史批次（`v1.1.0-rc.1` `M29`–`M33`、`v1.2.0` `M38`–`M43`）均已验收发布；发版操作顺序与 PyPI/npm OIDC 校验细则严格遵循 [协同发版手册](docs/RELEASING.md)。
 
+### `v1.3.0-rc.2` 本地候选与 R09 盲审状态（2026-12-29）
+
+- **本地候选已通过 R09 盲审（未 push / 未打 tag / 未发包）**：
+  - 基于寰汐与数据中台两份只读接入审查完成 `v1.3.0-rc.2` 本地实现：独立管理面与 Worker 内部闭环路由解耦、对象存储归档适配、离线录播回放与 `deny_tools`/`deny_predicate` 收紧、`approved` 7 态审批与路由状态解耦、`overfit_suspected` 与 `eval_summary` 落库、`AsyncTaskRecord` 溯源三字段、`checkpoint_pinning`、`tenant_scope` 全链路隔离与独立 `CheckpointAdminClient`。
+  - 经 [R09 双轮红队盲审](docs/reviews/R09-v1-3-rc2-redteam-audit.md)（首轮 `FAIL: P0=0, P1=9, P2=16` → 修复核销 → 二轮 **`PASS: P0=0, P1=0`**）及零 Mock 闭环 E2E（`test_v13_rc2_closed_loop_e2e.py` 7 项回归、`test_v13_evolve_e2e.py`、`contract-check` 73/73、`min5-venv` 零反向泄漏）验证通过。
+  - 当前全部 9 仓仍锁步保留 `1.3.0rc1` / `1.3.0-rc.1`，待发版确认后统一升版至 `1.3.0rc2` / `1.3.0-rc.2` 并按 `L0 -> L1 -> L2 -> agent-evolve -> Demo` 拓扑发布；准确分支与 SHA 对照见 [COMPATIBILITY.md](docs/COMPATIBILITY.md)。
+- **残余非阻塞 P2 与延后项（归入后续 Backlog）**：
+  - **R09 残余非阻塞 P2（9 项）**：详见 [R09 报告 §5.2](docs/reviews/R09-v1-3-rc2-redteam-audit.md)（`CheckpointAdminClient` 分页头透出、`default_is_superadmin` Mapping 对称性、旧 `handlers.py` `app_version` 下推、`response_wrapper` 返回 `JSONResponse` 时分页头、PG `JSONB` 变体、`_verify_pinned_ref` 去重、`RestReviewFeedbackSyncer` UTC `datetime` 游标、对象存储 `open_archive_stream` 预限长、探针/轨迹边缘语义与可选 host 白名单）。
+  - **架构延后项**：`ExperienceLibrary` / `TraceCursorStore` 远程对象存储或 DB 端口抽象；`ToolRiskPolicy.risk_ceiling` 与 `role_extractor` 等宿主细粒度扩展端口（见 [A12 §九](docs/architecture/A12-v1-3-harness-checkpoint-and-evolve-architecture.md)）。
+
 ### `v1.3.0-rc.1` 锁步预发布收口状态（2026-12-29）
 
 - **已完成（全 9 仓 / 13 包已公网发布至 RC 渠道）**：

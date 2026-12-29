@@ -179,3 +179,45 @@ flowchart LR
 - **`ExperienceLibrary`**：独立持久化于 `persistent/<runtime_key>/library/<domain>/`，换代字节级零丢失；支持四态因果归因（`helped` / `hurt` / `no_observed_effect` / `confounded`）与 `NO_ENTRY`，以及 `record_human_review()` 将审批/驳回批注回流并重建轻量 `INDEX.md`。
 - **`RestTraceSource`**：通过受 Bearer / HMAC 鉴权的只读分页 REST API 拉取脱敏 `TraceCase`，内置游标断点续拉、429 退避重试与入站 `LeakageTripwire` 清洗；绝不直连生产主库。
 - **预算与隔离边界**：`EvolveBudgetGuard`（`agent-llm`）以 `threading.Lock` 锁存 `max_tokens` / `max_usd` / `max_calls` 三维硬上限，超限抛 `BudgetExceededError(retryable=False)`；`tidaltolabs-agent-evolve` 归属第 9 独立子仓（PEP 420，零 `sqlalchemy` / `fastapi` / `agent-runtime` 硬依赖），最小生产包顶层导入零加载 `agent_evolve` 与 `agent_eval`。
+
+---
+
+## 五、`v1.3.0-rc.2` 本地候选新增与演进接缝（真实宿主联审校准）
+
+> [!NOTE]
+> 以下接缝基于 `v1.3.0-rc.2` 本地候选（已通过 [R09 第二轮红队盲审](reviews/R09-v1-3-rc2-redteam-audit.md) `PASS · P0=0, P1=0`，尚未 push / 打 tag）补充，在完全保留 `v1.3.0-rc.1` 兼容性前提下，闭环双真实宿主接入诉求。
+
+### 5.1 归档存储窄端口与对象存储无状态适配（`checkpoint_archive_storage`）
+- 新增窄端口 `CheckpointArchiveStorage`（`tidaltolabs.agent_runtime.checkpoint_archive_storage`），内置双实现：
+  - `LocalFsCheckpointArchiveStorage`：本地受控目录归档读写，强制校验父目录非符号链接（先查 `is_symlink()` 再终止）与路径边界；
+  - `ObjectStorageCheckpointArchiveAdapter`：基于对象存储实现无状态归档读写，拦截越界 `prefix`/空 `bucket`/路径穿越，并在流式读取时执行 SHA-256 校验（失配返 HTTP **409**）。
+- `CheckpointArchiver` 与 `/inspection` 预览防泄密扫描统一为大小写不敏感，覆盖 `EVIDENCE.md`、`manifest.json`、`eval_report.json`、无归档回落分支及 `surfaceDiff`；`create_fastapi_router` 支持透传 `leak_markers` 并自动注入 `verdict_markers`。
+
+### 5.2 独立管理端与 Worker 内部端双路由解耦（`evolve_routers`）
+- **`create_evolve_admin_router`**（零 `TurnLifecycleCoordinator` 依赖，默认 `prefix=""`，强制 `admin_auth_dependency`，`EvolveAdminHandlers`）：暴露 10 个管理端点：`GET /checkpoints`、`GET /checkpoints/{checkpoint_id}`、`GET /checkpoints/{checkpoint_id}/inspection`、`GET /checkpoints/{checkpoint_id}/download`、`POST /checkpoints/{checkpoint_id}/review`、`GET /routing`、`PUT /routing`、`GET /evolve/runs`、`POST /evolve/runs`、`POST /evolve/runs/{evolve_run_id}/cancel`。
+- **`create_evolve_worker_router`**（默认 `prefix="/internal/evolve"`，强制独立 `worker_auth_dependency`，与 admin token 交叉返回 **403**，`EvolveWorkerHandlers`）：
+  - `POST /internal/evolve/runs`（`ingest_run_event`）：接收 `WorkerRunEventBody`，保留 `overfit_suspected`、`eval_summary` 并通过 `AliasChoices("eventTimestamp","event_timestamp","timestamp")` 解析时间锚点；终态（含 `cancelled`）完全不可变并幂等返回既有记录，跨运行时/租户归属冲突返 **409**；
+  - `POST /internal/evolve/checkpoints`（`register_checkpoint`）：支持 JSON `archiveBase64` 与 multipart 上传（预检限长 **413**、SHA 失配 **409**、无载荷 `archive_uri` 校验 **403**）；
+  - `GET /internal/evolve/reviews`（`list_reviews`）：`page_size=200` 全量分页遍历 + UTC `datetime` `since` 过滤，避免新 `draft` 淹没旧审阅回执。
+- **审阅与检视契约**：
+  - `CheckpointStatus` 扩展为 7 态（新增 `approved`）；`POST /review` 默认 `approve -> approved`，`reject` 必填非空 `reason`，未过门禁（含顶层 `gatePassed`/`gate_passed` 及嵌套 `gate_verdict.passed`/`gateVerdict.passed`）直接 `approve` 返 **409** `CHECKPOINT_GATE_FAILED`（强制覆盖需 `forceOverride=True` + 非空 `reason`）；
+  - `PUT /routing` 强制校验 `activeCheckpointId` 及全部 `canaryRules[*].checkpointId` 均属于 `approved`/`canary`/`active`（否则 **409** `CHECKPOINT_NOT_ROUTABLE`）；
+  - `GET /checkpoints/{id}` 返回嵌套 `CheckpointDetailResponse { record, archiveAvailable, archiveSha256?, surfaceFileCount, patchCount }`；`GET /checkpoints/{id}/inspection` 返回 `CheckpointInspectionResponse`（`patches: { path, content, size?, truncated? }[]`、`surfaceFiles: { path, content, size }[]`、`surfaceDiff: { hasParent, added, removed, changed, unifiedDiff } | null`、`manifest`/`evalReport` 计入 `maxBytes` 预算）。
+
+### 5.3 SQLAlchemy 参考表与自适应适配器（`agent-runtime-sqlalchemy`）
+- `checkpoint_tables.py` 采用独立 `MetaData` 定义 3 张可选参考表：`agent_harness_checkpoint`、`agent_runtime_routing_policy`、`agent_evolve_run`（含 `overfit_suspected` 与 `eval_summary_json` 列）。
+- 新增 `MappedSqlCheckpointStore` / `MappedSqlEvolveRunStore`（支持 `TableMappingSpec` 列映射、`runtime_key=None` 与 `app_version` 下推、`count_checkpoints`/`count_runs`；`set_routing` 使用 `begin_nested()` + `IntegrityError` 并发重读回退）及默认表薄封装 `SqlAlchemyCheckpointStore` / `SqlAlchemyEvolveRunStore`。
+
+### 5.4 `ShadowWriteInterceptor` 仅收紧扩展、离线录播回放与参数边界
+- `ShadowWriteInterceptor` 新增仅收紧参数 `deny_tools` 与 `deny_predicate`（硬锁 `order=0`、`failure_policy="fail_closed"`，异常/非法返回一律拦截，绝不放宽非 `ToolRiskLevel.READ` 工具）。
+- 新增 `checkpoint/replay.py`：`ToolReplayEntry`、`ToolReplayFixture`（支持轨迹/JSON 加载、`ignore_keys` 摘要、同参 FIFO 与可选 `matcher`）与 `ToolRecordReplayInterceptor`（硬锁 `order=1`、`fail_closed`，支持 `fail_closed`/`shadow_stub`/`passthrough` 未命中策略）。
+- `SurfaceSpec` 新增 `hook_param_bounds` 与 `check_hook_param_bounds`（拒 `bool`/`NaN`/`Inf`/逆序区间），`bundle.py` 新增纯函数 `resolve_prompt_slot`。
+
+### 5.5 固定 Pin 校验、`AsyncTaskRecord` 溯源与全链路 `tenant_scope`
+- 新增公开模块 `tidaltolabs.agent_runtime.checkpoint_pinning`，`CheckpointResolver` / `DefaultCheckpointResolver` 实现 `verify_pinned_checkpoint`；`CanaryRoutingRule` 扩展 `allow_attributes`（TS `allowAttributes`），`default_is_superadmin` 识别 `super_admin`。
+- `agent-protocol`（Py + TS）为 `AsyncTaskRecord` 新增可选可空溯源三字段 `runtimeKey`、`checkpointId`、`checkpointSha`（缺省省略字节级零 diff），`merge_task_record` / `mergeTaskRecord` 同步实现 Pin-on-Ingress 防覆写与终态冻结。
+- `agent-evolve` 新增 `validate_tenant_scope` 贯穿 `TraceCase`、`RestTraceSourceConfig`、`FileTraceCursorStore`（symlink 校验 + `mkstemp` 原子写）、`EpochGitWorkspace`、`EvolveConfig` 与 `EvolveWorker`（`global` 兼容既有路径，非 `global` 隔离于 `tenants/<scope>/`）；`validate_internal_base_url` 拦非规范 IPv4 字面量，`forbidden_keys` 归一化拦截 camelCase/kebab-case 敏感键；`RestStageReporter` 双写 `timestamp`/`event_timestamp` 并限流读取 16 MiB，`RestCheckpointPublisher` 兼容 `data` 信封解包。
+
+### 5.6 独立前端管理客户端（`@tidaltolabs/agent-client` / `@tidaltolabs/agent-state`）
+- 新增轻量 `CheckpointAdminClient`（11 个管理方法）与 `parseContentDispositionFilename`，支持 `unwrapResponse` 适配企业统一信封（由 `AgentClient` 复用时不重复解包）；`CheckpointDetailResponse`、`CheckpointInspectionResponse`、`TriggerEvolveRunRequest`（`reason?`/`options?`）与 `CancelEvolveRunResponse`（`message?`）与后端 1:1 对齐。
+- `checkpoint-series` 新增 `tenantScope` 过滤、`triggerSource` 透传与 `detectOverfitSuspected` 纯函数（默认阈值 `0.15`，严格保留未评项 `null` 不转 `0`；`agent-web-demo` `DEFAULT_OVERFIT_GAP_THRESHOLD` 已同步对齐为 `0.15`）。
