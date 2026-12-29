@@ -142,10 +142,10 @@ flowchart LR
 ### 4.1 协议可选溯源字段与 `Pin-on-Ingress`（`C85` / `C88`）
 - **`agent-protocol`（Py + TS）**：在 `run_started`、`done`、`DecisionTelemetry`（无独立 `TurnTelemetry` 类）、`TurnSnapshot` 与 `TurnAuditRecord` 新增可选可空字符串字段 `runtimeKey`、`checkpointId`、`checkpointSha`（Python 按 `snake_case` + `camelCase` alias 约定，全部默认 `None` / `undefined`）。未传入时 `exclude_none=True` 序列化对全部 `v1.2.0` 黄金夹具字节级零 diff；`TurnFrameAccumulator` 支持构造锁定与 Pin-on-Ingress 补空透传防覆写。
 - **`agent-runtime` Pin-on-Ingress**：`TurnRunner` 与 `TurnLifecycleCoordinator` 在抢占 Broker 槽位前完成解析与鉴权（未配置 `checkpoint_resolver` 时 100% 保持 `v1.2.0` 行为）：
-  - 非超管携带 `explicitCheckpointId` 立即抛 `CheckpointAccessError`（HTTP **403**，零脏状态）；
+  - 非超管携带 `explicitCheckpointId` 或覆盖 `runtimeKey` 立即抛 `CheckpointAccessError`（HTTP **403**，零脏状态）；`strip_reserved_metadata_keys` 强制剥离请求体 `metadata` 中的 6 个 camel/snake 溯源保留键（HTTP 入口返 **422**），并由 `_capture_context` 强制覆盖写入；
   - 入口解析出的 `runtime_key`、`checkpoint_id`、`checkpoint_sha` 焊死至 `RunMeta.metadata`、`run_started`、`done`、`done.telemetry`、`TurnSnapshot` 与 `TurnAuditRecord`；
-  - 即使后台并发热切 `active_checkpoint_id`，在途 Turn 及 HITL 暂停恢复（含空正文卡与跨进程持久化）全程锁定原 `checkpoint_id + sha`；存储故障自动回落 `builtin_fallback`。
-- **`agent-web-core`**：`@tidaltolabs/agent-state` 在 `TurnViewState`、`reduceTurnFrame` 与 `hydratePersistedTurn` 按 Pin-on-Ingress 透传三字段（未传时省略键保持零 diff），新增 `CheckpointSeriesState` 与三线收敛归一化纯函数（严格保留未评分项 `null`，不伪造为 `0`）。
+  - 即使后台并发热切 `active_checkpoint_id`，在途 Turn 及 HITL 暂停恢复（含空正文卡强制持久化 `pinnedCheckpoint`）全程锁定原 `checkpoint_id + sha`；非 fallback 引用缺失抛 `CheckpointNotFoundError`，SHA-256 失配抛 `CheckpointIntegrityError`（HTTP **409**，`code="CHECKPOINT_INTEGRITY_ERROR"`，继承 `RuntimeErrorBase`）；存储故障自动回落 `builtin_fallback`。
+- **`agent-web-core`**：`@tidaltolabs/agent-state` 在 `TurnViewState`、`reduceTurnFrame` 与 `hydratePersistedTurn` 按 Pin-on-Ingress 透传三字段（拒收空串/空白并按完整来源对象整体锁定，未传时省略键保持零 diff），新增 `CheckpointSeriesState` 与三线收敛归一化纯函数（严格保留未评分项 `null`，不伪造为 `0`）。`@tidaltolabs/agent-client` 与 `agent-runtime` 统一强类型 **`CanaryRoutingRule`** 契约（`checkpointId`、`percentage?`、`allowUsers?`、`allowRoles?`、`superadminOnly?`）。
 
 ### 4.2 `SurfaceSpec`、`HarnessCheckpoint` 与静态校验（`C86` / `C87`）
 - **`SurfaceSpec`**（`tidaltolabs.agent_core.checkpoint`）：不可变 `dataclass(frozen=True, kw_only=True)`，声明 `runtime_key`、`always_on_keys`、`always_on_max_chars`、`read_allowlist`、`editable_surface`、`frozen_tools`、`max_risk_ceiling`、`leak_globs`、`skill_trigger_required`；构造期严格拒绝空/非法 `runtime_key`、`..`、绝对路径、`~`、反斜杠、盘符、URI scheme、`editable_surface` 越界与 `FORBIDDEN` 风险上限。

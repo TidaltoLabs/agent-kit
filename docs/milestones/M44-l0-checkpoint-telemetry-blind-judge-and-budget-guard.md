@@ -1,7 +1,7 @@
 ---
 title: M44 · L0 Checkpoint 遥测字段、演进预算熔断与匿名判别辅助
 type: milestone
-status: planned
+status: candidate-verified
 milestone: M44
 version_range: v1.3.0-rc.1
 base_commit: 084dde84644087d7300a3b8a2f88c745741c02b9
@@ -99,4 +99,4 @@ checks:
 
 | 轮次 | 验证时间 | Commit | 契约基线 Diff 复核 | 实际命令 | 退出码 | 关键指标 | 遗留债 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| — | 待执行 | — | 待复核（基准 `084dde84`） | — | — | — | — |
+| R08 二轮复审 | 2026-12-29 | `agent-protocol` `c19ddb3` / `agent-llm` `788145d` / `safe-sql` `8153cdd` | C85 缺省零 diff；`DecisionTelemetry` 三字段完整 | `contract-check.mjs` + `agent-llm` `pytest`/`ruff`/`mypy` | `0` | 73/73 夹具一致；`agent-llm` 145 passed（P2-9 已修复）；无 P1 | 待统一 RC1 升版与 `agent-protocol` Python 侧空白溯源加固（见 [R08](../reviews/R08-v1-3-redteam-audit.md)） |

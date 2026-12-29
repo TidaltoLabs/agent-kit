@@ -32,7 +32,7 @@ updated: 2026-12-29
 | **`v1.1.0-rc.3`** | **双宿主 `rc2` 实测终审 2 项 P1 + 3 项 P2 精准收口（GA 前最终候选）**：修复 `agent-core` `ToolPauseHitl` 误将暂停工具自身写入兄弟跳过文案、`agent-core` `loop_steps.py` 流式 `done` 属性 `getattr` 防御、`agent-runtime-sqlalchemy` `MessageCodecAdapter` 完整落地 `ParentJoinSpec` 外键子表读写路径与 Fail-Closed、`@tidaltolabs/agent-state` 根入口补齐 `normalizeEvidenceTableView`/`normalizeChartArtifactView` 导出、`agent-llm` `build_window_probe_messages` 增可选 `locale`；顺手修复 `agent-web-demo` `htmlSanitizer.ts` 注释节点边界缺陷 | PyPI `1.1.0rc3`（9 包 OIDC 已发布，PEP 420 共存 OK）<br>npm `rc` tag `1.1.0-rc.3`（3 包 OIDC 已发布，`latest` 保留 `1.0.0`）<br>`agent-web-demo` `1.1.0-rc.3`（CI 通过） | ✅ 已验收发布（RC 预发布） |
 | **`v1.1.0` GA** | **正式版切正发布**：两大真实业务宿主（`huanxi-menagement` 与 `big-data-project`）基于 `v1.1.0-rc.3` 联合验收并签字确认 **`Go for v1.1.0 GA`**；零业务逻辑差异锁步切正，全 9 PyPI 包与全 3 npm 包（`latest`）及总仓基线 Tag `v1.1.0` 正式上线 | PyPI `1.1.0`（全 9 包 OIDC 稳定版，PEP 420 共存 OK）<br>npm `latest` `1.1.0`（全 3 包）<br>`agent-web-demo` `1.1.0`（仅 `main`，CI 通过） | ✅ 已正式发布 GA |
 | **`v1.2.0-rc.1 ~ rc.3` / `v1.2.0` GA** | **1.x 零破坏 DX 平台化、极限韧性加固（`R05` → `A11` / `M38`–`M43`）、双宿主联审收口与 `R07` 终局深度自审清零**：`rc.1` 修复 `R05` 1 P0 + 24 P1 并落地 7 大新能力；`rc.2` 收口双宿主联审 3 P1 + 6 P2；`rc.3` 完成 [R07 终局深度自审](docs/reviews/R07-v1-2-ga-pre-release-audit.md) 全部 **1 P0 + 13 P1 + 2 二轮增补 P1 + 精选高价值 P2** 与 `AgentContext.step` 跨包契约修复，三轮双路红队复审 **`PASS（0 P0 / 0 P1）`**，真 Redis 7 + 真 PG 16 `16/16` 与真跨仓 E2E `12/12 + 14/14` 全绿；两大真实业务宿主联合签字 **`Go for v1.2.0 GA`** 后零业务逻辑差异锁步切正 | PyPI `1.2.0`（全 9 包 OIDC 稳定版，PEP 420 共存 OK）<br>npm `latest` `1.2.0`（全 3 包，`rc` 历史 `1.2.0-rc.3`）<br>`agent-web-demo` `1.2.0`（仅 `main`，CI 通过）<br>总仓 Tag `v1.2.0` | ✅ 已正式发布 GA |
-| **`v1.3.0-rc.1` / `v1.3.0` GA** | **可存储 Checkpoint、无表演进微内核与 Harness² 离线自进化体系（`02`/`03` → `A12` / `D47`–`D52` / `M44`–`M50`）**：严守 Code Spine 与 Data Bundle 分离、静态冷更新优先并预留无表热更窄端口；新增第 9 个独立子仓库 `TidaltoLabs/agent-evolve`（`repos/agent-evolve`，第 10 个 PyPI 包 `tidaltolabs-agent-evolve`；全生态升级为 **9 子仓 / 13 公开包：10 PyPI + 3 npm**，PyPI OIDC 发布信息待仓库建立后由用户添加）、`SurfaceSpec`/`HarnessCheckpoint`/`SurfaceValidator`/`ShadowWriteInterceptor`、`agent-eval` 五件套与三集防过拟合门禁、0 历史按代归零工作 Git × 跨代持久经验库、差分镜像模板与自包含 `.tar.gz` 下载归档、真跨仓 Evolve E2E 与 `R08` 红队盲审 | 规划目标：全 9 子仓 / 13 公开包<br>PyPI `1.3.0rc1` → `1.3.0`（全 10 包，含新独立仓 `tidaltolabs-agent-evolve`）<br>npm `rc` / `latest` `1.3.0`（全 3 包） | ⏳ 已完成工程化里程碑设计（待开工 `M44`） |
+| **`v1.3.0-rc.1` / `v1.3.0` GA** | **可存储 Checkpoint、无表演进微内核与 Harness² 离线自进化体系（`02`/`03` → `A12` / `D47`–`D52` / `M44`–`M50`）**：严守 Code Spine 与 Data Bundle 分离、静态冷更新优先并预留无表热更窄端口；新增第 9 个独立子仓库 `TidaltoLabs/agent-evolve`（`repos/agent-evolve`，第 10 个 PyPI 包 `tidaltolabs-agent-evolve`；全生态升级为 **9 子仓 / 13 公开包：10 PyPI + 3 npm**，PyPI OIDC 发布信息待仓库建立后由用户添加）、`SurfaceSpec`/`HarnessCheckpoint`/`SurfaceValidator`/`ShadowWriteInterceptor`、`agent-eval` 五件套与三集防过拟合门禁、0 历史按代归零工作 Git × 跨代持久经验库、差分镜像模板与自包含 `.tar.gz` 下载归档、真跨仓 Evolve E2E 与 [R08 双轮红队盲审](docs/reviews/R08-v1-3-redteam-audit.md) | 规划目标：全 9 子仓 / 13 公开包<br>本地产物：10 `.whl` + 3 `.tgz`（`/tmp/agent-kit-1.3rc1-dist/`）<br>PyPI `1.3.0rc1` → `1.3.0`（待建仓与升版）<br>npm `rc` / `latest` `1.3.0`（待升版） | 🧪 本地候选已收口（R08 **PASS · P0=0, P1=0**；待外部建仓/OIDC/PoC/发版拍板） |
 
 > 覆盖率门禁与代码规范以总仓及各子仓 [AGENTS.md](AGENTS.md) 为唯一权威标准，本路线图不重复定义数字阈值。
 
@@ -146,13 +146,13 @@ updated: 2026-12-29
 | [M41](docs/milestones/M41-plugins-isolation-i18n-dispatch-and-eval-fixtures.md) | 插件零渗漏修复、双语/方言 Profile、异步防重与评测共享夹具 | `1.2.0rc1` | `agent-plugins`<br>`agent-eval` | `M38`–`M40` | **1.2 · Wave 3** | 修复 `agent-eval` `revise` P0 与进程内富遥测、`report` 渗漏；双语 `_i18n`+`SafeSqlProfile`；`SingleAsyncDispatchPerTurnHook`+`AsyncTaskDeliveryCardBridge`；共享夹具+`evidence.py` | ✅ 已验收发布（已切正 `v1.2.0` GA） |
 | [M42](docs/milestones/M42-demo-seams-ci-mirror-and-pr-checklist.md) | Demo 修复、总仓治理、PyPI 镜像兜底与 `O6` PR Checklist | `1.2.0-rc.1` | `agent-web-demo`<br>`agent-kit` + 6 仓 CI | `M38`–`M41` | **1.2 · Wave 4A** | Demo 卸载清理与 Hydrator 示范；`SEAMS`/`RELEASING`/`MIGRATION` 更新、6 仓镜像兜底与隔离冒烟、5 仓 PR 模板与全套真 E2E 门禁 | ✅ 已验收发布（已切正 `v1.2.0` GA） |
 | [M43](docs/milestones/M43-v1-2-redteam-r06-and-rc1-closure.md) | 终局 4 路红队盲审复验（`R06`）与 `v1.2.0-rc.1` 就绪收口 | `v1.2.0-rc.1` | 全 8 仓 + `agent-kit` | `M38`–`M42` | **1.2 · Wave 4B** | 4 路独立只读红队复审 `R06`（`94/100`，**0 P0 / 0 P1**）、修复复审、落盘报告并拓扑发布 `v1.2.0-rc.1`（后续经 `R07` 深度自审推进至 `v1.2.0-rc.3` 并正式切正） | ✅ 已正式发布 `v1.2.0` GA |
-| [M44](docs/milestones/M44-l0-checkpoint-telemetry-blind-judge-and-budget-guard.md) | L0 Checkpoint 遥测字段、演进预算熔断与匿名判别辅助 | `1.3.0rc1`<br>`1.3.0-rc.1` | `agent-protocol`<br>`agent-llm`<br>`safe-sql` | `v1.2.0` GA (`A12`) | **1.3 · Wave 1** | 可选 `runtimeKey`/`checkpointId`/`checkpointSha` 零 diff、`EvolveBudgetGuard`、匿名洗牌辅助与 `safe-sql` 基线确认 | ⏳ 已定稿待开工 |
-| [M45](docs/milestones/M45-core-surface-spec-checkpoint-validator-and-shadow-write.md) | `agent-core` 声明式表面、Checkpoint 契约、静态校验与影子写拦截 | `1.3.0rc1` | `agent-core` | `M44` | **1.3 · Wave 2A** | 交付 `SurfaceSpec`/`HarnessCheckpoint`/`SurfaceValidator`、`ShadowWriteInterceptor`（`order=0`, `fail_closed`）与 `EVIDENCE_BOUNDARY` | ⏳ 已定稿待开工 |
-| [M46](docs/milestones/M46-runtime-checkpoint-evolve-ports-api-and-webcore-observability.md) | 无表 Checkpoint/Evolve 窄端口、可下载归档、FastAPI 路由与前端可观测视图 | `1.3.0rc1`<br>`1.3.0-rc.1` | `agent-runtime`（3 包）<br>`agent-web-core`（2 包） | `M46b`←`M44`<br>`M46a`←`M44`,`M45` | **1.3 · Wave 2B/2C** | 无表窄端口+Pin-on-Ingress+`CheckpointArchiver`+默认关闭管理路由；前端三线曲线客户端与收口 `O2` | ⏳ 已定稿待开工 |
-| [M47](docs/milestones/M47-eval-five-pack-and-three-set-anti-overfit-gate.md) | `agent-eval` 五件套增强与三集防过拟合门禁 | `1.3.0rc1` | `agent-eval`<br>`agent-plugins` | `M44`–`M46a` | **1.3 · Wave 3A** | 双指纹 `runmark`、`None!=0`、`BlindComparator`、`LeakageTripwire`、`obs_trunc>=10_000` 轨迹渲染、`ThreeSetGate` 与零凭据 demo | ⏳ 已定稿待开工 |
-| [M48](docs/milestones/M48-agent-evolve-engine-epoch-git-library-and-diff-image.md) | `tidaltolabs-agent-evolve` 引擎、按代归零 Git、跨代经验库与差分镜像模板 | `1.3.0rc1` | `agent-evolve`（第 9 独立子仓） | `M44`–`M47` | **1.3 · Wave 3B** | 新增第 9 个独立子仓 `repos/agent-evolve`（第 10 个 PyPI 包，PEP 420，与 `M47` 无同仓冲突）：`RestTraceSource`、`EpochGitWorkspace`、`ExperienceLibrary`、`INV×DOM` 引擎、`EvolveWorker` 与 `Dockerfile.evolve` | ⏳ 已定稿待开工 |
-| [M49](docs/milestones/M49-demo-observability-poc-probes-and-tooling-alignment.md) | Demo 可观测样板、真实宿主 PoC 探针（`Q1`–`Q4`）与总仓治理对齐 | `1.3.0-rc.1` | `agent-web-demo`<br>`agent-kit` | `M44`–`M48` | **1.3 · Wave 4A** | 超管切换栏与三线收敛曲线样板、9 子仓 / 13 包协同脚本/接缝文档升级及 `Q1`–`Q4` 脱敏实测回填 | ⏳ 已定稿待开工 |
-| [M50](docs/milestones/M50-v1-3-e2e-redteam-r08-and-rc1-closure.md) | 真跨仓 E2E、9 子仓 / 13 包隔离共存、`R08` 红队盲审与 `v1.3.0-rc.1` 收口 | `v1.3.0-rc.1` | 全 9 仓 + `agent-kit` | `M44`–`M49` | **1.3 · Wave 4B** | 零 `mockFetch` Evolve 闭环 E2E、9 子仓 / 13 包隔离共存与导入哨兵、4 路红队 `R08`（0 P0/0 P1）并就绪待发版 | ⏳ 已定稿待开工 |
+| [M44](docs/milestones/M44-l0-checkpoint-telemetry-blind-judge-and-budget-guard.md) | L0 Checkpoint 遥测字段、演进预算熔断与匿名判别辅助 | `1.3.0rc1`<br>`1.3.0-rc.1` | `agent-protocol`<br>`agent-llm`<br>`safe-sql` | `v1.2.0` GA (`A12`) | **1.3 · Wave 1** | 可选 `runtimeKey`/`checkpointId`/`checkpointSha` 零 diff、`EvolveBudgetGuard`、匿名洗牌辅助与 `safe-sql` 基线确认 | 🧪 本地候选已收口（R08 PASS，未 push） |
+| [M45](docs/milestones/M45-core-surface-spec-checkpoint-validator-and-shadow-write.md) | `agent-core` 声明式表面、Checkpoint 契约、静态校验与影子写拦截 | `1.3.0rc1` | `agent-core` | `M44` | **1.3 · Wave 2A** | 交付 `SurfaceSpec`/`HarnessCheckpoint`/`SurfaceValidator`、`ShadowWriteInterceptor`（`order=0`, `fail_closed`）与 `EVIDENCE_BOUNDARY` | 🧪 本地候选已收口（R08 PASS，未 push） |
+| [M46](docs/milestones/M46-runtime-checkpoint-evolve-ports-api-and-webcore-observability.md) | 无表 Checkpoint/Evolve 窄端口、可下载归档、FastAPI 路由与前端可观测视图 | `1.3.0rc1`<br>`1.3.0-rc.1` | `agent-runtime`（3 包）<br>`agent-web-core`（2 包） | `M46b`←`M44`<br>`M46a`←`M44`,`M45` | **1.3 · Wave 2B/2C** | 无表窄端口+Pin-on-Ingress+`CheckpointArchiver`+默认关闭管理路由；前端三线曲线客户端与收口 `O2` | 🧪 本地候选已收口（R08 PASS，未 push） |
+| [M47](docs/milestones/M47-eval-five-pack-and-three-set-anti-overfit-gate.md) | `agent-eval` 五件套增强与三集防过拟合门禁 | `1.3.0rc1` | `agent-eval`<br>`agent-plugins` | `M44`–`M46a` | **1.3 · Wave 3A** | 双指纹 `runmark`、`None!=0`、`BlindComparator`、`LeakageTripwire`、`obs_trunc>=10_000` 轨迹渲染、`ThreeSetGate` 与零凭据 demo | 🧪 本地候选已收口（R08 PASS，未 push） |
+| [M48](docs/milestones/M48-agent-evolve-engine-epoch-git-library-and-diff-image.md) | `tidaltolabs-agent-evolve` 引擎、按代归零 Git、跨代经验库与差分镜像模板 | `1.3.0rc1` | `agent-evolve`（第 9 独立子仓） | `M44`–`M47` | **1.3 · Wave 3B** | 新增第 9 个独立子仓 `repos/agent-evolve`（第 10 个 PyPI 包，PEP 420，与 `M47` 无同仓冲突）：`RestTraceSource`、`EpochGitWorkspace`、`ExperienceLibrary`、`INV×DOM` 引擎、`EvolveWorker` 与 `Dockerfile.evolve` | 🧪 本地候选已收口（R08 PASS，待建远端仓） |
+| [M49](docs/milestones/M49-demo-observability-poc-probes-and-tooling-alignment.md) | Demo 可观测样板、真实宿主 PoC 探针（`Q1`–`Q4`）与总仓治理对齐 | `1.3.0-rc.1` | `agent-web-demo`<br>`agent-kit` | `M44`–`M48` | **1.3 · Wave 4A** | 超管切换栏与三线收敛曲线样板、9 子仓 / 13 包协同脚本/接缝文档升级及 `Q1`–`Q4` 脱敏实测回填 | 🧪 样板与工具链已就绪（待确认 `Q1`–`Q4` PoC） |
+| [M50](docs/milestones/M50-v1-3-e2e-redteam-r08-and-rc1-closure.md) | 真跨仓 E2E、9 子仓 / 13 包隔离共存、`R08` 红队盲审与 `v1.3.0-rc.1` 收口 | `v1.3.0-rc.1` | 全 9 仓 + `agent-kit` | `M44`–`M49` | **1.3 · Wave 4B** | 零 `mockFetch` Evolve 闭环 E2E、9 子仓 / 13 包隔离共存与导入哨兵、4 路红队 `R08`（0 P0/0 P1）并就绪待发版 | 🧪 本地收口完成（R08 PASS，待用户拍板发版） |
 
 ---
 
@@ -193,6 +193,19 @@ flowchart LR
 
 > 历史批次（`v1.1.0-rc.1` `M29`–`M33`、`v1.2.0` `M38`–`M43`）均已验收发布；发版操作顺序与 PyPI/npm OIDC 校验细则严格遵循 [协同发版手册](docs/RELEASING.md)。
 
+### `v1.3.0-rc.1` 本地候选收口状态与待办边界（2026-12-29）
+
+- **已完成（本地候选态，全部未 `git push` / 未发布）**：
+  - 全部 9 个子仓代码实现与 R08 修复提交落地（最新 SHA 见 [COMPATIBILITY.md](docs/COMPATIBILITY.md)）；
+  - 全部 13 个公开包本地构建产物就绪（10 个 `.whl` + 3 个 `.tgz`，暂存于 `/tmp/agent-kit-1.3rc1-dist/`）；
+  - 真实跨仓 Evolve 闭环 E2E、最小 5 包 PEP 420 零反向泄漏检查、总仓治理脚本（含 P1-15 依赖下界自动守卫）全 `exit 0`（此前 `v1.2.0` 基线 Docker Redis 7 + PostgreSQL 16 真基础设施与 E2E `14/14 PASS` 见 [R07](docs/reviews/R07-v1-2-ga-pre-release-audit.md)）；
+  - [R08 双轮 4 路红队盲审](docs/reviews/R08-v1-3-redteam-audit.md)终局结论：**`PASS（P0 = 0, P1 = 0）`**。
+- **待用户确认 / 外部动作**：
+  1. 创建 GitHub 远端空仓 `TidaltoLabs/agent-evolve`，推送 `repos/agent-evolve` `main` 并写入总仓 `.gitmodules`（随后迁入 `scripts/repos.mjs` 的 `REPOS`）；
+  2. 用户在 PyPI 后台为 `tidaltolabs-agent-evolve` 配置 OIDC Trusted Publisher（workflow `publish.yml`，`pypi` Environment）；
+  3. 确认是否执行真模型 `Q1`–`Q4` PoC 探针（需 API 预算与真实宿主脱敏快照环境）；
+  4. 启动全 9 仓锁步 `v1.3.0-rc.1` 升版（同步触发 P1-15 校验 `agent-evolve` 5 条依赖下界升至 `>=1.3.0rc1,<2.0`）、刷新各仓 `uv.lock`、推送并打 Tag 发版（发版前建议复跑 `pnpm run test:e2e:infra`）。
+
 ---
 
 ## 五、`v1.2+` 待办观察池（`v1.1.0-rc.1` 真实消费后决策）
@@ -202,7 +215,7 @@ flowchart LR
 | 编号 | 观察项 | 当前状态与保留原因 | 真实消费观察指标 | 推进触发条件 |
 | --- | --- | --- | --- | --- |
 | **O1** | ~~重量级服务构造器 `*Config` 收敛~~ | ✅ **已于 `v1.1.0-rc.2` 全量闭合**（零旧扁平参数兼容包袱，全 8 仓 24 个 `>= 10` 参公开类构造器 AST 扫描 `24 → 0`） | 已迁移为 `Ports × Config` / `Spec` 新基线 | 已闭合 |
-| **O2** | 4 个略超 `650 LOC` 单职责文件 | 🟡 **收口中（已排入 `M46b`）**：`artifacts.py` 已在 `M40a` 拆分为 `artifacts/` 包；`conversation-session.ts` 实测已增至 **779 行**，**已正式排入 `M46b` 自然拆分**（目标 `< 500 LOC`），其余 `HitlPromptCard.vue`（672）、`scheduler.py`（659）维持职责内聚 | 后续迭代中是否出现单文件持续膨胀、合并冲突频发或局部修改回归风险升高 | `M46b` 完工时闭环 `conversation-session.ts` |
+| **O2** | ~~4 个略超 `650 LOC` 单职责文件~~ | ✅ **核心 `conversation-session.ts` 已于 `M46b` 拆分闭合**（`artifacts.py` 已在 `M40a` 拆分）；其余 `HitlPromptCard.vue`（672）、`scheduler.py`（659）维持职责内聚 | 后续迭代中是否出现单文件持续膨胀、合并冲突频发或局部修改回归风险升高 | 按需演进 |
 | **O3** | Playwright 浏览器级 Demo UI E2E | 当前已落地无头跨仓 E2E（内存 `12/12` + 真 Redis/PG `14/14`），覆盖完整 HTTP/SSE/HITL/持久化契约；引入真实浏览器会拉长本地门禁耗时 | 真实消费中是否出现纯协议/状态层 E2E 无法拦截的 Vue 组件渲染、流式滚动或下载交互回归 | 拟在独立夜间/发版前 CI 流水线接入，不拖慢本地秒级门禁 |
 | **O4** | ~~其余子仓属性模糊测试扩面~~ | ✅ **已于 `v1.2.0-rc.1` 扩面覆盖 7/8 仓**（新增 `agent-protocol` Py/TS、`agent-llm` `hypothesis` 与 `agent-core` `12×12` 全跃迁+随机序列 `hypothesis` 属性测试） | `M38`/`M39` 全量验证通过 | 已闭合 |
 | **O5** | ~~`agent-web-demo` `dangerousUrlArb` 断言微收紧~~ | ✅ **已于 `v1.1.0-rc.2` 顺手闭合**（`tests/sanitizer.property.test.ts` 已收紧为 `expect(sanitized).toBe("")`） | 已验证通过 | 已闭合 |

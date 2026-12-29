@@ -1,7 +1,7 @@
 ---
 title: M46 · 无表 Checkpoint/Evolve 窄端口、可下载归档、FastAPI 路由与前端可观测视图
 type: milestone
-status: planned
+status: candidate-verified
 milestone: M46
 version_range: v1.3.0-rc.1
 base_commit: 084dde84644087d7300a3b8a2f88c745741c02b9
@@ -96,4 +96,4 @@ checks:
 
 | 轮次 | 验证时间 | Commit | 契约基线 Diff 复核 | 实际命令 | 退出码 | 关键指标 | 遗留债 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| — | 待执行 | — | 待复核（基准 `084dde84`） | — | — | — | — |
+| R08 二轮复审 | 2026-12-29 | `agent-runtime` `db7290b` / `agent-web-core` `de3995d` | 修复 P1-04/05/06/07/08 + P2-1/2/3/4/5/6/7/8；`CanaryRoutingRule` 与 `CheckpointIntegrityError` 已对齐 | `runtime` 3 包 `pytest`/`ruff`/`mypy` + `web-core` `check` + R08 探针 | `0` | 主包 120 passed / `fastapi` 29 passed / `sqlalchemy` 53 passed / `web-core` 125 passed（Lines `94.9%`）；`O2` 已收口；0 P0 / 0 P1 | 生产宿主建议显式配置 `archive_base_dir`；其余低危 P2 见 [R08](../reviews/R08-v1-3-redteam-audit.md) |

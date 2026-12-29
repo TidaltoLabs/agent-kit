@@ -1,7 +1,7 @@
 ---
 title: M48 · tidaltolabs-agent-evolve 引擎、按代归零 Git、跨代经验库与差分镜像模板
 type: milestone
-status: planned
+status: candidate-verified
 milestone: M48
 version_range: v1.3.0-rc.1
 base_commit: 084dde84644087d7300a3b8a2f88c745741c02b9
@@ -105,4 +105,4 @@ checks:
 
 | 轮次 | 验证时间 | Commit | 契约基线 Diff 复核 | 实际命令 | 退出码 | 关键指标 | 遗留债 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| — | 待执行 | — | 待复核（基准 `084dde84`） | — | — | — | — |
+| R08 二轮复审 | 2026-12-29 | `agent-evolve` `b71b723` | 修复 P1-12/13/14 + 同源 P1-08 + P2-1/4/5/6/7/8；PEP 420 零反向依赖 | `pytest --cov` + `ruff` + `mypy --strict` + 隔离导入 + R08 探针 | `0` | 24 passed（覆盖率 `87.03%`），无 `uv.lock`，wheel `51K`；0 P0 / 0 P1 | 外部待办：建仓 `TidaltoLabs/agent-evolve`、写 `.gitmodules`、绑 PyPI OIDC；RC1 升版触发 P1-15 依赖下界校验（见 [R08](../reviews/R08-v1-3-redteam-audit.md)） |

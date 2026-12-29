@@ -122,11 +122,17 @@
 
 ### 3.3 `v1.3.0-rc.1 -> v1.3.0` 锁步发版检查清单（9 仓 / 13 包）
 
-1. **前置确认**：完成 `R08` 终局红队复审（`0 P0 / 0 P1`）、`TidaltoLabs/agent-evolve` 远端建仓与 PyPI OIDC Trusted Publisher 绑定，并将 `repos/agent-evolve` 加入 `.gitmodules` 及迁入 `scripts/repos.mjs` 的 `REPOS`。
-2. **发布 `v1.3.0-rc.1`（预发布渠道隔离）**：
-   - Python 10 包版本统一为 PEP 440 `1.3.0rc1`（跨仓依赖下界 `>=1.3.0rc1,<2.0`），npm 3 包统一为 `1.3.0-rc.1`（自动发往 `rc` dist-tag，不覆写 `latest`）；
+1. **前置确认**：
+   - [R08 双轮红队盲审](reviews/R08-v1-3-redteam-audit.md)已达 **`PASS（0 P0 / 0 P1）`**（本地候选基线）；
+   - 创建 `TidaltoLabs/agent-evolve` 远端空仓、完成 `tidaltolabs-agent-evolve` PyPI OIDC Trusted Publisher 绑定（workflow `publish.yml`，`pypi` Environment），并将 `repos/agent-evolve` 加入 `.gitmodules` 及迁入 `scripts/repos.mjs` 的 `REPOS`；
+   - 确认是否先执行真模型 `Q1`–`Q4` PoC 探针（需 API 预算与真实宿主脱敏快照）。
+2. **P1-15 锁步依赖下界自动校验点（`scripts/version-matrix.mjs --strict`）**：
+   - `scripts/version-matrix.mjs` 已内置 `evaluateEvolveLowerBoundGate()` 守卫：当全部发包 Python 子仓仍处于 `1.2.0` 基线时输出非阻塞 `[P1-15 提示]`；
+   - 一旦全部发包 Python 子仓版本进入 **`>=1.3.0rc1`**，执行 `node scripts/version-matrix.mjs --strict` 会自动校验 `repos/agent-evolve/pyproject.toml` 中 5 条上游依赖（`tidaltolabs-agent-protocol`、`tidaltolabs-agent-llm`、`tidaltolabs-agent-core`、`tidaltolabs-agent-eval`、`tidaltolabs-agent-runtime`）的下界均已同步升至 **`>=1.3.0rc1`**（切正 GA 时同步校验 **`>=1.3.0`**），滞后或缺失即返回 `exit 1` 阻断发版。
+3. **发布 `v1.3.0-rc.1`（预发布渠道隔离）**：
+   - Python 10 包版本统一为 PEP 440 `1.3.0rc1`（跨仓依赖下界 `>=1.3.0rc1,<2.0`，同步刷新 `uv.lock`），npm 3 包统一为 `1.3.0-rc.1`（自动发往 `rc` dist-tag，不覆写 `latest`）；
    - 按 **Wave 1A/1B/1C (`L0`) → Wave 2A/2B/2C (`L1`) → Wave 3 (`agent-plugins` 2 包) → Wave 3B (`agent-evolve`) → Demo (`agent-web-demo` 切换包直引)** 逐波验证 CDN 传播后推进；
    - 隔离安装全 10 个 PyPI `1.3.0rc1` 包验证 PEP 420 共存与最小 5 包零污染，并由双宿主联审签字。
-3. **切正 `v1.3.0` GA**：
+4. **切正 `v1.3.0` GA**：
    - 全部 9 仓锁步升至 `1.3.0`（内部依赖 `>=1.3.0,<2.0` / `^1.3.0`），按相同拓扑顺序推送 `v1.3.0` 正式 Tag；
-   - 核验 `node scripts/version-matrix.mjs --strict`（全 9 仓 / 13 包 **0 漂移**）、`node scripts/contract-check.mjs` 与纯稳定版公网隔离共存终验，最后收口 `agent-kit` 总仓指针与 `docs/COMPATIBILITY.md`。
+   - 核验 `node scripts/version-matrix.mjs --strict`（全 9 仓 / 13 包 **0 漂移**，且 P1-15 门禁校验 `agent-evolve` 5 条依赖下界已升至 `>=1.3.0`）、`node scripts/contract-check.mjs` 与纯稳定版公网隔离共存终验，最后收口 `agent-kit` 总仓指针与 `docs/COMPATIBILITY.md`。

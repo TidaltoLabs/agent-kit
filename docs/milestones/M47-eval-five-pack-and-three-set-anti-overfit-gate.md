@@ -1,7 +1,7 @@
 ---
 title: M47 · agent-eval 五件套增强与三集防过拟合门禁
 type: milestone
-status: planned
+status: candidate-verified
 milestone: M47
 version_range: v1.3.0-rc.1
 base_commit: 084dde84644087d7300a3b8a2f88c745741c02b9
@@ -103,4 +103,4 @@ checks:
 
 | 轮次 | 验证时间 | Commit | 契约基线 Diff 复核 | 实际命令 | 退出码 | 关键指标 | 遗留债 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| — | 待执行 | — | 待复核（基准 `084dde84`） | — | — | — | — |
+| R08 二轮复审 | 2026-12-29 | `agent-plugins` `eda73ab` | 修复 P1-09/10/11 + P2-4/6/8；`agent-eval` 与 `tools_manifest` 隔离零渗漏 | `agent-eval` & `agent-plugins` `pytest`/`ruff`/`mypy` + R08 探针 | `0` | `agent-eval` 41 passed；`agent-plugins` 151 passed；0 P0 / 0 P1 | 低危 P2：`runmark.py` 缓存 SHA、`blind_comparator.py` 分隔符（详见 [R08](../reviews/R08-v1-3-redteam-audit.md)） |

@@ -1,7 +1,7 @@
 ---
 title: M49 · Demo 可观测样板、真实宿主 PoC 探针（Q1-Q4）与总仓治理对齐
 type: milestone
-status: planned
+status: partial-candidate-verified
 milestone: M49
 version_range: v1.3.0-rc.1
 base_commit: 084dde84644087d7300a3b8a2f88c745741c02b9
@@ -97,4 +97,4 @@ checks:
 
 | 轮次 | 验证时间 | Commit | 契约基线 Diff 复核 | 实际命令 | 退出码 | 关键指标 | 遗留债 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| — | 待执行 | — | 待复核（基准 `084dde84`） | — | — | — | — |
+| R08 二轮复审 | 2026-12-29 | `agent-web-demo` `5b3793a` / `agent-kit` `18f1915` | Demo 样板与 `CanaryRoutingRule`/P2-9 已对齐；总仓 9 仓 / 13 包脚本与权威文档已升级 | `demo` `typecheck+test+build` + `status`/`version-matrix --strict`/`contract-check` | `0` | Demo 46 passed；治理脚本全绿（含 P1-15 自动门禁） | **待用户确认**：是否执行真模型 `Q1`–`Q4` PoC 探针（需 API 预算与真实宿主脱敏快照） |

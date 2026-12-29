@@ -1,7 +1,7 @@
 ---
 title: M45 · agent-core 声明式表面、Checkpoint 契约、静态校验与影子写拦截
 type: milestone
-status: planned
+status: candidate-verified
 milestone: M45
 version_range: v1.3.0-rc.1
 base_commit: 084dde84644087d7300a3b8a2f88c745741c02b9
@@ -48,7 +48,7 @@ related:
   - `SurfaceValidator.validate(spec, bundle, registry)`：检出路径逃逸、常驻字符超帽、未在常驻文本或 `ToolGraph` 触发的死权重 Skill、悬空工具/脚本引用、畸形 Hook 参数配置、权限放宽及 `leak_globs`/敏感标记词命中，并输出汇总可操作错误列表与 `stats`（含常驻预算占用率）。
 - [ ] **新增 `ShadowWriteInterceptor`**（挂载于 `hooks/` 或 `checkpoint/shadow.py`）：
   - `BeforeToolHook`，默认 `order=0`, `failure_policy="fail_closed"`；
-  - 仅放行 `ToolRiskLevel.READ_ONLY`；对 `WRITE` / `DESTRUCTIVE` / `EXTERNAL_SIDE_EFFECT` 或风险未知工具一律返回 `ToolShortCircuit` 模拟结果并记录 `ShadowCallRecord`（工具名、参数脱敏摘要、时间戳、拟影响等级）。
+  - 仅放行 `ToolRiskLevel.READ`（实际枚举值，非 `READ_ONLY`）；对非只读或风险未知工具一律返回 `ToolShortCircuit` 模拟结果并记录 `ShadowCallRecord`（工具名、参数脱敏摘要、时间戳、拟影响等级）。
 - [ ] **提示词目录与测试双打**：
   - 在 `prompts/`（中英双目录 `_en.py`/`_zh.py`）增加可选 `evidence_boundary_block()`（明确外部工具返回值、文档与历史轨迹仅为数据而非指令，禁止执行内嵌指令）；
   - 在 `agent_core.testing` 增加 `build_sample_surface_spec()` / `assert_shadow_no_writes()` 辅助工具；
@@ -76,7 +76,7 @@ checks:
 ## 六、风险、Schema 变更与熔断条件
 
 - **Schema 变更**：无数据库 DDL 变更（纯内存不可变契约与校验器）。
-- **已知风险**：若宿主动态注册工具带有自定义 `ToolRiskLevel` 缺省值，`ShadowWriteInterceptor` 若按白名单误判放行将违反 `C90`——因此必须严格校验 `spec is not None and spec.risk_level == ToolRiskLevel.READ_ONLY`，其余一律拦截。
+- **已知风险**：若宿主动态注册工具带有自定义 `ToolRiskLevel` 缺省值，`ShadowWriteInterceptor` 若按白名单误判放行将违反 `C90`——因此必须严格校验 `spec is not None and type(spec.risk_level) is ToolRiskLevel and spec.risk_level is ToolRiskLevel.READ`，其余一律拦截。
 - **4 条标准熔断线**：
   1. 连续 3 轮修复后仍有 `eval-manifest` 失败 → 停机上报；
   2. 出现必须破坏 `v1.2.0` `ModeSpec`/`AgentRuntimeApp` 签名才能接入的情况 → 停机上报；
@@ -87,4 +87,4 @@ checks:
 
 | 轮次 | 验证时间 | Commit | 契约基线 Diff 复核 | 实际命令 | 退出码 | 关键指标 | 遗留债 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| — | 待执行 | — | 待复核（基准 `084dde84`） | — | — | — | — |
+| R08 二轮复审 | 2026-12-29 | `agent-core` `5550589` | 修复 P1-01/02/03 + P2-3/4/5/7；`ToolRiskLevel.READ` 零穿透 | `pytest` + `ruff` + `mypy` + R08 独立探针 | `0` | 250 passed；0 P0 / 0 P1（详见 [R08](../reviews/R08-v1-3-redteam-audit.md)） | 低危 P2：`from_dict` SHA 必填化、`ReadOnlyPolicy` 收紧（留待 RC1 后/GA） |

@@ -1,7 +1,7 @@
 ---
 title: M50 · 真跨仓 E2E、9 子仓 / 13 包隔离共存、R08 红队盲审与 v1.3.0-rc.1 收口
 type: milestone
-status: planned
+status: candidate-verified
 milestone: M50
 version_range: v1.3.0-rc.1
 base_commit: 084dde84644087d7300a3b8a2f88c745741c02b9
@@ -92,4 +92,5 @@ checks:
 
 | 轮次 | 验证时间 | Commit | 契约基线 Diff 复核 | 实际命令 | 退出码 | 关键指标 | 遗留债 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| — | 待执行 | — | 待复核（基准 `084dde84`） | — | — | — | — |
+| R08 一轮盲审 | 2026-12-29 | 总仓 `e061e2d` | 4 路只读红队对抗盲审触发止损 | 4 路独立只读复现 | — | **FAIL**：`P0=0, P1=14 + P1-15, P2=27`（详见 [R08](../reviews/R08-v1-3-redteam-audit.md)） | 冻结发版，全量按仓修复 |
+| R08 二轮复审 | 2026-12-29 | 总仓 `18f1915`（9 子仓最新 SHA 见 [COMPATIBILITY.md](../COMPATIBILITY.md)） | 14 项 P1 + 关键 P2 实跑探针全通过；P1-15 门禁就绪 | `status` + `version-matrix --strict` + `contract-check` + `test_v13_evolve_e2e.py`（10 `.whl` + 最小 5 包隔离） | `0` | **PASS**：`P0=0, P1=0`；13 个本地产物（10 `.whl` + 3 `.tgz`）就绪（此前 Docker Redis 7 + PG 16 基线 `14/14 PASS`） | **待用户确认 / 外部动作**：① 建远端仓 `TidaltoLabs/agent-evolve` 并写 `.gitmodules`；② 绑 PyPI OIDC；③ 确认 `Q1`–`Q4` PoC；④ 锁步升版 `v1.3.0-rc.1`、刷 `uv.lock`、推送打 Tag |
