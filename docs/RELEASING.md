@@ -24,23 +24,23 @@
 | 7 | `tidaltolabs-agent-runtime-sqlalchemy` | `TidaltoLabs` | `agent-runtime` | `release.yml` | `pypi` | 已绑定 |
 | 8 | `tidaltolabs-agent-plugins` | `TidaltoLabs` | `agent-plugins` | `release.yml` | `pypi` | 已绑定 |
 | 9 | `tidaltolabs-agent-eval` | `TidaltoLabs` | `agent-plugins` | `release.yml` | `pypi` | 已绑定 |
-| 10 | `tidaltolabs-agent-evolve` | `TidaltoLabs` | `agent-evolve` | `release.yml` | `pypi`（及可选 `testpypi`） | **待用户绑定 OIDC** |
+| 10 | `tidaltolabs-agent-evolve` | `TidaltoLabs` | `agent-evolve` | `release.yml` | `pypi`（及可选 `testpypi`） | 已绑定（`v1.3.0-rc.1` 已发布） |
 
 #### 第 10 包 `tidaltolabs-agent-evolve` PyPI OIDC Trusted Publisher 配置清单
 
 待远端仓库 `TidaltoLabs/agent-evolve` 创建并首次推送 `main` 后，逐项完成以下配置（仓库内 `.github/workflows/release.yml` 与 `.github/scripts/release_check.py` 已与其余 6 个 Python 发包子仓完全统一，启用 PEP 740 `attestations: true` 与 `skip-existing: true`）：
 
-- [x] **GitHub 仓库创建**：已创建公开仓 `TidaltoLabs/agent-evolve`，已推送 `repos/agent-evolve` 的 `main` 分支（`@ f9c5b96`，已统一 `release.yml`）并登记至 `.gitmodules`。
+- [x] **GitHub 仓库创建**：已创建公开仓 `TidaltoLabs/agent-evolve`，已推送 `repos/agent-evolve` 的 `main` 分支（已统一 `release.yml`）并登记至 `.gitmodules`。
 - [x] **GitHub Environments**：已通过 GitHub API 创建 `pypi` 与 `testpypi` Environment。
-- [ ] **PyPI Trusted Publisher 绑定**（全生态 8 个发包子仓已统一使用 `release.yml`）：
+- [x] **PyPI Trusted Publisher 绑定**（全生态 8 个发包子仓已统一使用 `release.yml`，已成功发布 `tidaltolabs-agent-evolve==1.3.0rc1`）：
   - **PyPI Project Name**：`tidaltolabs-agent-evolve`
   - **Owner**：`TidaltoLabs`
   - **Repository name**：`agent-evolve`
   - **Workflow name**：`release.yml`
   - **Environment name**：`pypi`
 - [ ] **TestPyPI（可选）**：同参数绑定至 `https://test.pypi.org/manage/account/publishing/`，Environment 填 `testpypi`。
-- [ ] **Tag 与 PEP 440 校验**：`release.yml` 监听 `'v[0-9]+.[0-9]+.[0-9]+'` 与 `'v[0-9]+.[0-9]+.[0-9]+-*'`，并由 `.github/scripts/release_check.py` 校验 `pyproject.toml`、`__init__.__version__` 与 `CHANGELOG.md` 同 Tag 严格一致（如 `v1.3.0-rc.1` ↔ `1.3.0rc1`，`v1.3.0` ↔ `1.3.0`）。
-- [ ] **总仓纳入锁步**：建仓推送后，在总仓将 `repos/agent-evolve` 注册至 `.gitmodules`，并把 `scripts/repos.mjs` 中 `OPTIONAL_REPOS` 内的 `agent-evolve` 条目迁入 `REPOS`（位于 `agent-plugins` 之后、`agent-web-demo` 之前），即可正式纳入 `9 仓 / 13 包` `version-matrix.mjs --strict` 校验。
+- [x] **Tag 与 PEP 440 校验**：`release.yml` 监听 `'v[0-9]+.[0-9]+.[0-9]+'` 与 `'v[0-9]+.[0-9]+.[0-9]+-*'`，并由 `.github/scripts/release_check.py` 校验 `pyproject.toml`、`__init__.__version__` 与 `CHANGELOG.md` 同 Tag 严格一致（`v1.3.0-rc.1` ↔ `1.3.0rc1` 已验证）。
+- [x] **总仓纳入锁步**：`repos/agent-evolve` 已注册至 `.gitmodules`，且已从 `scripts/repos.mjs` 的 `OPTIONAL_REPOS` 正式迁入 `REPOS`，全面纳入 **9 仓 / 13 包** `version-matrix.mjs --strict` 校验。
 
 ### 1.2 npm Trusted Publishers（`@tidaltolabs` Scope，OIDC + Provenance）
 

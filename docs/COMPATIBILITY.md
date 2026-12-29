@@ -4,28 +4,28 @@
 
 本文档记录 `agent-kit` 各子仓库的演进基线、公开 PyPI / npm 包清单及跨仓依赖对齐状态：
 - **当前公网正式稳定基线**：**`v1.2.0` GA**（8 子仓 / 12 公开包：9 PyPI + 3 npm；协同 `markdown-kit@0.8.x`）。
-- **当前本地候选演进快照**：**`v1.3.0`**（规划升级为 **9 子仓 / 13 公开包：10 PyPI + 3 npm**，全部为本地未 `git push` / 未发布候选，详见下方「零」节）。
+- **当前公网预发布基线（RC 渠道）**：**`v1.3.0-rc.1`**（**9 子仓 / 13 公开包：10 PyPI + 3 npm**，npm `dist-tags.rc=1.3.0-rc.1`，`latest=1.2.0` 未被覆写；详见下方「零」节）。
 
 跨包接缝契约总表见 [跨包接缝契约总表](SEAMS.md)，`v1.2 -> v1.3` / `v1.1 -> v1.2` 演进与 `v1.0 -> v1.1` 历史迁移对照见 [迁移指南](MIGRATION.md)。
 
-## 零、`v1.3.0` 本地候选子仓库快照（⚠️ 本地未 push / 未发布）
+## 零、`v1.3.0-rc.1` 锁步预发布子仓库矩阵（✅ 已公网发布至 RC 渠道）
 
-> [!WARNING]
-> 下表记录的 9 个子仓库分支与 Commit 均为**本地未 push 候选状态**（除新建 `TidaltoLabs/agent-evolve` 的 `main @ f9c5b96` 已推送且未打 Tag）；线上生产消费方请继续锁定已发布的 **`v1.2.0` GA** 稳定基线。第 9 个独立子仓库 `TidaltoLabs/agent-evolve` 已创建远端仓并登记至 `.gitmodules`，待用户绑定 PyPI OIDC Trusted Publisher（workflow `release.yml`）。
+> [!NOTE]
+> 全部 9 个子仓已合入 `main`、对齐跨仓依赖（`>=1.3.0rc1,<2.0` / `^1.3.0-rc.1`）并完成 `L0 -> L1 -> L2 -> agent-evolve -> Demo` 拓扑公网预发布（8 个发包仓均推送 `v1.3.0-rc.1` Tag，第 9 独立仓 `TidaltoLabs/agent-evolve` 已建仓入 `.gitmodules` 并正式迁入 `scripts/repos.mjs`；`agent-web-demo` 仅推 `main` 不打 Tag）。**npm 3 包 `dist-tags.latest` 仍安全保留 `1.2.0` GA，`rc` 指向 `1.3.0-rc.1`。**
 
-| 子仓库 | 层级 | 运行时 | 当前本地分支 | 本地 Commit | 包清单版本（本地） | 入 `.gitmodules` | 核心候选内容 |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `agent-protocol` | L0 | Python + Node | `feat/v1.3-m44` | `c19ddb3` | `1.2.0` / `1.2.0`（待升版） | 是 | M44a：`run_started`/`done`/`DecisionTelemetry`/`TurnSnapshot`/`TurnAuditRecord` 可选 `runtimeKey`/`checkpointId`/`checkpointSha`（缺省零 diff）；R08 无 P1 |
-| `agent-llm` | L0 | Python | `feat/v1.3-m44` | `788145d` | `1.2.0`（待升版） | 是 | M44b：`EvolveBudgetGuard`/`BudgetExceededError` 与 `deterministic_shuffle_candidates`/`build_blind_judgment_spec`；R08 P2-9 已修复 |
-| `safe-sql` | L0 | Python | `feat/v1.3-m44` | `8153cdd` | `1.2.0`（待升版） | 是 | M44c：只读契约边界测试（`src/` 零改动，62 项导出完备、`mypy --strict` 全过）；R08 无 P1 |
-| `agent-core` | L1 | Python | `feat/v1.3-m45` | `5550589` | `1.2.0`（待升版） | 是 | M45：`SurfaceSpec`、`HarnessBundle`/`HarnessCheckpoint`、`apply_checkpoint_overlay`、`SurfaceValidator`、`ShadowWriteInterceptor`（`ToolRiskLevel.READ`）、`evidence_boundary_block`；R08 P1-01/02/03 + P2-3/4/5/7 已修复 |
-| `agent-runtime` | L1 | Python | `feat/v1.3-m46a` | `db7290b` | `1.2.0`（3 包，待升版） | 是 | M46a：`CheckpointStore`/`CheckpointResolver`/`EvolveRunStore`、Pin-on-Ingress、`CheckpointLeaseCache`、`CheckpointArchiver`（固定 6 项防 TarSlip）、FastAPI 管理路由（默认关闭）；R08 P1-04/05/06/07/08 + P2-1/2/3/4/5/8 已修复 |
-| `agent-web-core` | L1 | Node / TS | `feat/v1.3-m46b` | `de3995d` | `1.2.0`（2 包，待升版） | 是 | M46b：`CheckpointSeriesState`、三线收敛纯函数（保留 `null`）、溯源字段透传、5 类管理 API 客户端、收口 `O2` 拆分 `conversation-session.ts`；R08 P1-06 + P2-6/7 已修复 |
-| `agent-plugins` | L2 | Python | `feat/v1.3-m47` | `eda73ab` | `1.2.0`（2 包，待升版） | 是 | M47：`agent-eval` 五件套（`runmark`/`judge` `None!=0`/`BlindComparator`/`LeakageTripwire`/`CanonicalTrajectoryRenderer`）、`ThreeSetGate`、`demo.py` 及零依赖 `tools_manifest.py`；R08 P1-09/10/11 + P2-4/6/8 已修复 |
-| `agent-evolve` | L2 | Python | `main` | `f9c5b96` | `1.3.0rc1`（独立第 10 PyPI 包） | **已建仓（未打 Tag）** | M48：新建第 9 独立子仓（`EpochGitWorkspace`、`ExperienceLibrary`、`RestTraceSource`、`EvolveEngine`/`EvolveWorker`、`Dockerfile.evolve` 含非 root `chown`）；R08 P1-12/13/14 + 同源 P1-08 + P2-1/4/5/6/7/8 已修复；发布工作流已统一为 `release.yml` + `release_check.py` |
-| `agent-web-demo` | Demo | Node / Vue 3 | `feat/v1.3-m49-demo` | `5b3793a` | `1.2.0`（`private`，薄类型对齐） | 是 | M49：超管版本切换调试栏、纯 SVG 三线收敛图（`null` 断线 + 过拟合警示）、Diff/因果证据、Approve/Reject 裁决表单与 `.tar.gz` Blob 下载示范；R08 P2-9 已修复 |
+| 子仓库 | 层级 | 运行时 | 已发布预发布版 | Commit / Tag | 入 `.gitmodules` | 核心内容与发布验证 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `agent-protocol` | L0 | Python + Node | `1.3.0rc1` / `1.3.0-rc.1` | `907b9e4` / `v1.3.0-rc.1` | 是 | M44a：可选可空 `runtimeKey`/`checkpointId`/`checkpointSha`（缺省零 diff）；Actions `52438542848` `success` |
+| `agent-llm` | L0 | Python | `1.3.0rc1` | `5ab20c4` / `v1.3.0-rc.1` | 是 | M44b：`EvolveBudgetGuard`、盲评辅助、`R08 P2-9`；Actions `52438610993` `success` |
+| `safe-sql` | L0 | Python | `1.3.0rc1` | `5b1b26d` / `v1.3.0-rc.1` | 是 | M44c：只读契约边界测试（62 项导出、零 `sqlglot` 顶层导入）；Actions `52438561062` `success` |
+| `agent-core` | L1 | Python | `1.3.0rc1` | `f1c49a9` / `v1.3.0-rc.1` | 是 | M45：`agent_core.checkpoint`、`ShadowWriteInterceptor`、R08 加固；补齐 `--prerelease=allow` 冒烟；Actions `52439218965` `success` |
+| `agent-web-core` | L1 | Node / TS | `1.3.0-rc.1`（2 包） | `4bc046e` / `v1.3.0-rc.1` | 是 | M46b：`CheckpointSeriesState`、5 管理端点、`O2` 拆分、R08 对齐；Actions `52439013042` `success` |
+| `agent-runtime` | L1 | Python | `1.3.0rc1`（3 包） | `47b795e` / `v1.3.0-rc.1` | 是 | M46a：无表 Checkpoint 套件、Pin-on-Ingress、FastAPI 管理路由、R08 加固；Actions `52439598377` `success` |
+| `agent-plugins` | L2 | Python | `1.3.0rc1`（2 包） | `ab9946a` / `v1.3.0-rc.1` | 是 | M47：`agent-eval` 五件套 + `ThreeSetGate`、`tools_manifest`、R08 加固；Actions `52440009742` `success` |
+| `agent-evolve` | L2 | Python | `1.3.0rc1`（第 10 PyPI 包） | `315f6a4` / `v1.3.0-rc.1` | 是 | M48：第 9 独立仓、统一 `release.yml` + 首次 PyPI OIDC 发布、闭环 **P1-15**；Actions `52440412369` `success` |
+| `agent-web-demo` | Demo | Node / Vue 3 | `1.3.0-rc.1`（`private`） | `8174f7c` / 无 Tag | 是 | M49：三线收敛图、审批警示、依赖对齐 `^1.3.0-rc.1`（仅推 `main`） |
 
-> 注：总仓本地基线 Commit 为 `18f1915`（已合入 P1-15 `scripts/version-matrix.mjs` RC1 依赖下界守门与 E2E 3 条回归断言）；本地临时产物暂存于 `/tmp/agent-kit-1.3rc1-dist/`（10 个 `.whl` + 3 个 `.tgz` = 13 个公开包），已通过 [R08 双轮红队盲审](reviews/R08-v1-3-redteam-audit.md)（**`PASS · P0=0, P1=0`**）。各仓尚未合并 `main`、未打远端 Tag、未执行 `git push`。
+> 注：公网 PyPI 全 10 包 `==1.3.0rc1` 无缓存隔离共存验证通过（`tidaltolabs.__file__ is None`），`tidaltolabs-agent-evolve==1.3.0rc1` 最小隔离零加载 `sqlalchemy`/`fastapi`/`uvicorn`/`agent_runtime`/`safe_sql` 验证通过；已通过 [R08 双轮红队盲审](reviews/R08-v1-3-redteam-audit.md)（**`PASS · P0=0, P1=0`**）。
 
 ## 一、`v1.2.0` GA 锁步正式版子仓库矩阵（✅ 已公网正式发布并终验全绿）
 

@@ -88,6 +88,16 @@ export const REPOS = [
     description: "可插拔官方能力包：[report] / [excel] / [pdf] / [scheduler] / [im] / [gateway] / [safety]，同仓产出独立 tidaltolabs-agent-eval"
   },
   {
+    name: "agent-evolve",
+    path: "repos/agent-evolve",
+    layer: "L2",
+    runtime: "python",
+    verifyScript: "pytest",
+    publishable: true,
+    pyExtras: ["server", "runtime"],
+    description: "离线 Harness² 自进化引擎（Epoch 0 历史工作 Git、跨代经验库、归档打包与后台 Worker，PyPI tidaltolabs-agent-evolve）"
+  },
+  {
     name: "agent-web-demo",
     path: "repos/agent-web-demo",
     layer: "Demo",
@@ -107,18 +117,7 @@ export const REPOS = [
  *
  * @type {RepoMeta[]}
  */
-export const OPTIONAL_REPOS = [
-  {
-    name: "agent-evolve",
-    path: "repos/agent-evolve",
-    layer: "L2",
-    runtime: "python",
-    verifyScript: "pytest",
-    publishable: true,
-    pyExtras: ["server", "runtime"],
-    description: "离线 Harness² 自进化引擎（Epoch 0 历史工作 Git、跨代经验库与归档打包；待建仓入 .gitmodules 后纳入 9 仓 / 13 包锁步）"
-  }
-];
+export const OPTIONAL_REPOS = [];
 
 /**
  * 返回本地已检出初始化的可选未注册独立子仓库列表（不改动既有 8 个 submodule 行为）。

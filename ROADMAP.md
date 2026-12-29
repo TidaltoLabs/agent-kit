@@ -193,18 +193,15 @@ flowchart LR
 
 > 历史批次（`v1.1.0-rc.1` `M29`–`M33`、`v1.2.0` `M38`–`M43`）均已验收发布；发版操作顺序与 PyPI/npm OIDC 校验细则严格遵循 [协同发版手册](docs/RELEASING.md)。
 
-### `v1.3.0-rc.1` 本地候选收口状态与待办边界（2026-12-29）
+### `v1.3.0-rc.1` 锁步预发布收口状态（2026-12-29）
 
-- **已完成（本地候选态，全部未 `git push` / 未发布）**：
-  - 全部 9 个子仓代码实现与 R08 修复提交落地（最新 SHA 见 [COMPATIBILITY.md](docs/COMPATIBILITY.md)）；
-  - 全部 13 个公开包本地构建产物就绪（10 个 `.whl` + 3 个 `.tgz`，暂存于 `/tmp/agent-kit-1.3rc1-dist/`）；
-  - 真实跨仓 Evolve 闭环 E2E、最小 5 包 PEP 420 零反向泄漏检查、总仓治理脚本（含 P1-15 依赖下界自动守卫）全 `exit 0`（此前 `v1.2.0` 基线 Docker Redis 7 + PostgreSQL 16 真基础设施与 E2E `14/14 PASS` 见 [R07](docs/reviews/R07-v1-2-ga-pre-release-audit.md)）；
-  - [R08 双轮 4 路红队盲审](docs/reviews/R08-v1-3-redteam-audit.md)终局结论：**`PASS（P0 = 0, P1 = 0）`**。
-- **待用户确认 / 外部动作**：
-  1. 创建 GitHub 远端空仓 `TidaltoLabs/agent-evolve`，推送 `repos/agent-evolve` `main` 并写入总仓 `.gitmodules`（随后迁入 `scripts/repos.mjs` 的 `REPOS`）；
-  2. 用户在 PyPI 后台为 `tidaltolabs-agent-evolve` 配置 OIDC Trusted Publisher（workflow `release.yml`，`pypi` Environment）；
-  3. 确认是否执行真模型 `Q1`–`Q4` PoC 探针（需 API 预算与真实宿主脱敏快照环境）；
-  4. 启动全 9 仓锁步 `v1.3.0-rc.1` 升版（同步触发 P1-15 校验 `agent-evolve` 5 条依赖下界升至 `>=1.3.0rc1,<2.0`）、刷新各仓 `uv.lock`、推送并打 Tag 发版（发版前建议复跑 `pnpm run test:e2e:infra`）。
+- **已完成（全 9 仓 / 13 包已公网发布至 RC 渠道）**：
+  - 全部 9 个子仓已合入 `main`、通过本地全量预检与 [R08 双轮 4 路红队盲审](docs/reviews/R08-v1-3-redteam-audit.md)（**`PASS · P0=0, P1=0`**），按 `L0 -> L1 -> L2 -> agent-evolve -> Demo` 拓扑完成 **`v1.3.0-rc.1`** 发布（10 PyPI `1.3.0rc1` + 3 npm `rc: 1.3.0-rc.1`，`latest: 1.2.0` 未被覆写）；
+  - 第 9 独立仓 `TidaltoLabs/agent-evolve` 已建仓、统一 `release.yml`、绑定 PyPI OIDC、登记 `.gitmodules` 并正式迁入 `scripts/repos.mjs` 的 `REPOS`，**P1-15** 依赖下界已升至 `>=1.3.0rc1,<2.0`；
+  - 公网 PyPI 全 10 包 `==1.3.0rc1` 隔离共存与最小 `agent-evolve` 零反向泄漏冒烟通过（`tidaltolabs.__file__ is None`），`version-matrix.mjs --strict` **9 仓 / 13 包 0 漂移**；最新提交/Tag/Actions 见 [COMPATIBILITY.md](docs/COMPATIBILITY.md)。
+- **后续（切正 `v1.3.0` GA 前）**：
+  1. 按需安排真模型与真实宿主脱敏快照执行 `Q1`–`Q4` PoC 探针；
+  2. 由下游宿主基于 `v1.3.0-rc.1` 联审签字后启动 `v1.3.0` GA 切正（同步复跑 `pnpm run test:e2e:infra`）。
 
 ---
 

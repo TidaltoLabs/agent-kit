@@ -143,9 +143,9 @@ related:
 
 ---
 
-## 六、进入 `v1.3.0-rc.1` 锁步发版前待办（需用户确认 / 外部动作）
+## 六、`v1.3.0-rc.1` 锁步发版收口状态（2026-12-29）
 
-1. **创建远端空仓**：在 GitHub 创建 `TidaltoLabs/agent-evolve`，推送本地 `repos/agent-evolve` `main` 分支并写入总仓 `.gitmodules`（随后将 `scripts/repos.mjs` 的 `agent-evolve` 迁入 `REPOS`）。
-2. **绑定 PyPI OIDC Trusted Publisher**：按 [RELEASING.md §1.1](../RELEASING.md) 为 `tidaltolabs-agent-evolve` 绑定 `release.yml`（已从原 `publish.yml` 统一）与 `pypi` Environment。
-3. **确认是否执行真模型 `Q1`–`Q4` PoC 探针**：需配置 API 预算与真实宿主脱敏快照环境。
-4. **启动全 9 仓锁步 `v1.3.0-rc.1` 升版与发布**：升版时 `node scripts/version-matrix.mjs --strict` 将自动触发 **P1-15 门禁** 强制校验 `repos/agent-evolve/pyproject.toml` 的 5 条上游依赖下界升至 `>=1.3.0rc1,<2.0`；刷新各仓 `uv.lock` 后按拓扑波次推送并打 Tag。
+1. **已创建远端仓并纳入 `.gitmodules`**：`TidaltoLabs/agent-evolve` 已建仓、登记 `.gitmodules` 并正式迁入 `scripts/repos.mjs` 的 `REPOS`。
+2. **已完成 PyPI OIDC Trusted Publisher 绑定**：`tidaltolabs-agent-evolve` 已绑定统一后的 `release.yml` 与 `pypi` Environment，首次发布 `1.3.0rc1` 一次通过（Actions `52440412369`）。
+3. **已完成全 9 仓 / 13 包锁步 `v1.3.0-rc.1` 预发布并闭环 P1-15**：`agent-evolve/pyproject.toml` 的 5 条上游依赖下界已升至 `>=1.3.0rc1,<2.0`，`node scripts/version-matrix.mjs --strict` 校验全 9 仓 / 13 包 **0 漂移**；详细发版矩阵见 [COMPATIBILITY.md](../COMPATIBILITY.md)。
+4. **后续待办（切正 `v1.3.0` GA 前）**：按需执行真模型 `Q1`–`Q4` PoC 探针，并由真实宿主完成 `v1.3.0-rc.1` 联调签字后启动 GA 切正。
