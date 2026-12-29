@@ -1,6 +1,28 @@
 # TidaltoLabs Agent Kit 接入选型与迁移指南（`v1.3 -> v1.3.1` / `v1.3-rc.1 -> rc.2` / `v1.2 -> v1.3` / `v1.1 -> v1.2` / `v1.0 -> v1.1`）
 
-本指南面向 `agent-kit` 系列宿主应用提供 **`v1.3.0 -> v1.3.1` 零破坏升级说明**（已过 R10 三轮盲审待锁步发版）、**`v1.3.0-rc.1 -> v1.3.0-rc.2` 升级说明**、**`v1.2.0 -> v1.3.0` 零破坏增量接入指南**、**`v1.1 -> v1.2` 零破坏演进指引**、静态兼容性检查 CLI 用法，并完整保留 **`v1.0.0 -> v1.1.0` 历史破坏性变更迁移清单**与**全 24 个多参构造器 `Ports × Config` 新基线对照表**。
+本指南面向 `agent-kit` 系列宿主应用提供 **`v1.3.1 -> v1.3.2` 零破坏升级说明**（已过 R11 四轮盲审待锁步发版）、**`v1.3.0 -> v1.3.1` 零破坏升级说明**、**`v1.3.0-rc.1 -> v1.3.0-rc.2` 升级说明**、**`v1.2.0 -> v1.3.0` 零破坏增量接入指南**、**`v1.1 -> v1.2` 零破坏演进指引**、静态兼容性检查 CLI 用法，并完整保留 **`v1.0.0 -> v1.1.0` 历史破坏性变更迁移清单**与**全 24 个多参构造器 `Ports × Config` 新基线对照表**。
+
+---
+
+## 零-E、`v1.3.1 -> v1.3.2` 零破坏升级说明（R11 四轮盲审 PASS，待锁步发版）
+
+> [!NOTE]
+> **零破坏、零新依赖与零 DDL 声明**：`v1.3.2` 针对生产类 K8s 宿主 `v1.3.1` 实机烟测暴露的 1 项 P0 与 3 项 P1 完成修复与增强，全部新增字段、参数与常量均为**可选且默认向后兼容** `v1.3.1` GA；详细接缝见 [SEAMS.md §七](SEAMS.md)，审计证据见 [R11 报告](reviews/R11-v1-3-2-redteam-audit.md)。
+
+### 1. 直接受益与可选接入点
+
+| 改动项 | 涉及包 / 入口 | 宿主升级收益 |
+| --- | --- | --- |
+| **P0-1 `<think>` 字面量防截断 & 线性抗 DoS** | `agent-evolve`：`extract_json_object` / `strip_think_blocks(..., drop_unclosed=True)` | 宿主可移除自行包一层 `json.loads` 的兼容胶水；合法顶层/围栏 JSON 内含 `<think>` 字面量不再被腰斩，且消除 ReDoS 与 `RecursionError` 穿透 |
+| **P1-1 推理流式元数据与 `service_tier`** | `agent-evolve`：`OpenAiCompatConfig.service_tier`、`OpenAiCompatResponse.reasoning_content` / `finish_reason` / `is_length_truncated` | 可直接区分真 `empty_reply` 与 `max_tokens` 耗尽截断；支持非流式 `application/json` 容错与 `service_tier` 透传 |
+| **P1-2 离线录播遥测全链路透传** | `agent-core` `stats_dict()`、`agent-evolve` `ProbeResult.replay_stats` / `EVIDENCE.md`、`@tidaltolabs/agent-client` `EvolveReplayStats` | 无需自写日志解析即可从 `eval_summary`、`eval_report.json` 与 `EVIDENCE.md` 证明 `real_handler_calls == 0`；严格白名单结构性杜绝工具参数/返回值泄漏 |
+| **P1-3 哨兵防切碎与网络隐私键预设** | `agent-core` `TraceToReplayFixtureBuilder`、`agent-evolve` `NETWORK_PRIVACY_TRACE_KEYS`、`@tidaltolabs/agent-client` `CheckpointEvalSummary.candidate` | 截断不再切碎 `[REDACTED]` / `[DEPTH_LIMITED]` / `[CIRCULAR]`；可按需并集组合 `NETWORK_PRIVACY_TRACE_KEYS`；TS 类型补齐 `candidate` 对齐归档报告 |
+
+### 2. 需留意的安全边界收紧
+
+- `ProbeResult.replay_stats` 现执行递归不可变冻结（嵌套 `dict`/`list` 转为 `MappingProxyType`/`tuple`，深度上限 16 且拒循环引用），外部代码不应再原地修改已传入的 `replay_stats`。
+- `sanitize_replay_stats` 对 `hit_rate` 强制 `[0.0, 1.0]`（防 `10**400` 溢出）、对 `on_miss` 强制 `{"fail_closed", "shadow_stub", "passthrough"}`、对 `fixture_sha256` 强制 64 位十六进制并转小写、对其余未知键直接丢弃。
+- `EvolveEngine` 仅在目标 `run_probe` 实际接受 `replay_interceptor` 形参时才自动回填 `replay_stats`（避免对老宿主产生全 0 伪统计）。
 
 ---
 

@@ -34,6 +34,7 @@ updated: 2026-12-30
 | **`v1.2.0-rc.1 ~ rc.3` / `v1.2.0` GA** | **1.x 零破坏 DX 平台化、极限韧性加固（`R05` → `A11` / `M38`–`M43`）、双宿主联审收口与 `R07` 终局深度自审清零**：`rc.1` 修复 `R05` 1 P0 + 24 P1 并落地 7 大新能力；`rc.2` 收口双宿主联审 3 P1 + 6 P2；`rc.3` 完成 [R07 终局深度自审](docs/reviews/R07-v1-2-ga-pre-release-audit.md) 全部 **1 P0 + 13 P1 + 2 二轮增补 P1 + 精选高价值 P2** 与 `AgentContext.step` 跨包契约修复，三轮双路红队复审 **`PASS（0 P0 / 0 P1）`**，真 Redis 7 + 真 PG 16 `16/16` 与真跨仓 E2E `12/12 + 14/14` 全绿；两大真实业务宿主联合签字 **`Go for v1.2.0 GA`** 后零业务逻辑差异锁步切正 | PyPI `1.2.0`（全 9 包 OIDC 稳定版，PEP 420 共存 OK）<br>npm `latest` `1.2.0`（全 3 包，`rc` 历史 `1.2.0-rc.3`）<br>`agent-web-demo` `1.2.0`（仅 `main`，CI 通过）<br>总仓 Tag `v1.2.0` | ✅ 已正式发布 GA |
 | **`v1.3.0-rc.1 ~ rc.2` / `v1.3.0` GA** | **可存储 Checkpoint、无表演进微内核与 Harness² 离线自进化体系（`A12` / `D47`–`D52` / `M44`–`M50`）**：新增第 9 独立子仓 `TidaltoLabs/agent-evolve`（第 10 个 PyPI 包，分类器升级为 `Production/Stable`）；经 [R08](docs/reviews/R08-v1-3-redteam-audit.md) 与 [R09](docs/reviews/R09-v1-3-rc2-redteam-audit.md) 双轮红队盲审 **`PASS（0 P0 / 0 P1）`**、两大真实宿主（数据中台与寰汐）联合签字 **`Go`**，并合入 10 项 GA 前零破坏细节修瑕（`*Page` 分页头、`JSONResponse` 保留头、全声明式 `surfaceDiff`、服务端提取 `reviewed_by_name`、`upload_mode="multipart"` + HMAC、`deny_predicate` 空串拦截、`risk_ceiling`/`role_extractor` 等）后锁步切正发布 | PyPI `1.3.0`（全 10 包 OIDC 稳定版，PEP 420 共存 OK）<br>npm `latest` `1.3.0`（全 3 包，`rc` 历史 `1.3.0-rc.2`）<br>`agent-web-demo` `1.3.0`（仅 `main`，CI 通过）<br>总仓 Tag `v1.3.0` | ✅ 已正式发布 GA |
 | **`v1.3.1`** | **6 项生产调优与 R10 三轮盲审加固（零破坏、零 DDL）**：预算只读预检/`charge_id` 防双计与 4 Token 细项透传、`eval_summary` 同构与裁决敏感词清洗、`proposal_concurrency`/共享诊断/OpenAI 兼容推理客户端、`TracePoolStore`/互斥切分/回填保护、`ExperienceLibrary` 防自锁自愈与敏感键库、`TraceToReplayFixtureBuilder` 递归脱敏与硬上限截断、TS 评测/Token 细项类型与 `reasoningTokens` 零 DDL 回落 | PyPI `1.3.1`（全 10 包 OIDC 稳定版，PEP 420 共存 OK）<br>npm `latest` `1.3.1`（全 3 包，`rc` 历史 `1.3.0-rc.2`）<br>`agent-web-demo` `1.3.1`（仅 `main`，CI 通过）<br>总仓 Tag `v1.3.1` | ✅ 已正式发布 GA |
+| **`v1.3.2`** | **实机反馈 1 P0 + 3 P1 修复增强与 R11 四轮盲审加固（零破坏、零新依赖、零 DDL）**：`<think>` 字面量防截断与抗 DoS/防 `RecursionError` 线性 JSON 解析、`OpenAiCompatEvolveClient` `reasoning_content`/`finish_reason`/`service_tier`/JSON 回退、`replay_stats` 递归冻结与白名单/`EVIDENCE.md` 全链路透传、`[REDACTED]` 防切碎截断、`NETWORK_PRIVACY_TRACE_KEYS`、TS `EvolveReplayStats`/`candidate` 与 Demo `fake-timer` 抖动修复 | 待锁步发布（`1.3.2` 全 9 仓 / 13 公开包，4 改动仓位于 `feat/v1.3.2`） | 🧪 已通过 [R11 四轮盲审](docs/reviews/R11-v1-3-2-redteam-audit.md) **`PASS (0/0/1)`**，进入锁步发版阶段 |
 
 > 覆盖率门禁与代码规范以总仓及各子仓 [AGENTS.md](AGENTS.md) 为唯一权威标准，本路线图不重复定义数字阈值。
 
@@ -193,6 +194,19 @@ flowchart LR
 ```
 
 > 历史批次（`v1.1.0-rc.1` `M29`–`M33`、`v1.2.0` `M38`–`M43`）均已验收发布；发版操作顺序与 PyPI/npm OIDC 校验细则严格遵循 [协同发版手册](docs/RELEASING.md)。
+
+### `v1.3.2` 生产反馈修复增强与 R11 四轮盲审收口状态（2026-12-30）
+
+- **已验收（进入锁步发版阶段，待波次收口后切换为已发布）**：
+  - 1 项 P0 + 3 项 P1 + 1 项 Demo CI 抖动修复已在 4 个改动仓 `feat/v1.3.2` 分支落地并经 [R11 四轮独立只读红队盲审](docs/reviews/R11-v1-3-2-redteam-audit.md) 取得 **`PASS (P0 = 0, P1 = 0, P2 = 1)`**（Round 1–3 共 14 项 P1/P2 全部闭合，仅 1 项存量非阻塞 CPython `linecol()` 备注 `P2-R4-1`）：
+    - `agent-core`：`3c6fcc4`（基于 `v1.3.1` `9376b52`）
+    - `agent-web-core`：`6ff5780`（基于 `v1.3.1` `babf32f`）
+    - `agent-web-demo`：`8c883ee`（基于 `v1.3.1` `f087e2c`）
+    - `agent-evolve`：`c4da26f`（含 `99e4e25` → `e2fac0e` → `5386d54` → `c4da26f`，基于 `v1.3.1` `344c3b2`）
+  - 总仓 `scripts/e2e/test_v132_e2e.py`（`2975f10`）4 场景零 Mock 闭环 E2E、`test_v131_e2e.py` 6 场景回归、`contract-check.mjs`（73/73）与全部静态红线（`agent-core` `__all__ == 80`、`engine.py` 797 LOC、`agent-evolve` 无 `uv.lock` 且最小隔离零泄漏）均全绿通过。
+- **保留至 `v1.4.0` 路线规划 / 后续非阻塞优化**：
+  - P2 去 PVC 存储端口化：抽象 `ExperienceLibrary` / `FileTraceCursorStore` / `TracePoolStore` 远端对象存储或 DB 端口（不阻塞 `v1.3.2` 发版）。
+  - 可选后续小修：`proposal_helpers.py` 多独立坏块 `raw_decode` → `scan_once`（`P2-R4-1`）；`EvolveEngine` 跨维度共享 `ToolReplayFixture` 克隆选项。
 
 ### `v1.3.1` 生产调优与 R10 盲审收口状态（2026-12-30）
 

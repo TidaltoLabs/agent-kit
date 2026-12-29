@@ -291,3 +291,28 @@ flowchart LR
 ### 6.7 前端强类型与零 DDL `reasoningTokens` 回落（`agent-web-core`）
 - **`@tidaltolabs/agent-client`**（`checkpoint-types.ts`）：新增导出 `EvalSampleNote`、`EvalSetSummaryView`、`EvolveOutcomeSummary`、`EvolveTokenBreakdown`；在 `CheckpointEvalSummary` 显式补齐 `tool_error_rate`、`avg_steps`、`tokensUsed`/`tokens_used`、`costUsd`/`cost_usd`、`gateVerdict`/`gate_verdict` 及可选 `baseline`/`bestCandidate`/`best_candidate`/`outcomes`/`tokenBreakdown`。
 - **`@tidaltolabs/agent-state`**（`checkpoint-series.ts`）：`normalizeCheckpointConvergencePoint` 支持零 DDL `reasoningTokens` 回落读取——顶层 `reasoningTokens`/`reasoning_tokens` 优先（`0` 与非法值不穿透回落）；仅在顶层缺失或为 `null`/`undefined` 时，按 `acceptSnakeCase` 兼容回落读取 `evalSummary.token_breakdown.reasoning_tokens`（含 `eval_summary`/`tokenBreakdown`/`reasoningTokens` 变体），继续执行非负整数严格校验。
+
+---
+
+## 七、`v1.3.2` 生产反馈修复与 R11 复审加固接缝（`feat/v1.3.2`，待锁步发版）
+
+> [!NOTE]
+> 以下改动已在 4 个改动子仓本地分支 `feat/v1.3.2` 落地并通过 [R11 四轮独立红队盲审](reviews/R11-v1-3-2-redteam-audit.md)（**`PASS · P0=0, P1=0, P2=1`**，仅 1 项存量非阻塞 CPython `linecol()` 备注）；全部新增字段/参数均为可选默认兼容且**零新依赖、零 DDL 变更**。
+
+### 7.1 抗 `<think>` 截断与线性抗 DoS JSON 提取（`agent-evolve`）
+- **`strip_think_blocks(text, *, drop_unclosed=True)`**（`proposal_helpers.py`）：采用无回溯 `_THINK_START_RE` + 线性 `_find_think_tag`（跳过属性引号内 `>` 与 `</think>`，支持 `<think/>` 零宽透传、排除 `<think-box>` 误匹配）；`drop_unclosed=False` 时仅剥离成对闭合 `<think>...</think>`。
+- **`extract_json_object(text)`**：原始整体 JSON 快路径 + 感知 `<think>` 嵌套/未闭合、CommonMark 非 JSON 围栏跳过（含反引号长度配对与 info string 反引号拦截）及 JSON 字符串转义的统一线性扫描器；以单遍 `_build_brace_match_map` 与 `poison_positions` + `bisect_right` 消除未闭合 `{` 与嵌套非法对象 `raw_decode` 的 `O(n²)` 退化；全部 `json.loads`/`raw_decode` 调用捕获 `RecursionError` 并转为受控 `ValueError`。
+
+### 7.2 推理流式元数据与 `service_tier`（`agent-evolve`）
+- **`OpenAiCompatConfig.service_tier: str | None = None`**（`llm_helpers.py`）：非空时校验并 `.strip()` 注入请求体，缺省不发送。
+- **`OpenAiCompatResponse`**：新增 `reasoning_content: str = ""`、`finish_reason: str | None = None` 及只读属性 `is_length_truncated -> bool`（`finish_reason == "length"`）；`_handle_sse_line` 使用 `_extract_delta_text` 同步聚合 `str`/`list` 片段且不被尾部空 `choices`/`finish_reason=null` 覆写；`_stream_once` 补齐 `Content-Type: application/json` 非流式容错路径（同样严守 `max_response_bytes` 分块字节上限）。
+
+### 7.3 离线录播遥测全链路透传与白名单防泄漏（`agent-core` ↔ `agent-evolve` ↔ `agent-web-core`）
+- **`ToolRecordReplayInterceptor.stats_dict()`**（`agent_core.checkpoint.replay`）：返回只读副本字典 `{ "hits", "misses", "missed_tools" }`（严守 `agent-core` 顶层 `__all__ == 80`）。
+- **`ProbeResult.replay_stats`**（`agent_evolve.target`）：新增可选字段并在 `__post_init__` 执行递归不可变冻结（嵌套 `Mapping` → `MappingProxyType`、`list`/`tuple` → `tuple`，深度上限 16 与循环引用拦截）。
+- **门控回填与白名单清洗**（`engine.py` / `_summary_helpers.py`）：仅当 `replay_passed` 为真（目标 `run_probe` 接受 `replay_interceptor` 形参）且宿主未自填 `probe.replay_stats` 时回填 `stats_dict()` + `fixture_entries`；`sanitize_replay_stats` 执行严格键白名单（拒绝 `bool` 当数值、`hit_rate ∈ [0.0, 1.0]` 防 `OverflowError`、`on_miss ∈ {"fail_closed", "shadow_stub", "passthrough"}`、`fixture_sha256` 严格 64 位 hex 转小写、工具列表边过滤边限 50 条、占位符截断不劈断、Markdown 清洗 `\r`/`\n`/反引号，一切未知敏感键直接丢弃）；缺省无 `replay_stats` 时不写入该键保持 `v1.3.1` 零 diff；有则写入 `eval_summary`/`eval_report.json` 并在 `EVIDENCE.md` 追加 `## 离线录播回放统计` 小节。
+- **`@tidaltolabs/agent-client`**（`checkpoint-types.ts` / `index.ts`）：根导出 `EvolveReplayStats`（双命名风格全可选），在 `EvolveOutcomeSummary` 与 `CheckpointEvalSummary` 补齐 `replayStats`/`replay_stats`，并在 `CheckpointEvalSummary` 补齐 `candidate` 字段对齐 `eval_report.json`。
+
+### 7.4 哨兵防切碎截断与网络隐私键预设（`agent-core` / `agent-evolve`）
+- **`TraceToReplayFixtureBuilder._truncate_output`**（`agent_core.checkpoint.replay_builder`）：新增 `_rollback_cut_for_markers`，在截断位置落入 `self._redaction_placeholder`、`[DEPTH_LIMITED]` 或 `[CIRCULAR]` 内部时回退至最早哨兵起始位置，确保永不切碎哨兵且严格满足 `len(out) <= max_output_chars`。
+- **`NETWORK_PRIVACY_TRACE_KEYS`**（`agent_evolve.trace_source` / `__init__.py`）：新增导出 `("ip", "client_ip", "remote_addr", "x_forwarded_for", "user_agent")`，不修改既有 `DEFAULT_SENSITIVE_TRACE_KEYS` 与 `SQL_BI_FORBIDDEN_TRACE_KEYS`。
