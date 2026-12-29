@@ -38,14 +38,14 @@ import sys
 import tempfile
 import threading
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
 import httpx
 import uvicorn
 from fastapi import Depends, FastAPI, HTTPException, Request
-from sqlalchemy import JSON, Column, DateTime, Integer, MetaData, String, Table, Text, event
+from sqlalchemy import JSON, Column, DateTime, Integer, MetaData, String, Table, Text, event, select
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from tidaltolabs.agent_core import (
     AgentContext,
@@ -74,6 +74,7 @@ from tidaltolabs.agent_evolve import (
 from tidaltolabs.agent_evolve.worker import EvolveStageEvent
 from tidaltolabs.agent_protocol import AsyncTaskRecord
 from tidaltolabs.agent_runtime import (
+    CheckpointArchiveError,
     CheckpointArchiver,
     CheckpointIntegrityError,
     CheckpointNotFoundError,
@@ -327,6 +328,7 @@ async def _test_http_closed_loop(work_dir: Path) -> dict[str, Any]:
             admin_auth_dependency=Depends(_build_admin_auth_dependency()),
             default_runtime_key=_RUNTIME_ALPHA,
             archive_storage=archive_storage,
+            leak_markers=("expected_answer", "sk-secret"),
             # 刻意不注入 trigger_evolve_run 回调，用于校验 501
         )
     )
@@ -417,8 +419,9 @@ async def _test_http_closed_loop(work_dir: Path) -> dict[str, Any]:
             assert run_row["toolErrorRate"] == 0.02
             assert run_row["avgSteps"] == 3.5
             assert run_row["promptChars"] == 1280
-            # 如实记录服务端 Schema 对 overfit_suspected 的保留情况
-            overfit_persisted = "overfitSuspected" in run_row or "overfit_suspected" in run_row
+            # R09 P1-03：overfit_suspected 必须在 agent_evolve_run / GET /evolve/runs 中完整落库回读
+            assert run_row.get("overfitSuspected") is False, run_row
+            overfit_persisted = True
 
             publisher = RestCheckpointPublisher(cp_cfg, client=client)
 
@@ -707,9 +710,375 @@ async def _test_http_closed_loop(work_dir: Path) -> dict[str, Any]:
             )
             assert r_trigger_501.status_code == 501, r_trigger_501.text
 
+            # --- R09 P1 回归专项断言（使用独立 tenant_scope="tenant_r09" 避免干扰既有分页计数）---
+            r09_scope = "tenant_r09"
+
+            async def _worker_post_json(path: str, payload: dict[str, Any]) -> httpx.Response:
+                raw_body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+                hdrs = cp_cfg.build_headers(method="POST", path_with_query=path, body=raw_body)
+                hdrs["Content-Type"] = "application/json"
+                return await client.post(path, content=raw_body, headers=hdrs)
+
+            # R09-1：overfit_suspected 与 eval_summary（含 gate_verdict.passed 与顶层 gatePassed）拒收/过拟合态完整落库与回读
+            overfit_eval_summary = {
+                "gate_verdict": {"passed": False, "reason": "overfit_detected"},
+                "gatePassed": False,
+                "diagScore": 0.96,
+                "holdoutScore": 0.52,
+            }
+            r_overfit_evt = await _worker_post_json(
+                "/internal/evolve/runs",
+                {
+                    "evolveRunId": "run-r09-overfit",
+                    "runtimeKey": _RUNTIME_ALPHA,
+                    "tenantScope": r09_scope,
+                    "appVersion": "1.3.0",
+                    "stage": "rejected",
+                    "diagScore": 0.96,
+                    "holdoutScore": 0.52,
+                    "overfitSuspected": True,
+                    "evalSummary": overfit_eval_summary,
+                },
+            )
+            assert r_overfit_evt.status_code == 200, r_overfit_evt.text
+
+            r_overfit_list = await client.get(
+                "/evolve/runs",
+                params={"runtimeKey": _RUNTIME_ALPHA, "tenantScope": r09_scope},
+                headers=admin_headers,
+            )
+            assert r_overfit_list.status_code == 200, r_overfit_list.text
+            overfit_rows = [row for row in r_overfit_list.json() if row["evolveRunId"] == "run-r09-overfit"]
+            assert len(overfit_rows) == 1, r_overfit_list.text
+            assert overfit_rows[0]["overfitSuspected"] is True
+            assert overfit_rows[0]["evalSummary"]["gate_verdict"]["passed"] is False
+            assert overfit_rows[0]["evalSummary"]["gatePassed"] is False
+
+            # 直接核验 SQLite 表 agent_evolve_run 物理落库
+            async with engine.connect() as conn:
+                tbl_run = bundle.evolve_run
+                db_row = (
+                    await conn.execute(select(tbl_run).where(tbl_run.c.evolve_run_id == "run-r09-overfit"))
+                ).mappings().one()
+                assert db_row["overfit_suspected"] is True
+                assert db_row["eval_summary_json"]["gate_verdict"]["passed"] is False
+                assert db_row["eval_summary_json"]["gatePassed"] is False
+
+            # R09-2：timestamp（兼容 event_timestamp）正确锚定为 started_at
+            ts_anchor_a = "2024-06-15T08:30:00+00:00"
+            r_ts_a = await _worker_post_json(
+                "/internal/evolve/runs",
+                {
+                    "evolveRunId": "run-r09-ts-legacy",
+                    "runtimeKey": _RUNTIME_ALPHA,
+                    "tenantScope": r09_scope,
+                    "appVersion": "1.3.0",
+                    "stage": "collecting",
+                    "timestamp": ts_anchor_a,
+                },
+            )
+            assert r_ts_a.status_code == 200, r_ts_a.text
+            assert datetime.fromisoformat(r_ts_a.json()["startedAt"].replace("Z", "+00:00")) == datetime(
+                2024, 6, 15, 8, 30, 0, tzinfo=timezone.utc
+            )
+
+            ts_anchor_b = "2024-07-01T12:00:00+00:00"
+            r_ts_b = await _worker_post_json(
+                "/internal/evolve/runs",
+                {
+                    "evolveRunId": "run-r09-ts-event",
+                    "runtimeKey": _RUNTIME_ALPHA,
+                    "tenantScope": r09_scope,
+                    "appVersion": "1.3.0",
+                    "stage": "collecting",
+                    "event_timestamp": ts_anchor_b,
+                },
+            )
+            assert r_ts_b.status_code == 200, r_ts_b.text
+            assert datetime.fromisoformat(r_ts_b.json()["startedAt"].replace("Z", "+00:00")) == datetime(
+                2024, 7, 1, 12, 0, 0, tzinfo=timezone.utc
+            )
+
+            # R09-3：PUT /routing 拒绝激活 rejected 与 draft 状态 checkpoint（HTTP 409）
+            draft_bundle = {"system_prompts": {"main": "草稿提示词"}}
+            r_reg_draft = await _worker_post_json(
+                "/internal/evolve/checkpoints",
+                {
+                    "runtimeKey": _RUNTIME_ALPHA,
+                    "checkpointId": "cp-r09-draft",
+                    "tenantScope": r09_scope,
+                    "appVersion": "1.3.0",
+                    "bundle": draft_bundle,
+                    "contentSha256": compute_bundle_sha256(draft_bundle),
+                    "status": "draft",
+                },
+            )
+            assert r_reg_draft.status_code in (200, 201), r_reg_draft.text
+
+            r_route_rejected = await client.put(
+                "/routing",
+                json={
+                    "runtimeKey": _RUNTIME_ALPHA,
+                    "tenantScope": _TENANT_SCOPE,
+                    "activeCheckpointId": "cp-cand-001",
+                },
+                headers=admin_headers,
+            )
+            assert r_route_rejected.status_code == 409, r_route_rejected.text
+            assert "CHECKPOINT_NOT_ROUTABLE" in r_route_rejected.text
+
+            r_route_draft = await client.put(
+                "/routing",
+                json={
+                    "runtimeKey": _RUNTIME_ALPHA,
+                    "tenantScope": r09_scope,
+                    "activeCheckpointId": "cp-r09-draft",
+                },
+                headers=admin_headers,
+            )
+            assert r_route_draft.status_code == 409, r_route_draft.text
+            assert "CHECKPOINT_NOT_ROUTABLE" in r_route_draft.text
+
+            # 正向对照：已 approved 的 cp-gate-fail 可正常激活
+            r_route_approved = await client.put(
+                "/routing",
+                json={
+                    "runtimeKey": _RUNTIME_ALPHA,
+                    "tenantScope": _TENANT_SCOPE,
+                    "activeCheckpointId": "cp-gate-fail",
+                },
+                headers=admin_headers,
+            )
+            assert r_route_approved.status_code == 200, r_route_approved.text
+
+            # R09-4：纯嵌套 eval_summary={"gate_verdict": {"passed": False}} 直接 approve 返 409
+            nested_bundle = {"system_prompts": {"main": "嵌套门禁失败候选"}}
+            r_reg_nested = await _worker_post_json(
+                "/internal/evolve/checkpoints",
+                {
+                    "runtimeKey": _RUNTIME_ALPHA,
+                    "checkpointId": "cp-r09-nested-fail",
+                    "tenantScope": r09_scope,
+                    "appVersion": "1.3.0",
+                    "bundle": nested_bundle,
+                    "contentSha256": compute_bundle_sha256(nested_bundle),
+                    "evalSummary": {"gate_verdict": {"passed": False}},
+                    "status": "eval_passed",
+                },
+            )
+            assert r_reg_nested.status_code in (200, 201), r_reg_nested.text
+            r_nested_approve = await client.post(
+                "/checkpoints/cp-r09-nested-fail/review",
+                json={
+                    "runtimeKey": _RUNTIME_ALPHA,
+                    "tenantScope": r09_scope,
+                    "decision": "approve",
+                },
+                headers=admin_headers,
+            )
+            assert r_nested_approve.status_code == 409, r_nested_approve.text
+            assert "CHECKPOINT_GATE_FAILED" in r_nested_approve.text
+
+            # R09-5：EVIDENCE.md 与大小写变体 EXPECTED_ANSWER / SK-SECRET 在 /inspection 预览中被拦截
+            leak_src_dir = work_dir / "src_cp_r09_leak"
+            (leak_src_dir / "surface").mkdir(parents=True, exist_ok=True)
+            (leak_src_dir / "patches").mkdir(parents=True, exist_ok=True)
+            (leak_src_dir / "manifest.json").write_text(
+                json.dumps({"runtimeKey": _RUNTIME_ALPHA, "checkpointId": "cp-r09-leak"}),
+                encoding="utf-8",
+            )
+            (leak_src_dir / "eval_report.json").write_text(
+                json.dumps({"gatePassed": True}),
+                encoding="utf-8",
+            )
+            (leak_src_dir / "surface" / "system_prompt.md").write_text("正常提示词内容", encoding="utf-8")
+            (leak_src_dir / "EVIDENCE.md").write_text(
+                "# 证据\n发现泄漏标记 EXPECTED_ANSWER 与 SK-SECRET-12345。\n",
+                encoding="utf-8",
+            )
+            leak_archive = work_dir / "cp-r09-leak.tar.gz"
+            leak_pack = CheckpointArchiver().pack(leak_src_dir, leak_archive)
+            try:
+                CheckpointArchiver(verdict_markers=("expected_answer", "sk-secret")).verify(leak_archive)
+                raise AssertionError("预期 CheckpointArchiver.verify 拦截含大写泄密词的 EVIDENCE.md")
+            except CheckpointArchiveError:
+                pass
+
+            leak_bundle = {"system_prompts": {"main": "含泄密证据的归档"}}
+            await publisher.register_checkpoint(
+                runtime_key=_RUNTIME_ALPHA,
+                checkpoint_id="cp-r09-leak",
+                bundle=leak_bundle,
+                tenant_scope=r09_scope,
+                app_version="1.3.0",
+                app_base_commit="leak130",
+                min_code_version="1.3.0",
+                archive_path=leak_archive,
+                archive_sha256=leak_pack.sha256,
+                status="eval_passed",
+            )
+            r_insp_leak = await client.get(
+                "/checkpoints/cp-r09-leak/inspection",
+                params={
+                    "runtimeKey": _RUNTIME_ALPHA,
+                    "tenantScope": r09_scope,
+                    "sections": "evidence",
+                },
+                headers=admin_headers,
+            )
+            assert r_insp_leak.status_code == 400, r_insp_leak.text
+
+            # 无归档回落分支在 eval_summary 含大写泄密词时亦被拦截
+            fallback_leak_bundle = {"system_prompts": {"main": "无归档回落泄密"}}
+            r_reg_fb_leak = await _worker_post_json(
+                "/internal/evolve/checkpoints",
+                {
+                    "runtimeKey": _RUNTIME_ALPHA,
+                    "checkpointId": "cp-r09-fb-leak",
+                    "tenantScope": r09_scope,
+                    "appVersion": "1.3.0",
+                    "bundle": fallback_leak_bundle,
+                    "contentSha256": compute_bundle_sha256(fallback_leak_bundle),
+                    "evalSummary": {"note": "leak SK-SECRET in eval summary"},
+                    "status": "eval_passed",
+                },
+            )
+            assert r_reg_fb_leak.status_code in (200, 201), r_reg_fb_leak.text
+            r_insp_fb_leak = await client.get(
+                "/checkpoints/cp-r09-fb-leak/inspection",
+                params={
+                    "runtimeKey": _RUNTIME_ALPHA,
+                    "tenantScope": r09_scope,
+                    "sections": "eval_report",
+                },
+                headers=admin_headers,
+            )
+            assert r_insp_fb_leak.status_code == 400, r_insp_fb_leak.text
+
+            # R09-6：list_reviews 在存在 205 条较新 draft 时不截断旧的 rejected 记录
+            bulk_scope = "tenant_r09_bulk"
+            old_ts = datetime.now(timezone.utc) - timedelta(days=5)
+            old_rej_bundle = {"system_prompts": {"main": "旧的已驳回记录"}}
+            await ckpt_store.put(
+                CheckpointRecord(
+                    runtime_key=_RUNTIME_ALPHA,
+                    tenant_scope=bulk_scope,
+                    checkpoint_id="cp-r09-old-rejected",
+                    app_version="1.3.0",
+                    app_base_commit="bulk000",
+                    min_code_version="1.3.0",
+                    content_sha256=compute_bundle_sha256(old_rej_bundle),
+                    status="rejected",
+                    origin="harness2_evolve",
+                    bundle=old_rej_bundle,
+                    review_note="历史驳回原因不应被截断",
+                    reviewed_by="admin-001",
+                    reviewed_at=old_ts,
+                    created_at=old_ts,
+                )
+            )
+            base_draft_ts = datetime.now(timezone.utc) - timedelta(minutes=300)
+            for idx in range(205):
+                d_bundle = {"system_prompts": {"main": f"bulk draft {idx}"}}
+                d_ts = base_draft_ts + timedelta(seconds=idx)
+                await ckpt_store.put(
+                    CheckpointRecord(
+                        runtime_key=_RUNTIME_ALPHA,
+                        tenant_scope=bulk_scope,
+                        checkpoint_id=f"cp-bulk-draft-{idx:03d}",
+                        app_version="1.3.0",
+                        app_base_commit="bulk001",
+                        min_code_version="1.3.0",
+                        content_sha256=compute_bundle_sha256(d_bundle),
+                        status="draft",
+                        origin="harness2_evolve",
+                        bundle=d_bundle,
+                        created_at=d_ts,
+                    )
+                )
+            rev_path = f"/internal/evolve/reviews?runtimeKey={_RUNTIME_ALPHA}&tenantScope={bulk_scope}&limit=50"
+            rev_hdrs = cp_cfg.build_headers(method="GET", path_with_query=rev_path)
+            r_bulk_reviews = await client.get(rev_path, headers=rev_hdrs)
+            assert r_bulk_reviews.status_code == 200, r_bulk_reviews.text
+            bulk_ids = [item["checkpointId"] for item in r_bulk_reviews.json()]
+            assert bulk_ids == ["cp-r09-old-rejected"], bulk_ids
+
+            # R09-7：终态 promoted 不被迟到或跨租户/跨运行时 failed 覆写（跨归属返 409）
+            r_prom = await _worker_post_json(
+                "/internal/evolve/runs",
+                {
+                    "evolveRunId": "run-r09-terminal",
+                    "runtimeKey": _RUNTIME_ALPHA,
+                    "tenantScope": r09_scope,
+                    "appVersion": "1.3.0",
+                    "stage": "promoted",
+                },
+            )
+            assert r_prom.status_code == 200, r_prom.text
+            assert r_prom.json()["stage"] == "promoted"
+
+            # 同归属迟到 failed -> 幂等保留 promoted
+            r_late_fail = await _worker_post_json(
+                "/internal/evolve/runs",
+                {
+                    "evolveRunId": "run-r09-terminal",
+                    "runtimeKey": _RUNTIME_ALPHA,
+                    "tenantScope": r09_scope,
+                    "appVersion": "1.3.0",
+                    "stage": "failed",
+                    "errorMessage": "late failure",
+                },
+            )
+            assert r_late_fail.status_code == 200, r_late_fail.text
+            assert r_late_fail.json()["stage"] == "promoted"
+            assert r_late_fail.json().get("errorMessage") is None
+
+            # 跨租户 failed -> 409
+            r_cross_tenant = await _worker_post_json(
+                "/internal/evolve/runs",
+                {
+                    "evolveRunId": "run-r09-terminal",
+                    "runtimeKey": _RUNTIME_ALPHA,
+                    "tenantScope": "tenant_other",
+                    "appVersion": "1.3.0",
+                    "stage": "failed",
+                    "errorMessage": "cross tenant hijack",
+                },
+            )
+            assert r_cross_tenant.status_code == 409, r_cross_tenant.text
+
+            # 跨运行时 failed -> 409
+            r_cross_rt = await _worker_post_json(
+                "/internal/evolve/runs",
+                {
+                    "evolveRunId": "run-r09-terminal",
+                    "runtimeKey": _RUNTIME_BETA,
+                    "tenantScope": r09_scope,
+                    "appVersion": "1.3.0",
+                    "stage": "failed",
+                    "errorMessage": "cross runtime hijack",
+                },
+            )
+            assert r_cross_rt.status_code == 409, r_cross_rt.text
+
+            # 最终回读仍为原归属 promoted
+            r_term_check = await client.get(
+                "/evolve/runs",
+                params={"runtimeKey": _RUNTIME_ALPHA, "tenantScope": r09_scope},
+                headers=admin_headers,
+            )
+            assert r_term_check.status_code == 200, r_term_check.text
+            term_rows = [row for row in r_term_check.json() if row["evolveRunId"] == "run-r09-terminal"]
+            assert len(term_rows) == 1
+            assert term_rows[0]["stage"] == "promoted"
+            assert term_rows[0]["runtimeKey"] == _RUNTIME_ALPHA
+            assert term_rows[0]["tenantScope"] == r09_scope
+            assert term_rows[0].get("errorMessage") is None
+
             return {
                 "status": "ok",
                 "overfit_suspected_persisted_in_run_record": overfit_persisted,
+                "r09_regressions_passed": 7,
                 "archive_sha256": archive_sha,
                 "sync1_applied": sync1.applied_count,
                 "sync2_applied": sync2.applied_count,
