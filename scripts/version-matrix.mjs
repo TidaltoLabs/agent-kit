@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { detectOptionalRepos, getRepoDir, isRepoInitialized, parseRepoFilter, printTable, REPOS } from "./repos.mjs";
+import { detectOptionalRepos, getRepoDir, isRepoInitialized, parseRepoFilter, printTable, REPOS, ROOT_DIR } from "./repos.mjs";
 
 const args = process.argv.slice(2);
 
@@ -357,6 +357,146 @@ for (const { repo, pyPkg } of pyManifests) {
 
 const hasDrift = crossRepoDeps.some((d) => d.status !== "对齐" && d.status !== "跨生态(markdown-kit)");
 
+// P1-15：RC1 锁步依赖下界校验门禁（当全部发包 Python 子仓均进入 >=1.3.0rc1 时，强制卡住 agent-evolve 的 5 个上游依赖下界）
+const EVOLVE_RC1_THRESHOLD = "1.3.0rc1";
+const EVOLVE_LOCKSTEP_TARGET_DEPS = [
+  "tidaltolabs-agent-protocol",
+  "tidaltolabs-agent-llm",
+  "tidaltolabs-agent-core",
+  "tidaltolabs-agent-eval",
+  "tidaltolabs-agent-runtime"
+];
+
+/**
+ * 从 PEP 440 依赖约束字符串中提取显式版本下界（支持 `>=`、`~=`、`==`）。
+ *
+ * @param {string} spec - 依赖版本范围字符串（如 `>=1.2.0,<2.0`）
+ * @returns {string | null} 命中的下界版本号字符串，无有效下界时返回 null
+ */
+function extractPyLowerBound(spec) {
+  const cleanSpec = String(spec).trim();
+  if (!cleanSpec || cleanSpec === "*") return null;
+  const clauses = cleanSpec.split(",").map((s) => s.trim()).filter(Boolean);
+  for (const clause of clauses) {
+    const opMatch = /^(>=|~=|==)\s*(.+)$/.exec(clause);
+    if (opMatch) {
+      return opMatch[2].trim();
+    }
+  }
+  return null;
+}
+
+/**
+ * 校验 P1-15 门禁：当仓内全部发包 Python 子仓版本均进入 `>=1.3.0rc1` 时，
+ * 自动强制检查 `repos/agent-evolve/pyproject.toml` 中 5 个 `tidaltolabs-agent-*`
+ * 依赖下界是否同步抬升至不低于目标版本（至少 `1.3.0rc1`）。
+ */
+function evaluateEvolveLowerBoundGate() {
+  const evolvePyprojectPath = path.join(ROOT_DIR, "repos/agent-evolve/pyproject.toml");
+  if (hasExplicitFilter || publishedPythonPackages.length === 0 || !existsSync(evolvePyprojectPath)) {
+    return { skipped: true, triggered: false, passed: true, violations: [] };
+  }
+
+  const thresholdVer = parseSemver(EVOLVE_RC1_THRESHOLD);
+  const parsedEcoVersions = publishedPythonPackages
+    .map((p) => ({ raw: p.version, parsed: parseSemver(p.version) }))
+    .filter((item) => item.parsed !== null);
+
+  if (parsedEcoVersions.length !== publishedPythonPackages.length) {
+    return { skipped: true, triggered: false, passed: true, violations: [] };
+  }
+
+  const allAtOrAboveRc1 = parsedEcoVersions.every(
+    (item) => compareParsedSemver(item.parsed, thresholdVer) >= 0
+  );
+  const uniqueVersions = [...new Set(parsedEcoVersions.map((item) => item.raw))];
+
+  if (!allAtOrAboveRc1) {
+    return {
+      skipped: false,
+      triggered: false,
+      passed: true,
+      threshold: EVOLVE_RC1_THRESHOLD,
+      currentPythonBaseline: uniqueVersions.join(", "),
+      message: `当前发包 Python 子仓仍处于 ${uniqueVersions.join(", ")} 基线（< ${EVOLVE_RC1_THRESHOLD}）；待锁步升版至 >=${EVOLVE_RC1_THRESHOLD} 时，将自动严格校验 repos/agent-evolve/pyproject.toml 的 ${EVOLVE_LOCKSTEP_TARGET_DEPS.length} 个依赖下界。`,
+      violations: []
+    };
+  }
+
+  // 计算生态内发包 Python 包的最低版本作为统一目标下界（保证 >= 1.3.0rc1）
+  let requiredFloor = parsedEcoVersions[0];
+  for (const item of parsedEcoVersions.slice(1)) {
+    if (compareParsedSemver(item.parsed, requiredFloor.parsed) < 0) {
+      requiredFloor = item;
+    }
+  }
+  const evolveManifest = parsePyprojectManifest(evolvePyprojectPath);
+  if (!evolveManifest) {
+    return {
+      skipped: false,
+      triggered: true,
+      passed: false,
+      threshold: EVOLVE_RC1_THRESHOLD,
+      requiredFloor: requiredFloor.raw,
+      violations: [{ depName: "*", declaredSpec: "(解析失败)", reason: "无法解析 repos/agent-evolve/pyproject.toml" }]
+    };
+  }
+
+  const declaredMap = new Map();
+  const depGroups = [
+    { field: "dependencies", deps: evolveManifest.dependencies },
+    ...evolveManifest.optionalDependencies.map((opt) => ({
+      field: `optional-dependencies.${opt.group}`,
+      deps: opt.deps
+    }))
+  ];
+  for (const { field, deps } of depGroups) {
+    for (const depSpec of deps) {
+      const m = /^(tidaltolabs-[a-z0-9-]+)\s*(.*)$/i.exec(depSpec);
+      if (!m) continue;
+      declaredMap.set(m[1], { field, spec: m[2].trim() || "*" });
+    }
+  }
+
+  const violations = [];
+  for (const depName of EVOLVE_LOCKSTEP_TARGET_DEPS) {
+    const entry = declaredMap.get(depName);
+    if (!entry) {
+      violations.push({
+        depName,
+        field: "-",
+        declaredSpec: "(缺失)",
+        requiredFloor: `>=${requiredFloor.raw}`,
+        reason: `repos/agent-evolve/pyproject.toml 未声明依赖 ${depName}`
+      });
+      continue;
+    }
+    const lowerRaw = extractPyLowerBound(entry.spec);
+    const lowerParsed = lowerRaw ? parseSemver(lowerRaw) : null;
+    if (!lowerParsed || compareParsedSemver(lowerParsed, requiredFloor.parsed) < 0) {
+      violations.push({
+        depName,
+        field: entry.field,
+        declaredSpec: entry.spec,
+        requiredFloor: `>=${requiredFloor.raw}`,
+        reason: `依赖下界停留在 ${entry.spec}（低于目标版本 >=${requiredFloor.raw}）`
+      });
+    }
+  }
+
+  return {
+    skipped: false,
+    triggered: true,
+    passed: violations.length === 0,
+    threshold: EVOLVE_RC1_THRESHOLD,
+    requiredFloor: requiredFloor.raw,
+    violations
+  };
+}
+
+const evolveLowerBoundGate = evaluateEvolveLowerBoundGate();
+const hasEvolveGateError = evolveLowerBoundGate.triggered && !evolveLowerBoundGate.passed;
+
 // 可选检测本地已检出但尚未加入 .gitmodules 的独立子仓（例如 repos/agent-evolve），不影响既有 8 仓严格校验
 const optionalPythonPackages = [];
 const optionalCrossRepoDeps = [];
@@ -418,6 +558,9 @@ if (jsonMode) {
     payload.optionalCrossRepoDeps = optionalCrossRepoDeps;
     payload.optionalNote = "检测到未注册到 .gitmodules 的本地独立子仓；待远端建仓加入 .gitmodules 后纳入全 9 仓 / 13 包锁步与 --strict 校验。";
   }
+  if (!evolveLowerBoundGate.skipped) {
+    payload.evolveLowerBoundGate = evolveLowerBoundGate;
+  }
   console.log(JSON.stringify(payload, null, 2));
 } else if (initializedCount === 0) {
   console.log("当前尚无已初始化的子仓库（Phase 0 规格定稿期）。规划包清单请见 docs/COMPATIBILITY.md。");
@@ -474,8 +617,25 @@ if (jsonMode) {
       );
     }
   }
+
+  if (!evolveLowerBoundGate.skipped) {
+    if (!evolveLowerBoundGate.triggered) {
+      console.log(`\n[P1-15 提示] ${evolveLowerBoundGate.message}`);
+    } else if (evolveLowerBoundGate.passed) {
+      console.log(
+        `\n[P1-15 门禁通过] 全部发包 Python 子仓已进入 >=${evolveLowerBoundGate.requiredFloor}，repos/agent-evolve/pyproject.toml 的 ${EVOLVE_LOCKSTEP_TARGET_DEPS.length} 个依赖下界均已同步对齐。`
+      );
+    } else {
+      console.error(
+        `\n[P1-15 门禁失败] 全部发包 Python 子仓已进入 >=${evolveLowerBoundGate.requiredFloor}，但 repos/agent-evolve/pyproject.toml 存在滞后依赖下界：\n`
+      );
+      for (const v of evolveLowerBoundGate.violations) {
+        console.error(`  - ${v.depName} (${v.field}): ${v.reason}`);
+      }
+    }
+  }
 }
 
-if (strictMode && hasDrift) {
+if (strictMode && (hasDrift || hasEvolveGateError)) {
   process.exit(1);
 }

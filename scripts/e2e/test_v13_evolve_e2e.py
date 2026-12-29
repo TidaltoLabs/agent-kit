@@ -612,6 +612,16 @@ def _build_malicious_tarslip(path: Path) -> None:
         tf.addfile(info, io.BytesIO(payload))
 
 
+def _build_oversized_pax_tar(path: Path) -> None:
+    """构造含超大 PAX 扩展头（> 16,384 字节）的 `.tar.gz` 用于 DoS 防御校验。"""
+    payload = b'{"checkpoint_id":"ckpt-pax"}\n'
+    with tarfile.open(path, mode="w:gz", format=tarfile.PAX_FORMAT) as tf:
+        info = tarfile.TarInfo(name="manifest.json")
+        info.size = len(payload)
+        info.pax_headers = {"SCHILY.xattr.user.padding": "A" * 20_000}
+        tf.addfile(info, io.BytesIO(payload))
+
+
 def _start_uvicorn_in_thread(app: FastAPI, port: int) -> tuple[uvicorn.Server, threading.Thread]:
     config = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning")
     server = uvicorn.Server(config)
@@ -846,6 +856,72 @@ async def _run_all_scenarios(work_root: Path) -> dict[str, Any]:
             )
             assert r_forbid.status_code == 403, f"非超管显式指定 checkpoint 应返回 403，实际 {r_forbid.status_code}"
 
+            # R08 P1-04 回归：普通用户传其他 runtimeKey 调 POST /runs 与 POST /runs/stream 必返回 HTTP 403
+            r_forbid_rk = await client.post(
+                "/admin-api/runs",
+                headers={"X-User-Role": "user", "X-User-Id": "normal-u1"},
+                json={"message": "跨 runtime 越权", "runtimeKey": "other_tenant_agent"},
+            )
+            assert r_forbid_rk.status_code == 403, (
+                f"普通用户传其他 runtimeKey 调 POST /runs 应返回 403，实际 {r_forbid_rk.status_code}"
+            )
+            r_forbid_rk_stream = await client.post(
+                "/admin-api/runs/stream",
+                headers={"X-User-Role": "user", "X-User-Id": "normal-u1"},
+                json={"message": "跨 runtime 流式越权", "runtimeKey": "other_tenant_agent"},
+            )
+            assert r_forbid_rk_stream.status_code == 403, (
+                f"普通用户传其他 runtimeKey 调 POST /runs/stream 应返回 403，实际 {r_forbid_rk_stream.status_code}"
+            )
+
+            # R08 P1 回归：body.metadata 伪造保留溯源键在 HTTP 入口被 422 拒绝，且在 coordinator 纵深层被剥离并覆盖为真实值
+            r_spoof_http = await client.post(
+                "/admin-api/runs",
+                headers={"X-User-Role": "user", "X-User-Id": "normal-u1"},
+                json={
+                    "message": "伪造溯源元数据",
+                    "metadata": {
+                        "runtimeKey": "spoofed_runtime",
+                        "checkpointId": "spoofed-ckpt",
+                        "checkpointSha": "0" * 64,
+                        "userNote": "keep-me",
+                    },
+                },
+            )
+            assert r_spoof_http.status_code == 422, (
+                f"HTTP 入口携带伪造保留溯源键应被拒绝（422），实际 {r_spoof_http.status_code}: {r_spoof_http.text}"
+            )
+            _, spoof_run_id = await coordinator.start_turn(
+                conversation_uid="conv-spoof-check",
+                message="纵深剥离检查",
+                user_id="normal-u1",
+                username="normal-u1",
+                mode="default",
+                principal={"role": "user", "is_superadmin": False},
+                metadata={
+                    "runtimeKey": "spoofed_runtime",
+                    "checkpointId": "spoofed-ckpt",
+                    "checkpointSha": "0" * 64,
+                    "userNote": "keep-me",
+                },
+            )
+            r_spoof_sse = await client.get(
+                f"/admin-api/runs/{spoof_run_id}/stream",
+                headers={"X-User-Role": "user", "X-User-Id": "normal-u1"},
+            )
+            assert r_spoof_sse.status_code == 200
+            spoof_events = _parse_sse_events(r_spoof_sse.text)
+            spoof_done = [p for e, p in spoof_events if e == "done"][-1]
+            spoof_cid, spoof_sha = _extract_pin_fields(spoof_done)
+            assert spoof_cid == "ckpt-base" and spoof_sha == c_base.content_sha256, (
+                f"伪造 metadata 未被真实锁定值覆盖：{(spoof_cid, spoof_sha)}"
+            )
+            spoof_meta = (await client.get(f"/__e2e/meta/{spoof_run_id}")).json()["metadata"]
+            assert spoof_meta.get("checkpointId") == "ckpt-base"
+            assert spoof_meta.get("checkpointSha") == c_base.content_sha256
+            assert spoof_meta.get("runtimeKey") != "spoofed_runtime"
+            assert spoof_meta.get("userNote") == "keep-me"
+
             # 超管指定 canary 成功并锁定 ckpt-canary
             r_canary = await client.post(
                 "/admin-api/runs",
@@ -881,7 +957,7 @@ async def _run_all_scenarios(work_root: Path) -> dict[str, Any]:
                 json={
                     "runtimeKey": RUNTIME_KEY,
                     "activeCheckpointId": "ckpt-v2",
-                    "canaryRules": [{"superadminOnly": True}],
+                    "canaryRules": [{"checkpointId": "ckpt-canary", "superadminOnly": True}],
                     "updatedBy": "e2e-admin",
                 },
             )
@@ -931,6 +1007,10 @@ async def _run_all_scenarios(work_root: Path) -> dict[str, Any]:
             report["scenario_a_auth_and_pin"] = {
                 "default_admin_404": True,
                 "non_admin_explicit_403": True,
+                "non_admin_other_runtime_key_403": True,
+                "non_admin_other_runtime_key_stream_403": True,
+                "spoofed_metadata_http_422": True,
+                "spoofed_metadata_stripped_and_overwritten": True,
                 "superadmin_canary_pinned": canary_cid,
                 "inflight_turn_pinned": run1_cid,
                 "post_swap_turn_pinned": run2_cid,
@@ -1146,6 +1226,21 @@ async def _run_all_scenarios(work_root: Path) -> dict[str, Any]:
                 rt_tarslip_blocked = True
             assert ev_tarslip_blocked and rt_tarslip_blocked, "TarSlip 压缩包未被双端拦截"
 
+            # R08 P1-08 回归：含超大 pax_headers 的 .tar.gz 必须被双端 CheckpointArchiver.verify() 拒绝
+            pax_tar = work_root / "oversized_pax.tar.gz"
+            _build_oversized_pax_tar(pax_tar)
+            ev_pax_blocked = False
+            rt_pax_blocked = False
+            try:
+                EvolveArchiver().verify(pax_tar)
+            except EvolveArchiveError:
+                ev_pax_blocked = True
+            try:
+                RuntimeArchiver().verify(pax_tar)
+            except RuntimeArchiveError:
+                rt_pax_blocked = True
+            assert ev_pax_blocked and rt_pax_blocked, "超大 PAX 扩展头压缩包未被双端 CheckpointArchiver.verify() 拦截"
+
             # 从下载归档提取 .patch 并经真实 git apply --check 验证干净应用到同基线仓副本
             patch_dir = work_root / "extracted_patches"
             patch_dir.mkdir(parents=True, exist_ok=True)
@@ -1179,6 +1274,7 @@ async def _run_all_scenarios(work_root: Path) -> dict[str, Any]:
                 "sha256_matched": True,
                 "evolve_and_runtime_verify_ok": True,
                 "tarslip_blocked_both": True,
+                "oversized_pax_blocked_both": True,
                 "git_apply_check_ok": True,
                 "patch_count": len(extracted_patches),
             }
