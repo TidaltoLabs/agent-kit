@@ -11,7 +11,7 @@
 ## 零、`v1.3.0` 本地候选子仓库快照（⚠️ 本地未 push / 未发布）
 
 > [!WARNING]
-> 下表记录的 9 个子仓库分支与 Commit 均为**本地未 push 候选状态**，尚未推送至远端或发布至 PyPI / npm；线上生产消费方请继续锁定已发布的 **`v1.2.0` GA** 稳定基线。第 9 个独立子仓库 `TidaltoLabs/agent-evolve` 尚待创建远端仓、绑定 PyPI OIDC Trusted Publisher（workflow `publish.yml`）并加入 `.gitmodules`。
+> 下表记录的 9 个子仓库分支与 Commit 均为**本地未 push 候选状态**（除新建 `TidaltoLabs/agent-evolve` 的 `main @ f9c5b96` 已推送且未打 Tag）；线上生产消费方请继续锁定已发布的 **`v1.2.0` GA** 稳定基线。第 9 个独立子仓库 `TidaltoLabs/agent-evolve` 已创建远端仓并登记至 `.gitmodules`，待用户绑定 PyPI OIDC Trusted Publisher（workflow `release.yml`）。
 
 | 子仓库 | 层级 | 运行时 | 当前本地分支 | 本地 Commit | 包清单版本（本地） | 入 `.gitmodules` | 核心候选内容 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -22,7 +22,7 @@
 | `agent-runtime` | L1 | Python | `feat/v1.3-m46a` | `db7290b` | `1.2.0`（3 包，待升版） | 是 | M46a：`CheckpointStore`/`CheckpointResolver`/`EvolveRunStore`、Pin-on-Ingress、`CheckpointLeaseCache`、`CheckpointArchiver`（固定 6 项防 TarSlip）、FastAPI 管理路由（默认关闭）；R08 P1-04/05/06/07/08 + P2-1/2/3/4/5/8 已修复 |
 | `agent-web-core` | L1 | Node / TS | `feat/v1.3-m46b` | `de3995d` | `1.2.0`（2 包，待升版） | 是 | M46b：`CheckpointSeriesState`、三线收敛纯函数（保留 `null`）、溯源字段透传、5 类管理 API 客户端、收口 `O2` 拆分 `conversation-session.ts`；R08 P1-06 + P2-6/7 已修复 |
 | `agent-plugins` | L2 | Python | `feat/v1.3-m47` | `eda73ab` | `1.2.0`（2 包，待升版） | 是 | M47：`agent-eval` 五件套（`runmark`/`judge` `None!=0`/`BlindComparator`/`LeakageTripwire`/`CanonicalTrajectoryRenderer`）、`ThreeSetGate`、`demo.py` 及零依赖 `tools_manifest.py`；R08 P1-09/10/11 + P2-4/6/8 已修复 |
-| `agent-evolve` | L2 | Python | `main` | `b71b723` | `1.3.0rc1`（独立第 10 PyPI 包） | **否（待建仓）** | M48：新建第 9 独立子仓（`EpochGitWorkspace`、`ExperienceLibrary`、`RestTraceSource`、`EvolveEngine`/`EvolveWorker`、`publish.yml` OIDC 模板、`Dockerfile.evolve` 含非 root `chown`）；R08 P1-12/13/14 + 同源 P1-08 + P2-1/4/5/6/7/8 已修复 |
+| `agent-evolve` | L2 | Python | `main` | `f9c5b96` | `1.3.0rc1`（独立第 10 PyPI 包） | **已建仓（未打 Tag）** | M48：新建第 9 独立子仓（`EpochGitWorkspace`、`ExperienceLibrary`、`RestTraceSource`、`EvolveEngine`/`EvolveWorker`、`Dockerfile.evolve` 含非 root `chown`）；R08 P1-12/13/14 + 同源 P1-08 + P2-1/4/5/6/7/8 已修复；发布工作流已统一为 `release.yml` + `release_check.py` |
 | `agent-web-demo` | Demo | Node / Vue 3 | `feat/v1.3-m49-demo` | `5b3793a` | `1.2.0`（`private`，薄类型对齐） | 是 | M49：超管版本切换调试栏、纯 SVG 三线收敛图（`null` 断线 + 过拟合警示）、Diff/因果证据、Approve/Reject 裁决表单与 `.tar.gz` Blob 下载示范；R08 P2-9 已修复 |
 
 > 注：总仓本地基线 Commit 为 `18f1915`（已合入 P1-15 `scripts/version-matrix.mjs` RC1 依赖下界守门与 E2E 3 条回归断言）；本地临时产物暂存于 `/tmp/agent-kit-1.3rc1-dist/`（10 个 `.whl` + 3 个 `.tgz` = 13 个公开包），已通过 [R08 双轮红队盲审](reviews/R08-v1-3-redteam-audit.md)（**`PASS · P0=0, P1=0`**）。各仓尚未合并 `main`、未打远端 Tag、未执行 `git push`。

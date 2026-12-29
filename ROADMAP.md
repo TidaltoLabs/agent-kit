@@ -202,7 +202,7 @@ flowchart LR
   - [R08 双轮 4 路红队盲审](docs/reviews/R08-v1-3-redteam-audit.md)终局结论：**`PASS（P0 = 0, P1 = 0）`**。
 - **待用户确认 / 外部动作**：
   1. 创建 GitHub 远端空仓 `TidaltoLabs/agent-evolve`，推送 `repos/agent-evolve` `main` 并写入总仓 `.gitmodules`（随后迁入 `scripts/repos.mjs` 的 `REPOS`）；
-  2. 用户在 PyPI 后台为 `tidaltolabs-agent-evolve` 配置 OIDC Trusted Publisher（workflow `publish.yml`，`pypi` Environment）；
+  2. 用户在 PyPI 后台为 `tidaltolabs-agent-evolve` 配置 OIDC Trusted Publisher（workflow `release.yml`，`pypi` Environment）；
   3. 确认是否执行真模型 `Q1`–`Q4` PoC 探针（需 API 预算与真实宿主脱敏快照环境）；
   4. 启动全 9 仓锁步 `v1.3.0-rc.1` 升版（同步触发 P1-15 校验 `agent-evolve` 5 条依赖下界升至 `>=1.3.0rc1,<2.0`）、刷新各仓 `uv.lock`、推送并打 Tag 发版（发版前建议复跑 `pnpm run test:e2e:infra`）。
 
