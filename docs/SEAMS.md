@@ -221,3 +221,27 @@ flowchart LR
 ### 5.6 独立前端管理客户端（`@tidaltolabs/agent-client` / `@tidaltolabs/agent-state`）
 - 新增轻量 `CheckpointAdminClient`（11 个管理方法）与 `parseContentDispositionFilename`，支持 `unwrapResponse` 适配企业统一信封（由 `AgentClient` 复用时不重复解包）；`CheckpointDetailResponse`、`CheckpointInspectionResponse`、`TriggerEvolveRunRequest`（`reason?`/`options?`）与 `CancelEvolveRunResponse`（`message?`）与后端 1:1 对齐。
 - `checkpoint-series` 新增 `tenantScope` 过滤、`triggerSource` 透传与 `detectOverfitSuspected` 纯函数（默认阈值 `0.15`，严格保留未评项 `null` 不转 `0`；`agent-web-demo` `DEFAULT_OVERFIT_GAP_THRESHOLD` 已同步对齐为 `0.15`）。
+
+### 5.7 `v1.3.0` GA 前修瑕增量契约（`feat/v1.3-ga-polish`，本地分支未升版/未 push）
+
+> [!NOTE]
+> 以下接缝增量已在 4 个子仓本地分支 `feat/v1.3-ga-polish` 完成验证并提交（`agent-core @ 10bbcd7`、`agent-web-core @ a546956`、`agent-runtime @ 33009f1`、`agent-evolve @ ac44a1d`），全部新增方法与参数均默认可选、向后兼容 `v1.3.0-rc.2`。
+
+- **分页头透出与响应信封单次解包（`agent-web-core` / `agent-runtime-fastapi`）**：
+  - `agent-runtime-fastapi` `evolve_routers.py` 新增 `_attach_pagination_headers`，`list_checkpoints_endpoint` 与 `list_evolve_runs_endpoint` 在 `response_wrapper` 返回 `Response`/`JSONResponse` 时保留 `X-Total-Count` 与 `X-Has-More`。
+  - `@tidaltolabs/agent-client` 新增并导出 `CheckpointPageResult<T>` 与 `EvolveRunListResult`（`CheckpointListResult` 继承自 `CheckpointPageResult<CheckpointRecord>`）；`CheckpointAdminClient` 与 `AgentClient` 新增 `listCheckpointsPage` / `listEvolveRunsPage`（大小写无关解析 `X-Total-Count`/`X-Has-More`，空体/204 返回 `items: []`，非数组抛 `INVALID_PAGE_RESPONSE`）；既有 `listCheckpoints()`/`listEvolveRuns()` 保持返回裸数组不变。`AgentClient` 向内部 `CheckpointAdminClient` 透传 `options.unwrapResponse`（统一单次解包，避免 `*Page` 漏解包且不重复解包）。
+  - `EvolveRunRecord` 显式补充 `overfitSuspected?: boolean | null` 与 `evalSummary?: CheckpointEvalSummary | null`；`CheckpointConvergencePoint` 补充 `overfitSuspected?: boolean | null`，`normalizeCheckpointConvergencePoint` 按 `camelCase` 优先、`acceptSnakeCase` 兼容 `overfit_suspected`（仅保留布尔值，否则返回 `null`）。
+- **检视 `surfaceDiff` 全声明式段覆盖与模块瘦身（`agent-runtime-fastapi`）**：
+  - 抽离 `_evolve_inspection_helpers.py`（`evolve_admin_handlers.py` 降至 `675 LOC` 并 re-export 既有符号）；`_extract_bundle_surface_map` 保留原 4 段前缀不变，扩展覆盖 `guardrails`、`skills`、`lexicon_overlay`/`lexiconOverlay`、`hook_configs`/`hookConfigs`、`safety_budgets`/`safetyBudgets`、`policy_overrides`/`policyOverrides`（空集合与 `None` 跳过，非空列表按 `key` 序列化，继续受 `max_bytes` 截断与大小写不敏感 `leak_markers` 扫描约束）。
+- **审阅显示名服务端提取与旧路由对齐（`agent-runtime` / `agent-runtime-fastapi`）**：
+  - `create_evolve_admin_router` 与 `create_fastapi_router` 新增可选 `admin_display_name_extractor`；`EvolveAdminHandlers.review_checkpoint` 优先采用服务端提取的 `admin_display_name` 写入 `reviewed_by_name`，缺失时回退 `body.reviewed_by_name`。
+  - 旧 `handlers.py::list_checkpoints` 通过 `inspect.signature` 探测并下推 `app_version`（无形参老 Store 兜底内存过滤）；`runner/_checkpoint_helper.py::_verify_pinned_ref` 优先复用 `resolver.verify_pinned_checkpoint(ref)`（零 `getattr`），缺失时回退 `store.get`。
+- **细粒度鉴权、风险上限与影子谓词收紧（`agent-core` / `agent-runtime`）**：
+  - `ShadowWriteInterceptor` `deny_predicate` 仅返回 `None` 放行；空串/纯空白一律 Fail-Closed 拦截并记录 `denied_by_policy:predicate`。
+  - `infer_mode_risk_ceiling` 通过零 `getattr` 的 `try/except AttributeError` 识别自定义 `ToolRiskPolicy.risk_ceiling`（仅 `type(ceiling) is ToolRiskLevel` 返回，其余返 `None`）。
+  - `agent-core` 的 `_NarrowedAccessPolicy`/`_apply_access_overlay`/`apply_checkpoint_overlay` 与 `agent-runtime` 的 `DefaultCheckpointResolver` 均新增可选 `role_extractor`（归一化非空 `frozenset`；默认分别沿用 `RoleBasedAccessPolicy._extract_roles` 与 `extract_user_roles`）；`default_is_superadmin` 补齐裸 `Mapping` 顶层与对象形态自身/`principal` 对称检查。
+- **流式归档前置限长（`agent-runtime`）**：
+  - `CheckpointArchiveStorage`、`LocalFsCheckpointArchiveStorage`、`ObjectStorageCheckpointArchiveAdapter` 的 `open_archive_stream` 统一新增可选 `max_bytes: int | None = None`（校验 `>= 0`，前置超限立即抛 `CheckpointArchiveError`）；`resolve_archive_bytes_and_verify` 透传 `max_bytes` 并以 `inspect.signature` 兼容无该形参的自定义实现。
+- **UTC 游标与 Multipart 归档上传（`agent-evolve`）**：
+  - `RestReviewFeedbackSyncer.sync` 在双方时间戳皆可解析时按 UTC aware `datetime` 比较游标（Python 3.10 兼容 `Z`/`z`/偏移量与无时区默认 UTC），否则回退原字符串比较；`next_cursor` 仍保留原始 `reviewed_at`。
+  - `RestCheckpointPublisher.register_checkpoint` 新增可选 `upload_mode: Literal["base64", "multipart"] = "base64"`（非法值抛 `ValueError`）；`multipart` 模式下剔除 `payload.archiveBase64`，仅传 `payload` 时仍保持 `multipart/form-data`，并基于 `req.read()` 精确请求体字节计算 HMAC/Bearer 鉴权头、保留含 boundary 的 `Content-Type`。

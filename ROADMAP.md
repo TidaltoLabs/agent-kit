@@ -200,8 +200,16 @@ flowchart LR
   - 经 [R09 双轮红队盲审](docs/reviews/R09-v1-3-rc2-redteam-audit.md)（首轮 `FAIL: P0=0, P1=9, P2=16` → 修复核销 → 二轮 **`PASS: P0=0, P1=0`**）及零 Mock 闭环 E2E（`test_v13_rc2_closed_loop_e2e.py` 7 项回归、`test_v13_evolve_e2e.py`、`contract-check` 73/73）验证通过。
   - 全部 9 仓已锁步升版至 `1.3.0rc2` / `1.3.0-rc.2` 并按 `L0 -> L1 -> L2 -> agent-evolve -> Demo` 拓扑推送发布（10 PyPI `1.3.0rc2` + 3 npm `rc: 1.3.0-rc.2`，`latest: 1.2.0` 未被覆写）；公网 PyPI 全 10 包隔离共存与最小 `agent-evolve` 零反向泄漏冒烟通过（`tidaltolabs.__file__ is None`）。准确 SHA / Tag / Actions Run ID 见 [COMPATIBILITY.md](docs/COMPATIBILITY.md)。
 - **残余非阻塞 P2 与延后项（归入后续 Backlog）**：
-  - **R09 残余非阻塞 P2（9 项）**：详见 [R09 报告 §5.2](docs/reviews/R09-v1-3-rc2-redteam-audit.md)（`CheckpointAdminClient` 分页头透出、`default_is_superadmin` Mapping 对称性、旧 `handlers.py` `app_version` 下推、`response_wrapper` 返回 `JSONResponse` 时分页头、PG `JSONB` 变体、`_verify_pinned_ref` 去重、`RestReviewFeedbackSyncer` UTC `datetime` 游标、对象存储 `open_archive_stream` 预限长、探针/轨迹边缘语义与可选 host 白名单）。
-  - **架构延后项**：`ExperienceLibrary` / `TraceCursorStore` 远程对象存储或 DB 端口抽象；`ToolRiskPolicy.risk_ceiling` 与 `role_extractor` 等宿主细粒度扩展端口（见 [A12 §九](docs/architecture/A12-v1-3-harness-checkpoint-and-evolve-architecture.md)）。
+  - **R09 残余非阻塞 P2（已收口 7 项，保留 2 项）**：详见 [R09 报告 §5.2](docs/reviews/R09-v1-3-rc2-redteam-audit.md)——本次 `feat/v1.3-ga-polish` 已收口：~~`CheckpointAdminClient` 分页头透出~~、~~`default_is_superadmin` Mapping 对称性~~、~~旧 `handlers.py` `app_version` 下推~~、~~`response_wrapper` 返回 `JSONResponse` 时分页头~~、~~`_verify_pinned_ref` 去重~~、~~`RestReviewFeedbackSyncer` UTC `datetime` 游标~~、~~对象存储 `open_archive_stream` 预限长~~；**仍延后保留**：PG `JSONB` 变体、探针/轨迹边缘语义与可选 host 白名单。
+  - **架构延后项**：`ExperienceLibrary` / `TraceCursorStore` 远程对象存储或 DB 端口抽象（见 [A12 §九](docs/architecture/A12-v1-3-harness-checkpoint-and-evolve-architecture.md)）；~~`ToolRiskPolicy.risk_ceiling` 与 `role_extractor` 等宿主细粒度扩展端口~~（已于 `feat/v1.3-ga-polish` 本地收口）。
+
+#### `v1.3.0` GA 前修瑕本地收口状态（`feat/v1.3-ga-polish`，2026-12-29）
+
+- **已完成本地验证与提交（4 仓共 10 项零破坏修瑕，未升版 / 未 push / 未打 tag）**：
+  - `agent-core`（`feat/v1.3-ga-polish @ 10bbcd7`）：`ShadowWriteInterceptor` `deny_predicate` 空串/空白串 Fail-Closed 拦截（`denied_by_policy:predicate`）；`infer_mode_risk_ceiling` 识别自定义 `ToolRiskPolicy.risk_ceiling`；`_NarrowedAccessPolicy`/`apply_checkpoint_overlay` 支持可选 `role_extractor`。
+  - `agent-web-core`（`feat/v1.3-ga-polish @ a546956`）：新增 `CheckpointPageResult<T>`、`EvolveRunListResult`、`listCheckpointsPage`/`listEvolveRunsPage` 并透传 `unwrapResponse`；`EvolveRunRecord` 补 `overfitSuspected`/`evalSummary`；`CheckpointConvergencePoint` 补 `overfitSuspected`（兼容 `overfit_suspected`）。
+  - `agent-runtime`（`feat/v1.3-ga-polish @ 33009f1`）：`_attach_pagination_headers` 兼容 `response_wrapper` 返回 `Response`/`JSONResponse`；`_evolve_inspection_helpers.py` 扩展 `_extract_bundle_surface_map` 覆盖全部声明式段并瘦身 `evolve_admin_handlers.py` 至 `675 LOC`；`admin_display_name_extractor` 服务端提取 `reviewed_by_name`；旧 `handlers.py::list_checkpoints` 下推 `app_version` 与 `_verify_pinned_ref` 复用 `resolver.verify_pinned_checkpoint`；`default_is_superadmin` 对称性；`DefaultCheckpointResolver` 可选 `role_extractor`；`open_archive_stream(..., max_bytes=...)` 前置超限抛错。
+  - `agent-evolve`（`feat/v1.3-ga-polish @ ac44a1d`）：`RestReviewFeedbackSyncer.sync` UTC aware `datetime` 游标比较；`RestCheckpointPublisher.register_checkpoint(..., upload_mode="base64"|"multipart")` 与精确请求体字节 HMAC 签名。
 
 ### `v1.3.0-rc.1` 锁步预发布收口状态（2026-12-29）
 

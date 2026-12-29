@@ -37,6 +37,32 @@
 
 ---
 
+## 零-C、`v1.3.0` GA 前修瑕增量（`feat/v1.3-ga-polish`，零破坏兼容）
+
+> [!NOTE]
+> 以下 10 项 GA 前修瑕已在 4 个子仓本地分支 `feat/v1.3-ga-polish` 完成验证并提交（尚未升版 / 未 push），全部新增方法与参数均**可选且默认向后兼容** `v1.3.0-rc.2`；具体接缝签名见 [SEAMS.md §5.7](SEAMS.md)。
+
+### 1. 推荐切换点（全部可选）
+
+| 能力领域 | 推荐新入口 / 参数 | 说明 |
+| --- | --- | --- |
+| **前端管理分页元数据** | `listCheckpointsPage` / `listEvolveRunsPage`（返回 `CheckpointPageResult<T>` / `EvolveRunListResult`） | 需要读取 `X-Total-Count` / `X-Has-More` 的管理页面建议切换；旧 `listCheckpoints()` / `listEvolveRuns()` 保持返回裸数组不变 |
+| **过拟合与评测摘要透传** | `EvolveRunRecord.overfitSuspected` / `evalSummary`、`CheckpointConvergencePoint.overfitSuspected` | 已直接纳入类型与归一化函数，自动兼容 `overfit_suspected`（仅保留布尔值，否则 `null`） |
+| **服务端审阅人显示名** | `create_evolve_admin_router` / `create_fastapi_router(..., admin_display_name_extractor=...)` | 由宿主鉴权上下文提取可信操作人显示名写入 `reviewed_by_name` |
+| **自定义角色提取与风险上限** | `apply_checkpoint_overlay(..., role_extractor=...)`、`DefaultCheckpointResolver(..., role_extractor=...)`、`ToolRiskPolicy.risk_ceiling` | 无须继承 `RoleBasedAccessPolicy` 即可接入宿主自定义角色结构与策略风险上限 |
+| **流式归档前置限长** | `open_archive_stream(..., max_bytes=...)` | 对超大归档在流式读取前拦截并抛 `CheckpointArchiveError`（`resolve_archive_bytes_and_verify` 自动透传） |
+| **Multipart 归档上传** | `RestCheckpointPublisher.register_checkpoint(..., upload_mode="multipart")` | 大归档包上传建议切换，跳过 base64 膨胀并基于精确请求体字节计算 HMAC 签名 |
+| **检视 `surfaceDiff` 与信封分页头** | 无需调用方改码 | `_extract_bundle_surface_map` 自动覆盖全部声明式顶级段；`response_wrapper` 返回 `Response`/`JSONResponse` 时自动保留分页头 |
+
+### 2. 需留意的安全与语义收紧
+
+- **`ShadowWriteInterceptor` `deny_predicate` 空串拦截（Fail-Closed）**：现仅在 `deny_predicate` 返回 `None` 时放行；返回 `""` 或纯空白字符串一律拦截并记录 `denied_by_policy:predicate`（此前可能被误视为未命中）。
+- **`review_checkpoint` 优先服务端显示名**：传入 `admin_display_name_extractor` 时优先采用服务端提取结果写入 `reviewed_by_name`，仅在缺失时回退客户端提交的 `body.reviewed_by_name`。
+- **`RestReviewFeedbackSyncer.sync` UTC 游标比较**：双方时间戳皆为合法 ISO-8601 时按 UTC aware `datetime` 比较（消除不同时区字符串比较误差），否则回退原字符串比较；`next_cursor` 仍保留原始 `reviewed_at`。
+- **`default_is_superadmin` 对称性与 `AgentClient` 信封解包**：裸 `Mapping` 与对象 `principal` 均做对称超管判断；`AgentClient` 已将 `options.unwrapResponse` 透传至内部 `CheckpointAdminClient`，避免 `*Page` 方法漏解包统一响应信封（单次解包不重复）。
+
+---
+
 ## 零-A、`v1.2.0 -> v1.3.0` 零破坏增量接入指南（本地候选，待发版转正）
 
 > [!NOTE]
