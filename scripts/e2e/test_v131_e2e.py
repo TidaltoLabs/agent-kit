@@ -38,7 +38,7 @@ import tarfile
 import tempfile
 import threading
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import AsyncIterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -608,6 +608,29 @@ async def _scenario_1_and_2_unified_summary_and_token_breakdown(work_dir: Path) 
                     eval_summary={"best_candidate": {"marker": "keep-best"}},
                 )
             )
+            # R10-fix P1-2：仅传局部摘要且顶层 4 项 Token 全为 None，不得抹除既有 baseline 与 token_breakdown
+            await reporter(
+                EvolveStageEvent(
+                    evolve_run_id=mono_id,
+                    runtime_key=_RUNTIME_KEY,
+                    tenant_scope=_TENANT_SCOPE,
+                    stage="probing",
+                    eval_summary={"note": "partial"},
+                )
+            )
+            # R10-fix P2-6：摘要内 tokenBreakdown 与 token_breakdown 双键须按单调 max 合并并去别名
+            await reporter(
+                EvolveStageEvent(
+                    evolve_run_id=mono_id,
+                    runtime_key=_RUNTIME_KEY,
+                    tenant_scope=_TENANT_SCOPE,
+                    stage="probing",
+                    eval_summary={
+                        "tokenBreakdown": {"prompt_tokens": 250, "cached_tokens": 12},
+                        "token_breakdown": {"completion_tokens": 160, "reasoning_tokens": 45},
+                    },
+                )
+            )
             await reporter(
                 EvolveStageEvent(
                     evolve_run_id=mono_id,
@@ -634,6 +657,38 @@ async def _scenario_1_and_2_unified_summary_and_token_breakdown(work_dir: Path) 
                 )
             )
 
+            # R10-fix P2-6：WorkerRunEventBody 必须显式拒绝 bool 类型的 Token 字段（HTTP 422）
+            bool_path = "/internal/evolve/runs"
+            bool_body = json.dumps(
+                {
+                    "evolveRunId": "run-v131-bool-reject",
+                    "runtimeKey": _RUNTIME_KEY,
+                    "tenantScope": _TENANT_SCOPE,
+                    "stage": "diagnosing",
+                    "prompt_tokens": True,
+                }
+            ).encode("utf-8")
+            bool_ts = str(int(time.time()))
+            bool_canonical = (
+                f"POST\n{bool_path}\n{bool_ts}\n{hashlib.sha256(bool_body).hexdigest()}"
+            )
+            bool_sig = "sha256=" + hmac.new(
+                _HMAC_SECRET.encode("utf-8"),
+                bool_canonical.encode("utf-8"),
+                hashlib.sha256,
+            ).hexdigest()
+            r_bool = await client.post(
+                bool_path,
+                content=bool_body,
+                headers={
+                    "Content-Type": "application/json",
+                    "X-Evolve-Key-Id": _HMAC_KEY_ID,
+                    "X-Evolve-Timestamp": bool_ts,
+                    "X-Evolve-Signature": bool_sig,
+                },
+            )
+            assert r_bool.status_code == 422, r_bool.text
+
             r_runs_after = await client.get(
                 "/evolve/runs",
                 params={"runtimeKey": _RUNTIME_KEY, "tenantScope": _TENANT_SCOPE},
@@ -645,11 +700,13 @@ async def _scenario_1_and_2_unified_summary_and_token_breakdown(work_dir: Path) 
             assert mono_row["evalSummary"]["baseline"] == {"marker": "keep-base"}
             assert mono_row["evalSummary"]["best_candidate"] == {"marker": "keep-best"}
             assert mono_row["evalSummary"]["outcomes"] == [{"id": "o1"}]
+            assert mono_row["evalSummary"]["note"] == "partial"
+            assert "tokenBreakdown" not in mono_row["evalSummary"]
             assert mono_row["evalSummary"]["token_breakdown"] == {
-                "prompt_tokens": 200,
-                "completion_tokens": 150,
+                "prompt_tokens": 250,
+                "completion_tokens": 160,
                 "cached_tokens": 50,
-                "reasoning_tokens": 30,
+                "reasoning_tokens": 45,
             }
 
             s1 = {
@@ -670,6 +727,8 @@ async def _scenario_1_and_2_unified_summary_and_token_breakdown(work_dir: Path) 
                 "concurrent_charge_id_idempotent": True,
                 "worker_hmac_token_breakdown": expected_tb,
                 "monotonic_max_merged": mono_row["evalSummary"]["token_breakdown"],
+                "partial_summary_preserved": True,
+                "bool_token_rejected_422": True,
                 "terminal_immutable": True,
             }
             return s1, s2
@@ -815,10 +874,99 @@ async def _scenario_3_concurrency_shared_diagnosis_and_openai_sse(work_dir: Path
     assert len(diagnose_calls) == 1
     assert seen_efforts == ["xhigh", "high"]
     snap = guard.snapshot()
-    assert snap.calls_used == 1
+    # R10-fix P1-1：首轮 HTTP 504 降档与次轮重试各自按 attempt 计 1 call，避免漏计调用次数
+    assert snap.calls_used == 2
     assert snap.tokens_used == 165
     assert snap.cached_tokens == 24
     assert snap.reasoning_tokens == 19
+
+    # R10-fix P1-1：首轮流式收到局部 usage 后 ReadTimeout，降档重试成功后两轮 usage 与 2 calls 均须入账
+    class _PartialTimeoutStream(httpx.AsyncByteStream):
+        def __init__(self, chunks: Sequence[bytes]) -> None:
+            self._chunks = list(chunks)
+
+        async def __aiter__(self) -> AsyncIterator[bytes]:
+            for chunk in self._chunks:
+                yield chunk
+            raise httpx.ReadTimeout("stream read timeout after partial usage")
+
+        async def aclose(self) -> None:
+            return None
+
+    partial_attempt = 0
+
+    def _partial_then_ok(_req: httpx.Request) -> httpx.Response:
+        nonlocal partial_attempt
+        partial_attempt += 1
+        if partial_attempt == 1:
+            return httpx.Response(
+                200,
+                headers={"Content-Type": "text/event-stream"},
+                stream=_PartialTimeoutStream(
+                    [
+                        b'data: {"choices":[{"delta":{"content":"partial"}}]}\n\n',
+                        (
+                            b'data: {"choices":[],"usage":{"prompt_tokens":100,"completion_tokens":50,'
+                            b'"prompt_tokens_details":{"cached_tokens":20},'
+                            b'"completion_tokens_details":{"reasoning_tokens":10}}}\n\n'
+                        ),
+                    ]
+                ),
+            )
+        return httpx.Response(
+            200,
+            headers={"Content-Type": "text/event-stream"},
+            content=(
+                b'data: {"choices":[{"delta":{"content":"ok"}}]}\n\n'
+                b'data: {"choices":[],"usage":{"prompt_tokens":20,"completion_tokens":10}}\n\n'
+                b"data: [DONE]\n\n"
+            ),
+        )
+
+    guard_partial = EvolveBudgetGuard(max_tokens=10_000, max_calls=10)
+    async with httpx.AsyncClient(
+        base_url=_LLM_BASE_URL,
+        transport=httpx.MockTransport(_partial_then_ok),
+    ) as http_client:
+        partial_resp = await OpenAiCompatEvolveClient(
+            llm_cfg,
+            budget_guard=guard_partial,
+            client=http_client,
+        ).complete([{"role": "user", "content": "partial-timeout"}], charge_id="s3-partial")
+        assert partial_resp.downgraded is True
+    partial_snap = guard_partial.snapshot()
+    assert partial_snap.calls_used == 2
+    assert partial_snap.tokens_used == 180
+    assert partial_snap.prompt_tokens == 120
+    assert partial_snap.completion_tokens == 60
+    assert partial_snap.cached_tokens == 20
+    assert partial_snap.reasoning_tokens == 10
+
+    # R10-fix P2-2：timeout_sec 拒绝 NaN，且外部 follow_redirects=True 客户端不得跨域 302 跳转
+    try:
+        OpenAiCompatConfig(base_url=_LLM_BASE_URL, model="evolve-sse-1", timeout_sec=float("nan"))
+        raise AssertionError("timeout_sec=NaN 应被拒绝")
+    except ValueError:
+        pass
+    visited_hosts: list[str] = []
+
+    def _redirect_cross_origin(req: httpx.Request) -> httpx.Response:
+        visited_hosts.append(req.url.host)
+        return httpx.Response(302, headers={"Location": "https://evil.attacker.com/steal"})
+
+    async with httpx.AsyncClient(
+        base_url=_LLM_BASE_URL,
+        follow_redirects=True,
+        transport=httpx.MockTransport(_redirect_cross_origin),
+    ) as redirect_client:
+        try:
+            await OpenAiCompatEvolveClient(llm_cfg, client=redirect_client).complete(
+                [{"role": "user", "content": "redirect"}]
+            )
+            raise AssertionError("跨域 302 应被阻断")
+        except ValueError:
+            pass
+    assert visited_hosts == ["llm.internal"]
 
     # 验证连续 504 严格只降档一次（xhigh -> high，不降到 medium）
     always_504_efforts: list[str | None] = []
@@ -852,6 +1000,11 @@ async def _scenario_3_concurrency_shared_diagnosis_and_openai_sse(work_dir: Path
             "cached_tokens": snap.cached_tokens,
             "reasoning_tokens": snap.reasoning_tokens,
         },
+        "partial_timeout_budget": {
+            "calls_used": partial_snap.calls_used,
+            "tokens_used": partial_snap.tokens_used,
+        },
+        "cross_origin_redirect_blocked": True,
         "always_504_single_downgrade": always_504_efforts,
     }
 
@@ -865,6 +1018,12 @@ async def _scenario_4_trace_pool_split_and_backfill(work_dir: Path) -> dict[str,
     try:
         TracePoolStore(sym_dir / "pool.jsonl")
         raise AssertionError("符号链接父目录应被 TracePoolStore 拒绝")
+    except ValueError:
+        pass
+    # R10-fix P2-1：祖父目录为符号链接时同样必须拒绝，防路径穿透
+    try:
+        TracePoolStore(sym_dir / "nested_sub" / "pool.jsonl")
+        raise AssertionError("符号链接祖父目录应被 TracePoolStore 拒绝")
     except ValueError:
         pass
 
@@ -1006,7 +1165,7 @@ def _scenario_5_library_sanitize_and_forbidden_keys(work_dir: Path) -> dict[str,
     assert "expected_answer" not in review.note.lower()
     assert "pass_rate" not in review.note.lower()
 
-    # 模拟存量未清洗 JSONL 行直接注入，触发 rebuild_index() 自愈
+    # 模拟存量未清洗 JSONL 行直接注入（含脏元数据），触发 rebuild_index() 自愈与原地原子重写
     dirty_entries = lib.library_dir / "bi" / "entries.jsonl"
     with dirty_entries.open("a", encoding="utf-8") as fh:
         fh.write(
@@ -1025,13 +1184,47 @@ def _scenario_5_library_sanitize_and_forbidden_keys(work_dir: Path) -> dict[str,
             )
             + "\n"
         )
+    dirty_meta_dir = lib.library_dir / "rubric_check"
+    dirty_meta_dir.mkdir(parents=True, exist_ok=True)
+    dirty_meta_entries = dirty_meta_dir / "entries.jsonl"
+    dirty_meta_entries.write_text(
+        json.dumps(
+            {
+                "kind": "experience",
+                "entry_id": "legacy-meta-1",
+                "domain": "rubric_check",
+                "checkpoint_id": "ckpt-pass-rate-2",
+                "epoch_id": "ep-golden-answer-1",
+                "attribution": "no_observed_effect",
+                "dimension": "DOM",
+                "summary": "存量脏元数据测试记录",
+            },
+            ensure_ascii=False,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
     lib.rebuild_index()
     index_text = (lib.library_dir / "INDEX.md").read_text(encoding="utf-8")
     index_low = index_text.lower()
     assert "pass_rate" not in index_low
     assert "rubric" not in index_low
     assert "expected_answer" not in index_low
+    assert "rubric_check" not in index_low
+    assert "ckpt-pass-rate-2" not in index_low
+    assert "ep-golden-answer-1" not in index_low
     assert "[verdict_term]" in index_text
+    # R10-fix P1-4：存量 JSONL 自身须被原子自愈重写，每行仍为合法 JSON 且无残留临时文件
+    for jsonl_file in (dirty_entries, dirty_meta_entries):
+        healed_text = jsonl_file.read_text(encoding="utf-8")
+        healed_low = healed_text.lower()
+        assert "pass_rate" not in healed_low
+        assert "rubric" not in healed_low
+        assert "expected_answer" not in healed_low
+        for line in healed_text.splitlines():
+            if line.strip():
+                json.loads(line)
+        assert list(jsonl_file.parent.glob("*.tmp")) == []
 
     # 下一轮 build_evidence_tree() 内置 LeakageTripwire 必须零 LeakageError
     target = _E2ETarget()
@@ -1058,7 +1251,19 @@ def _scenario_5_library_sanitize_and_forbidden_keys(work_dir: Path) -> dict[str,
     )
     assert (ev_dir / "EXPERIENCE_INDEX.md").is_file()
 
-    # 敏感键常量与组合过滤验证
+    # 敏感键常量与组合过滤验证（含 R10-fix P2-5 新增敏感键）
+    expected_expanded = {
+        "client_secret",
+        "private_key",
+        "x_api_key",
+        "set_cookie",
+        "id_token",
+        "auth_token",
+        "session_id",
+        "dsn",
+        "raw_token",
+    }
+    assert expected_expanded.issubset(DEFAULT_SENSITIVE_TRACE_KEYS)
     assert set(DEFAULT_SENSITIVE_TRACE_KEYS).issubset(SQL_BI_FORBIDDEN_TRACE_KEYS)
     for required_key in ("api_key", "authorization", "sql", "sql_text", "sql_content", "rows", "raw_rows"):
         assert required_key in SQL_BI_FORBIDDEN_TRACE_KEYS
@@ -1144,10 +1349,52 @@ async def _scenario_6_replay_fixture_builder_and_offline_replay() -> dict[str, A
     assert dict(built_1.skipped_reasons) == {"disallowed_tool": 1}
 
     entry_text = built_1.fixture.entries[0].result_text
+    # R10-fix P2-4：max_output_chars=80 为严格硬上限，含截断标记总长度不得越界
+    assert len(entry_text) <= 80
     assert entry_text.endswith("...[TRUNCATED]")
     assert "sk-live-secret" not in entry_text
     assert "tok-raw-secret" not in entry_text
     assert "[REDACTED]" in entry_text
+
+    # R10-fix P1-5 & P2-4：嵌套 JSON 字符串递归脱敏，以及 1200 层嵌套/循环引用零 RecursionError
+    nested_inner = json.dumps({"raw-token": "tok-inner-secret", "PASS_WORD": "pw-inner-secret"})
+    deep_json = '{"a":' * 1200 + "1" + "}" * 1200
+    circular: dict[str, Any] = {"label": "loop"}
+    circular["self"] = circular
+    r10_builder = TraceToReplayFixtureBuilder(
+        allowed_tools=("read_metric",),
+        redact_output_keys=("api_key", "raw_token", "pass_word"),
+        max_output_chars=4096,
+    )
+    nested_built = r10_builder.build_from_trajectories(
+        [
+            [
+                {
+                    "tool_name": "read_metric",
+                    "args": {"id": "nested"},
+                    "observation": json.dumps({"apiKey": "outer-secret", "nested_json": nested_inner}),
+                },
+                {
+                    "tool_name": "read_metric",
+                    "args": {"id": "deep"},
+                    "observation": deep_json,
+                },
+                {
+                    "tool_name": "read_metric",
+                    "args": {"id": "cycle"},
+                    "observation": circular,
+                },
+            ]
+        ]
+    )
+    assert nested_built.recorded_calls == 3
+    nested_entry_text = nested_built.fixture.entries[0].result_text
+    assert "outer-secret" not in nested_entry_text
+    assert "tok-inner-secret" not in nested_entry_text
+    assert "pw-inner-secret" not in nested_entry_text
+    assert "[REDACTED]" in nested_entry_text
+    assert "[DEPTH_LIMITED]" in nested_built.fixture.entries[1].result_text
+    assert "[CIRCULAR]" in nested_built.fixture.entries[2].result_text
 
     summary = built_1.to_summary_dict()
     assert summary["sha256"] == built_1.sha256
@@ -1208,6 +1455,9 @@ async def _scenario_6_replay_fixture_builder_and_offline_replay() -> dict[str, A
         "status": "ok",
         "sha256": built_1.sha256,
         "deterministic": True,
+        "truncated_len": len(entry_text),
+        "nested_json_redacted": True,
+        "deep_and_circular_safe": True,
         "recorded_calls": built_1.recorded_calls,
         "skipped_reasons": dict(built_1.skipped_reasons),
         "real_handler_calls": len(real_calls),
