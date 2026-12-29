@@ -2,12 +2,12 @@
 title: 里程碑索引
 type: milestone-index
 status: active
-updated: 2026-12-19
+updated: 2026-12-29
 ---
 
 # 里程碑索引
 
-> 目录级导航。里程碑与版本号映射的**唯一权威**在 [ROADMAP.md](../../ROADMAP.md)，上游约束依据在 [A01 真 LT 状态机架构规格](../architecture/A01-true-lt-state-machine.md)、[A02 beta.4 加固与多轮 HITL 规格](../architecture/A02-beta4-hardening-and-multi-round-hitl.md)、[A03 多模型适配组装规格](../architecture/A03-llm-model-adaptation-and-assembly.md)、[A04 RC API 预冻结清扫规格](../architecture/A04-rc-api-freeze-and-legacy-purge.md)、[A05 Excel/Report 工业级全链路与分布式 HITL 规格](../architecture/A05-excel-report-hitl-pipeline-and-streaming.md)、[A06 运行时懒解析、分块重写与全仓锁步规格](../architecture/A06-runtime-broker-chunker-isomorphism-and-lockstep.md)、[A07 运行时无表微内核与单仓多包拆分规格](../architecture/A07-runtime-tableless-microkernel-and-package-split.md)、[A08 运行时四维正交微内核与双宿主闭环规格](../architecture/A08-runtime-orthogonal-runner-and-host-closure.md) 与 **[A09 `v1.1.0` 架构纯化与真实故障淬火规格](../architecture/A09-v1-1-architecture-purification-and-real-fault-hardening.md)**（审计基线见 [R01](../reviews/R01-v1-ga-external-architecture-audit.md)）。
+> 目录级导航。里程碑与版本号映射的**唯一权威**在 [ROADMAP.md](../../ROADMAP.md)，上游约束依据在 [A01 真 LT 状态机架构规格](../architecture/A01-true-lt-state-machine.md)–[A11 `v1.2.0` 规格](../architecture/A11-v1-2-dx-and-hardening.md) 与 **[A12 `v1.3.0` 可存储 Checkpoint 与 Harness² 离线自进化规格](../architecture/A12-v1-3-harness-checkpoint-and-evolve-architecture.md)**（调研证据见 [02](../research/02-google-harness2-architecture.md)、[03](../research/03-harness2-paper-deep-reading.md)）。
 
 | 编号 | 名称 | 目标版本 | 状态 | 依赖 | 并行批次 | 一句话目标 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -47,11 +47,27 @@ updated: 2026-12-19
 | [M35](M35-l1-core-webcore-slimming-and-defense.md) | L1 核心防劫持/Thinking 签名/不可变容器与 WebCore 瘦身 | `1.1.0rc1` / `1.1.0-rc.1` | ✅ | `M34` | **方案 B · Wave 2** | 闭合 L1 层 `P0-A~E`、`PromptCatalog` 去镜像化、Spec 不可变、`seq-store.ts` 瘦身、拆分 `client.ts`/`turn-reducer.ts` 与控制器韧性修复 |
 | [M36](M36-runtime-plugins-demo-hardening.md) | Runtime/Plugins/Demo 全链路修复、高并发红线与 `markdown-kit` 对齐 | `1.1.0rc1` / `1.1.0-rc.1` | ✅ | `M34`, `M35` | **方案 B · Wave 3** | 闭合全部 7 项跨仓 P0、`htmlSanitizer.ts` 854→110 LOC、复用 `lexer.py`、对齐 `markdown-kit` 3 处接缝与修复多 Pod 生产红线 |
 | [M37](M37-cross-repo-e2e-and-r04-reaudit.md) | 真跨仓 E2E 门禁、`R04` 四路红队复审与 `v1.1.0-rc.1` 收口 | `v1.1.0-rc.1` | ✅ | `M34`–`M36` | **方案 B · Wave 4** | 12/12 零 mockFetch 真跨仓端到端流水线 + 全新 4 路红队复审 `R04`（0 P0）+ 重打 12 包待发版 |
+| [M38](M38-l0-interceptor-pool-safesql-profile-fixtures.md) | L0 拦截器、路由池、`SafeSqlProfile` 与随包 Golden Fixtures | `1.2.0rc1` / `1.2.0-rc.1` | ✅ | `v1.1.0` GA (`R05`/`A11`) | **1.2 · Wave 1** | 统一 `ToolResultKind`+随包夹具、`LlmCallInterceptor`+`KeyedRouterPool`、`AllowedTableSpec[TMeta]`+`SafeSqlProfile` |
+| [M39](M39-core-profile-result-kind-facades-testing-cli.md) | `agent-core` 横切 Profile、结构化占位、聚合门面与迁移 CLI | `1.2.0rc1` | ✅ | `M38` | **1.2 · Wave 2A** | `LocaleProfile`/`AgentKitProfile`、聚合门面、`testing` 双打、`compat_check` CLI 与 `DisambiguationRouterHook` |
+| [M40](M40-runtime-timeout-storage-fastapi-and-web-hydrator.md) | Runtime 双层超时/存储/FastAPI 解耦与前端统一 Hydrator | `1.2.0rc1` / `1.2.0-rc.1` | ✅ | `M40b`←`M38`<br>`M40a`←`M38`,`M39` | **1.2 · Wave 2B/2C** | `timeout_grace_seconds`、`InMemoryTurnPorts`、`ObjectStorageSqlArtifactStore`、`AgentRuntimeHandlers`、`hydratePersistedTurn` |
+| [M41](M41-plugins-isolation-i18n-dispatch-and-eval-fixtures.md) | 插件零渗漏修复、双语/方言 Profile、异步防重与评测共享夹具 | `1.2.0rc1` | ✅ | `M38`–`M40` | **1.2 · Wave 3** | 修 `revise` P0 与 `report` 渗漏、双语 `_i18n`+`SafeSqlProfile`、异步防重与共享黄金夹具 |
+| [M42](M42-demo-seams-ci-mirror-and-pr-checklist.md) | Demo 修复、总仓治理、PyPI 镜像兜底与 `O6` PR Checklist | `1.2.0-rc.1` | ✅ | `M38`–`M41` | **1.2 · Wave 4A** | Demo Hydrator 示范、`SEAMS`/`RELEASING`/`MIGRATION`、6 仓镜像兜底与 5 仓 PR 模板 |
+| [M43](M43-v1-2-redteam-r06-and-rc1-closure.md) | 终局 4 路红队盲审复验（`R06`）与 `v1.2.0-rc.1` 就绪收口 | `v1.2.0-rc.1` | ✅ | `M38`–`M42` | **1.2 · Wave 4B** | `R06`（94/100，0 P0/0 P1），后经 `R07` 切正发布 `v1.2.0` GA |
+| [M44](M44-l0-checkpoint-telemetry-blind-judge-and-budget-guard.md) | L0 Checkpoint 遥测字段、演进预算熔断与匿名判别辅助 | `1.3.0rc1` / `1.3.0-rc.1` | ⏳ | `v1.2.0` GA (`A12`) | **1.3 · Wave 1** | 可选 `runtimeKey`/`checkpointId`/`checkpointSha` 零 diff、`EvolveBudgetGuard`、`safe-sql` 基线确认 |
+| [M45](M45-core-surface-spec-checkpoint-validator-and-shadow-write.md) | `agent-core` 声明式表面、Checkpoint 契约、静态校验与影子写拦截 | `1.3.0rc1` | ⏳ | `M44` | **1.3 · Wave 2A** | `SurfaceSpec`/`HarnessCheckpoint`/`SurfaceValidator`、`ShadowWriteInterceptor`（Fail-Closed）与 `EVIDENCE_BOUNDARY` |
+| [M46](M46-runtime-checkpoint-evolve-ports-api-and-webcore-observability.md) | 无表 Checkpoint/Evolve 窄端口、可下载归档、FastAPI 路由与前端可观测视图 | `1.3.0rc1` / `1.3.0-rc.1` | ⏳ | `M46b`←`M44`<br>`M46a`←`M44`,`M45` | **1.3 · Wave 2B/2C** | 无表窄端口+Pin-on-Ingress+`CheckpointArchiver`+可选管理路由；前端三线曲线客户端与收口 `O2` |
+| [M47](M47-eval-five-pack-and-three-set-anti-overfit-gate.md) | `agent-eval` 五件套增强与三集防过拟合门禁 | `1.3.0rc1` | ⏳ | `M44`–`M46a` | **1.3 · Wave 3A** | 双指纹 `runmark`、`None!=0`、`BlindComparator`、`LeakageTripwire`、`obs_trunc>=10_000` 轨迹渲染与 `ThreeSetGate` |
+| [M48](M48-agent-evolve-engine-epoch-git-library-and-diff-image.md) | `tidaltolabs-agent-evolve` 引擎、按代归零 Git、跨代经验库与差分镜像模板 | `1.3.0rc1` | ⏳ | `M44`–`M47` | **1.3 · Wave 3B** | 新增第 9 个独立子仓 `repos/agent-evolve`（第 10 个 PyPI 包，PEP 420，与 `M47` 无同仓冲突）：`RestTraceSource`、`EpochGitWorkspace`、`ExperienceLibrary`、`INV×DOM` 引擎、`EvolveWorker` 与 `Dockerfile.evolve` |
+| [M49](M49-demo-observability-poc-probes-and-tooling-alignment.md) | Demo 可观测样板、真实宿主 PoC 探针（`Q1`–`Q4`）与总仓治理对齐 | `1.3.0-rc.1` | ⏳ | `M44`–`M48` | **1.3 · Wave 4A** | 超管切换栏与三线收敛曲线样板、9 子仓 / 13 包工具链/文档升级及 `Q1`–`Q4` 脱敏实测回填 |
+| [M50](M50-v1-3-e2e-redteam-r08-and-rc1-closure.md) | 真跨仓 E2E、9 子仓 / 13 包隔离共存、`R08` 红队盲审与 `v1.3.0-rc.1` 收口 | `v1.3.0-rc.1` | ⏳ | `M44`–`M49` | **1.3 · Wave 4B** | 零 `mockFetch` Evolve 闭环 E2E、9 子仓 / 13 包隔离共存与导入哨兵、`R08`（0 P0/0 P1）并就绪待发版 |
 
 > 状态约定：⏳ 未开工 / 🔄 进行中 / 🧪 编码与 E2E 已实测（待终审发版） / ✅ 已验收
 
-## 并行推进建议（`v1.1.0-rc.1`：`M29`–`M33`）
+## 并行推进建议（`v1.3.0-rc.1`：`M44`–`M50`）
 
-1. **Wave 1（`M29` 三仓并行）**：`agent-protocol`、`agent-llm` 与 `safe-sql` 相互正交，可并行完成 L0 协议单一源、模型目录外置与 SQL 沙箱封堵，并输出本地临时 wheel/tarball 供 Wave 2 隔离验测。
-2. **Wave 2A / 2B 并行**：`M29` 就绪后，`M30`（`agent-core` 正交重构）与 `M31b`（`agent-web-core` 韧性与控制器联动）互不依赖，可并行推进。
-3. **Wave 2C -> Wave 3 -> Wave 4 串行收口**：`M31a`（`agent-runtime` 两层收口与防泄漏/真 PG 安全）在 `M30` 后落地；随后 `M32`（`agent-plugins` 与 `agent-web-demo` 内部并行）完成分层去抽屉化与 Demo 标杆化；最终由 `M33` 完成真容器门禁、VCR、属性测试与 `R02` 复审对照 `R01` 后进入 `v1.1.0-rc.1` 发版窗口。
+1. **Wave 1（`M44` 三仓并行）**：`agent-protocol`、`agent-llm`、`safe-sql` 写权完全正交，可并行推进。
+2. **Wave 2A / 2B 并行**：`M44` 就绪后，`M45`（`agent-core`）与 `M46b`（`agent-web-core`，同步收口 `O2`）互不依赖，可并行推进；`M46a`（`agent-runtime` 3 包）在 `M45` 后落地。
+3. **Wave 3A / 3B 独立仓并行或顺序推进**：`M47`（`repos/agent-plugins`，含 `agent-eval`）与 `M48`（独立第 9 子仓 `repos/agent-evolve`）无同仓写权冲突，编码阶段可并行或顺序推进；仅在联调验收与 `agent-eval` wheel 依赖锁定阶段汇合。
+4. **Wave 4A -> Wave 4B 收口**：`M49` 完成 Demo 样板、9 子仓 / 13 包协同脚本升级与 `Q1`–`Q4` 真实宿主脱敏 PoC 验真后，由 `M50` 执行真跨仓 E2E、隔离共存与 4 路红队 `R08` 收口 `v1.3.0-rc.1`。
+
+> 历史批次：`v1.1.0-rc.1`（`M29`–`M33`）与 `v1.2.0`（`M38`–`M43`）已全部验收并切正发布。

@@ -2,12 +2,12 @@
 title: 架构文档索引
 type: architecture-index
 status: active
-updated: 2026-12-19
+updated: 2026-12-29
 ---
 
 # 架构文档索引
 
-本目录沉淀 `TidaltoLabs/agent-kit` 的全局架构规格与跨包强制约束（`A01`–`A10` 与 `C01`–`C84` 编号体系），供各子仓演进及工程里程碑（`M01`–`M37`）直接引用校验。
+本目录沉淀 `TidaltoLabs/agent-kit` 的全局架构规格与跨包强制约束（`A01`–`A12` 与 `C01`–`C94` 编号体系），供各子仓演进及工程里程碑（`M01`–`M50`）直接引用校验。
 
 ---
 
@@ -25,6 +25,8 @@ updated: 2026-12-19
 | **A08** | 运行时四维正交微内核（`TurnRunner` / `Coordinator`）、SA 脚手架边界与双宿主全栈闭环规格（`v1.0.0-beta.10`） | 如何解耦执行核与 Broker、根治存量表适应漏洞，并彻底清零双宿主私有穿透与 `markdown-kit` 安全/渲染缺口 | `active` | [A08-runtime-orthogonal-runner-and-host-closure.md](A08-runtime-orthogonal-runner-and-host-closure.md) |
 | **A09** | `v1.1.0` 架构纯化、边界重塑、14 项 P0 清零与真实故障淬火规格（`v1.1.0-rc.1`） | 如何在受控 Breaking Cleanup 下清除 4 处垫片与冗余门面，落地单一协议源、模型目录外置、内核状态/国际化纯化、插件分层与真 Redis/PG/VCR/属性测试门禁 | `active` | [A09-v1-1-architecture-purification-and-real-fault-hardening.md](A09-v1-1-architecture-purification-and-real-fault-hardening.md) |
 | **A10** | `v1.1.0-rc.1` 契约加固、上帝文件瘦身与跨仓 E2E 规格（方案 B） | 如何在发版前一次性清零 `R03` 全部 7 项跨仓 P0 断链、Top 10 低价值代码/上帝文件、脆弱抽象契约与多 Pod 生产红线，并落地真跨仓 `test:e2e` 门禁 | `active` | [A10-v1-1-contract-hardening-and-slimming.md](A10-v1-1-contract-hardening-and-slimming.md) |
+| **A11** | `v1.2.0` 架构纯化、横切 Profile、结构化占位与 DX 规格 | 如何在零破坏下引入 `ToolResultKind`、拦截器/路由池、`LocaleProfile`/`SafeSqlProfile`/`AgentKitProfile`、统一 Hydrator 与随包夹具 | `active` | [A11-v1-2-dx-and-hardening.md](A11-v1-2-dx-and-hardening.md) |
+| **A12** | `v1.3.0` 可存储 Checkpoint、无表演进微内核与 Harness² 离线自进化架构规格 | 如何划分 Code Spine 与纯声明式 Checkpoint、构建无表窄端口与差分镜像 Worker、实现 0 历史工作 Git 换代与跨代经验库、三集防过拟合门禁与一键下载闭环 | `draft-v1` | [A12-v1-3-harness-checkpoint-and-evolve-architecture.md](A12-v1-3-harness-checkpoint-and-evolve-architecture.md) |
 
 > 历史底层分包规格同步保留在 [docs/specs/](../specs/01-agent-protocol.md) 与 [docs/SEAMS.md](../SEAMS.md)（其中 `03-agent-core.md` 含早期归档设计说明，最新权威以 `A01`–`A10`、`SEAMS.md` 与 `MIGRATION.md` 为准）。
 
@@ -53,7 +55,7 @@ flowchart LR
 
 ---
 
-## 三、全局约束索引（`C01`–`C84`）
+## 三、全局约束索引（`C01`–`C94`）
 
 > 规则：`C<NN>` 一旦分配不得改变语义；下游里程碑引用约束号时以此表及 `A01` 为唯一权威。
 
@@ -143,3 +145,13 @@ flowchart LR
 | `C82` | **低价值代码清零、上帝文件拆分与单一词法源**：L0 核心 `< 600–650 LOC`、`htmlSanitizer.ts` ~70 LOC、`seq-store.ts` ~150 LOC、统一 `safe-sql/lexer.py`、清零死函数与 `4×4` 嵌套重试 | 工程 | `R03` + `D38` + `A10` |
 | `C83` | **契约不可变性与安全优先执行序**：关键 Spec `kw_only=True`+只读容器、并发工具隔离、TS `readonly`、Reconciler 默认序、Multi-Pod Fencing/缺口检测/防脑裂 | 可靠性 / 安全 | `R03` + `D39` + `A10` |
 | `C84` | **真跨仓 E2E 硬门禁与红队复审达标**：`pnpm run test:e2e` 至少 2 套不经 `mockFetch` 的真跨仓端到端流水线；`R04` 严苛口径 `≥ 88/100` | 质量门禁 | `R03` + `D40` + `A10` |
+| `C85` | **`1.x` 零破坏兼容与协议可选字段零 diff**：`runtimeKey`/`checkpointId`/`checkpointSha` 均默认 `None`，`exclude_none=True` 下黄金夹具零 diff | 客观 | `D47` + `A12` |
+| `C86` | **Code Spine 与 Data Bundle 硬隔离 + 权限单调收紧**：`HarnessCheckpoint` 仅承载纯声明式资产，禁含可执行代码；`SurfaceValidator` 必拒放宽 `AccessPolicy`/`ToolRiskLevel` | 工程 | `D47` + `D50` + `A12` |
+| `C87` | **有限可读代码面与防泄密绊线**：`SurfaceSpec` 强制声明 `read_allowlist` 与 `editable_surface`；`LeakageTripwire` 拦截 `leak_globs` 与评判/敏感标记词 | 客观 | `D50` + `A12` |
+| `C88` | **无表微内核存储解耦与 Pin-on-Ingress**：`agent-runtime` 仅暴露 `CheckpointStore`/`CheckpointResolver`/`EvolveRunStore` 窄端口（默认静态+回落）；在途 Turn 与 HITL 恢复锁定版本，超管覆盖必验权 | 工程 | `D47` + `D51` + `A12` |
+| `C89` | **`agent-eval` 失败隔离、双指纹防脏缓存与三集防过拟合门禁**：`None != 0`、`runmark` 双指纹、`obs_trunc >= 10_000`、`ThreeSetGate` 强制三集校验（回归 0 退化 + Holdout） | 工程 | `D52` + `A12` |
+| `C90` | **探针写副作用硬熔断（Fail-Closed）**：Probe 模式强制挂载 `ShadowWriteInterceptor`（`order=0`, `fail_closed`），仅放行 `READ_ONLY` 工具 | 客观 | `D49` + `A12` |
+| `C91` | **双 Git 隔离与按代归零 / 跨代持久分离**：主仓与进化工作 Git 物理分离；换代归档旧代并建 0 历史 Initial Commit；经验库/黄金集/长期账本跨代持久化 | 工程 | `D48` + `A12` |
+| `C92` | **自包含可下载 Checkpoint 归档与防路径穿越**：`CheckpointArchiver` 产出固定 6 项 `.tar.gz`，防 TarSlip，过 `LeakageTripwire` 与 SHA-256 并支持 `git apply` | 工程 | `D52` + `A12` |
+| `C93` | **独立子仓库边界与零反向污染**：`tidaltolabs-agent-evolve` 归属第 9 个独立子仓库 `TidaltoLabs/agent-evolve`（`repos/agent-evolve`，第 10 个 PyPI 包，PEP 420；全生态 9 子仓 / 13 公开包），最小生产包顶层导入零加载 `agent_evolve`/`agent_eval` | 客观 | `D51` + `C01` + `A12` |
+| `C94` | **差分镜像同源部署、预算熔断与全链路可观测**：`FROM <base-app-image>` 增量构建、独立 Worker + 受鉴权 REST、`EvolveBudgetGuard` 硬上限与 `EvolveRunStore` 追踪 | 工程 | `D49` + `D52` + `A12` |
