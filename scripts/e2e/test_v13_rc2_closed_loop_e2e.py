@@ -45,6 +45,8 @@ from typing import Any
 import httpx
 import uvicorn
 from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.responses import JSONResponse
 from sqlalchemy import JSON, Column, DateTime, Integer, MetaData, String, Table, Text, event, select
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from tidaltolabs.agent_core import (
@@ -79,6 +81,7 @@ from tidaltolabs.agent_runtime import (
     CheckpointIntegrityError,
     CheckpointNotFoundError,
     CheckpointRecord,
+    LocalFsCheckpointArchiveStorage,
     ObjectStorageCheckpointArchiveAdapter,
     PinnedCheckpointRef,
     compute_bundle_sha256,
@@ -99,8 +102,8 @@ from tidaltolabs.agent_runtime_sqlalchemy import (
     build_checkpoint_tables,
 )
 
-# 默认最小 5 包隔离环境（protocol/llm/core/eval/evolve）
-DEFAULT_MIN5_VENV = Path("/tmp/agent-kit-1.3rc2-min5-venv")
+# 默认最小 5 包隔离环境（protocol/llm/core/eval/evolve，指向本轮 GA 修瑕隔离环境）
+DEFAULT_MIN5_VENV = Path("/tmp/agent-kit-1.3ga-min5-venv")
 
 # 测试常量（仅本机内存回环专用，非真实生产凭据）
 _ADMIN_TOKEN = "rc2-e2e-admin-token"
@@ -166,7 +169,12 @@ def _make_sqlite_engine(db_path: Path) -> AsyncEngine:
     return engine
 
 
-def _build_admin_auth_dependency() -> Any:
+def _build_admin_auth_dependency(
+    *,
+    user_id: str = "admin-001",
+    username: str = "张管理员",
+    display_name: str | None = None,
+) -> Any:
     """独立管理端 Bearer 鉴权依赖（拒绝无凭据或 Worker HMAC 请求）。"""
 
     async def _require_admin(request: Request) -> dict[str, str]:
@@ -178,7 +186,10 @@ def _build_admin_auth_dependency() -> Any:
         token = auth[len("Bearer ") :].strip()
         if not hmac.compare_digest(token, _ADMIN_TOKEN):
             raise HTTPException(status_code=403, detail="管理端 Token 无效")
-        return {"user_id": "admin-001", "username": "张管理员"}
+        actor = {"user_id": user_id, "username": username}
+        if display_name is not None:
+            actor["display_name"] = display_name
+        return actor
 
     return _require_admin
 
@@ -338,6 +349,45 @@ async def _test_http_closed_loop(work_dir: Path) -> dict[str, Any]:
             evolve_run_store=run_store,
             worker_auth_dependency=Depends(_build_worker_auth_dependency()),
             archive_storage=archive_storage,
+        )
+    )
+    # 挂载返回 JSONResponse 的 response_wrapper 路由，用于校验分页响应头透传（GA-1）
+    app.include_router(
+        create_evolve_admin_router(
+            checkpoint_store=ckpt_store,
+            evolve_run_store=run_store,
+            admin_auth_dependency=Depends(
+                _build_admin_auth_dependency(
+                    user_id="admin-002",
+                    username="mgr",
+                    display_name="王服务端管理员",
+                )
+            ),
+            default_runtime_key=_RUNTIME_ALPHA,
+            archive_storage=archive_storage,
+            leak_markers=("expected_answer", "sk-secret"),
+            response_wrapper=lambda payload: JSONResponse(
+                content={"code": 0, "data": jsonable_encoder(payload)}
+            ),
+            prefix="/wrapped",
+        )
+    )
+    # 挂载自定义 admin_display_name_extractor 路由（GA-3）
+    app.include_router(
+        create_evolve_admin_router(
+            checkpoint_store=ckpt_store,
+            evolve_run_store=run_store,
+            admin_auth_dependency=Depends(
+                _build_admin_auth_dependency(
+                    user_id="admin-003",
+                    username="reviewer",
+                    display_name="应被自定义提取器覆盖",
+                )
+            ),
+            default_runtime_key=_RUNTIME_ALPHA,
+            archive_storage=archive_storage,
+            admin_display_name_extractor=lambda actor: f"自定义-{actor['user_id']}",
+            prefix="/custom-extractor",
         )
     )
 
@@ -1075,10 +1125,220 @@ async def _test_http_closed_loop(work_dir: Path) -> dict[str, Any]:
             assert term_rows[0]["tenantScope"] == r09_scope
             assert term_rows[0].get("errorMessage") is None
 
+            # --- GA 修瑕回归专项断言（使用独立 tenant_scope="tenant_ga_polish" 避免干扰既有分页计数）---
+            ga_scope = "tenant_ga_polish"
+
+            # GA-1：response_wrapper 返回 JSONResponse 时仍保留 X-Total-Count 与 X-Has-More 响应头
+            r_wrap_ckpts = await client.get(
+                "/wrapped/checkpoints",
+                params={
+                    "appVersion": "1.3.0",
+                    "tenantScope": _TENANT_SCOPE,
+                    "limit": 1,
+                    "offset": 0,
+                },
+                headers=admin_headers,
+            )
+            assert r_wrap_ckpts.status_code == 200, r_wrap_ckpts.text
+            wrap_ckpt_body = r_wrap_ckpts.json()
+            assert wrap_ckpt_body["code"] == 0
+            assert len(wrap_ckpt_body["data"]) == 1
+            assert r_wrap_ckpts.headers["x-total-count"] == "4", r_wrap_ckpts.headers
+            assert r_wrap_ckpts.headers["x-has-more"] == "true", r_wrap_ckpts.headers
+
+            r_wrap_runs = await client.get(
+                "/wrapped/evolve/runs",
+                params={
+                    "runtimeKey": _RUNTIME_ALPHA,
+                    "tenantScope": r09_scope,
+                    "limit": 1,
+                    "offset": 0,
+                },
+                headers=admin_headers,
+            )
+            assert r_wrap_runs.status_code == 200, r_wrap_runs.text
+            wrap_run_body = r_wrap_runs.json()
+            assert wrap_run_body["code"] == 0
+            assert len(wrap_run_body["data"]) == 1
+            assert r_wrap_runs.headers["x-total-count"] == "4", r_wrap_runs.headers
+            assert r_wrap_runs.headers["x-has-more"] == "true", r_wrap_runs.headers
+
+            # GA-2：仅修改 hook_configs / lexicon_overlay 的父子 Checkpoint，inspection 输出非空 surfaceDiff
+            ga_parent_bundle = {
+                "system_prompts": {"main": "保持不变的系统提示词。"},
+                "hook_configs": {"pre_tool": {"timeout_ms": 1000, "mode": "strict"}},
+                "lexicon_overlay": {"毛利口径": "含税旧定义"},
+            }
+            ga_child_bundle = {
+                "system_prompts": {"main": "保持不变的系统提示词。"},
+                "hook_configs": {"pre_tool": {"timeout_ms": 2500, "mode": "strict"}},
+                "lexicon_overlay": {"毛利口径": "不含税新定义"},
+            }
+            await publisher.register_checkpoint(
+                runtime_key=_RUNTIME_ALPHA,
+                checkpoint_id="cp-ga-parent",
+                bundle=ga_parent_bundle,
+                tenant_scope=ga_scope,
+                app_version="1.3.0",
+                app_base_commit="gaparent",
+                min_code_version="1.3.0",
+                eval_summary={"gatePassed": True},
+                status="eval_passed",
+            )
+            await publisher.register_checkpoint(
+                runtime_key=_RUNTIME_ALPHA,
+                checkpoint_id="cp-ga-child",
+                bundle=ga_child_bundle,
+                tenant_scope=ga_scope,
+                app_version="1.3.0",
+                app_base_commit="gachild",
+                min_code_version="1.3.0",
+                parent_id="cp-ga-parent",
+                eval_summary={"gatePassed": True},
+                status="eval_passed",
+            )
+            r_ga_insp = await client.get(
+                "/checkpoints/cp-ga-child/inspection",
+                params={
+                    "runtimeKey": _RUNTIME_ALPHA,
+                    "tenantScope": ga_scope,
+                    "sections": "surface_diff",
+                },
+                headers=admin_headers,
+            )
+            assert r_ga_insp.status_code == 200, r_ga_insp.text
+            ga_diff = r_ga_insp.json()["surfaceDiff"]
+            assert ga_diff["hasParent"] is True
+            assert "hook_configs/pre_tool" in ga_diff["changed"], ga_diff
+            assert "lexicon_overlay/毛利口径" in ga_diff["changed"], ga_diff
+            assert "2500" in ga_diff["unifiedDiff"], ga_diff
+            assert "不含税新定义" in ga_diff["unifiedDiff"], ga_diff
+
+            # GA-3：review_checkpoint 优先使用服务端 admin 显示名与自定义提取器覆盖客户端 reviewedByName
+            r_ga_rev_default = await client.post(
+                "/wrapped/checkpoints/cp-ga-child/review",
+                json={
+                    "runtimeKey": _RUNTIME_ALPHA,
+                    "tenantScope": ga_scope,
+                    "decision": "approve",
+                    "reviewedByName": "客户端伪造姓名",
+                },
+                headers=admin_headers,
+            )
+            assert r_ga_rev_default.status_code == 200, r_ga_rev_default.text
+            assert r_ga_rev_default.json()["data"]["reviewedByName"] == "王服务端管理员", r_ga_rev_default.text
+
+            r_ga_rev_custom = await client.post(
+                "/custom-extractor/checkpoints/cp-ga-parent/review",
+                json={
+                    "runtimeKey": _RUNTIME_ALPHA,
+                    "tenantScope": ga_scope,
+                    "decision": "approve",
+                    "reviewedByName": "客户端伪造姓名2",
+                },
+                headers=admin_headers,
+            )
+            assert r_ga_rev_custom.status_code == 200, r_ga_rev_custom.text
+            assert r_ga_rev_custom.json()["reviewedByName"] == "自定义-admin-003", r_ga_rev_custom.text
+
+            # GA-4：RestCheckpointPublisher(upload_mode="multipart") + HMAC 真实对接 POST /internal/evolve/checkpoints
+            mp_events: dict[str, Any] = {}
+
+            async def _capture_mp_req(req: httpx.Request) -> None:
+                mp_events["content_type"] = req.headers.get("content-type", "")
+                mp_events["has_base64_field"] = b"archiveBase64" in req.content
+
+            async def _capture_mp_resp(resp: httpx.Response) -> None:
+                mp_events["status_code"] = resp.status_code
+
+            mp_archive_path, mp_archive_sha = _create_sample_archive(
+                work_dir,
+                runtime_key=_RUNTIME_ALPHA,
+                checkpoint_id="cp-ga-multipart",
+                prompt_text="Multipart 上传验证提示词。",
+                eval_report={"gatePassed": True, "holdoutScore": 0.93},
+            )
+            mp_bytes = mp_archive_path.read_bytes()
+            async with httpx.AsyncClient(
+                base_url=server.base_url,
+                timeout=15.0,
+                event_hooks={"request": [_capture_mp_req], "response": [_capture_mp_resp]},
+            ) as mp_client:
+                mp_publisher = RestCheckpointPublisher(cp_cfg, client=mp_client)
+                mp_reg_res = await mp_publisher.register_checkpoint(
+                    runtime_key=_RUNTIME_ALPHA,
+                    checkpoint_id="cp-ga-multipart",
+                    bundle={"system_prompts": {"main": "Multipart 上传验证提示词。"}},
+                    tenant_scope=ga_scope,
+                    app_version="1.3.0",
+                    app_base_commit="gamultipart",
+                    min_code_version="1.3.0",
+                    eval_summary={"gatePassed": True, "holdoutScore": 0.93},
+                    archive_path=mp_archive_path,
+                    archive_sha256=mp_archive_sha,
+                    status="eval_passed",
+                    upload_mode="multipart",
+                )
+            assert mp_events.get("status_code") == 201, mp_events
+            assert mp_events.get("content_type", "").lower().startswith("multipart/form-data;"), mp_events
+            assert mp_events.get("has_base64_field") is False, mp_events
+            assert mp_reg_res["checkpointId"] == "cp-ga-multipart"
+            assert mp_reg_res["archiveSha256"] == mp_archive_sha
+
+            r_mp_dl = await client.get(
+                "/checkpoints/cp-ga-multipart/download",
+                params={"runtimeKey": _RUNTIME_ALPHA, "tenantScope": ga_scope},
+                headers=admin_headers,
+            )
+            assert r_mp_dl.status_code == 200, r_mp_dl.text
+            assert r_mp_dl.headers["x-checkpoint-sha256"] == mp_archive_sha
+            assert r_mp_dl.content == mp_bytes
+
+            # GA-6：open_archive_stream(..., max_bytes=...) 超限前置抛 CheckpointArchiveError
+            mp_uri = mp_reg_res["archiveUri"]
+            try:
+                async for _chunk in archive_storage.open_archive_stream(
+                    mp_uri,
+                    chunk_size=128,
+                    max_bytes=64,
+                ):
+                    pass
+                raise AssertionError("预期 ObjectStorageCheckpointArchiveAdapter.open_archive_stream 超限抛错")
+            except CheckpointArchiveError:
+                pass
+
+            local_storage = LocalFsCheckpointArchiveStorage(work_dir)
+            local_uri, _local_sha = await local_storage.put_archive(
+                "local_ga/cp-ga-multipart.tar.gz",
+                mp_bytes,
+            )
+            try:
+                async for _chunk in local_storage.open_archive_stream(
+                    local_uri,
+                    chunk_size=128,
+                    max_bytes=64,
+                ):
+                    pass
+                raise AssertionError("预期 LocalFsCheckpointArchiveStorage.open_archive_stream 超限抛错")
+            except CheckpointArchiveError:
+                pass
+
+            # 正向对照：max_bytes 等于归档精确字节数时应完整流式读取
+            streamed_buf = bytearray()
+            async for chunk in archive_storage.open_archive_stream(
+                mp_uri,
+                chunk_size=256,
+                expected_sha256=mp_archive_sha,
+                max_bytes=len(mp_bytes),
+            ):
+                streamed_buf.extend(chunk)
+            assert bytes(streamed_buf) == mp_bytes
+
             return {
                 "status": "ok",
                 "overfit_suspected_persisted_in_run_record": overfit_persisted,
                 "r09_regressions_passed": 7,
+                "ga_http_regressions_passed": 5,
                 "archive_sha256": archive_sha,
                 "sync1_applied": sync1.applied_count,
                 "sync2_applied": sync2.applied_count,
@@ -1171,6 +1431,21 @@ async def _test_shadow_and_replay() -> dict[str, Any]:
     )
     assert len(shadow.records) == 3
 
+    # GA-5：deny_predicate 返回空串或纯空白时 Fail-Closed 拦截，原因记为 denied_by_policy:predicate
+    shadow_empty_pred = ShadowWriteInterceptor(deny_predicate=lambda _call, _spec, _ctx: "")
+    verdict_empty = await shadow_empty_pred.before_tool(
+        ToolCallRequest("c_empty", "list_reports", {}), spec_read, mode, ctx
+    )
+    assert isinstance(verdict_empty, ToolShortCircuitOk)
+    assert shadow_empty_pred.records[-1].reason == "denied_by_policy:predicate"
+
+    shadow_ws_pred = ShadowWriteInterceptor(deny_predicate=lambda _call, _spec, _ctx: "   ")
+    verdict_ws = await shadow_ws_pred.before_tool(
+        ToolCallRequest("c_ws", "list_reports", {}), spec_read, mode, ctx
+    )
+    assert isinstance(verdict_ws, ToolShortCircuitOk)
+    assert shadow_ws_pred.records[-1].reason == "denied_by_policy:predicate"
+
     # 离线无库录播回放：on_miss="fail_closed" 严禁触发真实 handler
     fixture = ToolReplayFixture.from_trajectory(
         [
@@ -1194,6 +1469,7 @@ async def _test_shadow_and_replay() -> dict[str, Any]:
     return {
         "status": "ok",
         "shadow_blocked_count": len(shadow.records),
+        "shadow_empty_predicate_fail_closed": True,
         "replay_hit": True,
         "replay_miss_fail_closed": True,
         "real_handler_calls": real_handler_calls,
