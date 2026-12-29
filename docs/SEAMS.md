@@ -245,3 +245,49 @@ flowchart LR
 - **UTC 游标与 Multipart 归档上传（`agent-evolve`）**：
   - `RestReviewFeedbackSyncer.sync` 在双方时间戳皆可解析时按 UTC aware `datetime` 比较游标（Python 3.10 兼容 `Z`/`z`/偏移量与无时区默认 UTC），否则回退原字符串比较；`next_cursor` 仍保留原始 `reviewed_at`。
   - `RestCheckpointPublisher.register_checkpoint` 新增可选 `upload_mode: Literal["base64", "multipart"] = "base64"`（非法值抛 `ValueError`）；`multipart` 模式下剔除 `payload.archiveBase64`，仅传 `payload` 时仍保持 `multipart/form-data`，并基于 `req.read()` 精确请求体字节计算 HMAC/Bearer 鉴权头、保留含 boundary 的 `Content-Type`。
+
+---
+
+## 六、`v1.3.1` 生产调优与 R10 复审加固接缝（`feat/v1.3.1`，待锁步发版）
+
+> [!NOTE]
+> 以下接缝已在 6 个改动子仓本地分支 `feat/v1.3.1` 落地并通过 [R10 三轮独立红队盲审](reviews/R10-v1-3-1-redteam-audit.md)（**`PASS · P0=0, P1=0, P2=0`**），全部新增能力均保持可选默认兼容且**零 DDL 变更**；待波次锁步发版后切换为正式发布基线。
+
+### 6.1 评测诊断字段与裁决标记词清洗（`agent-eval`）
+- **`EvalSetSummary`**（`tidaltolabs.agent_eval.three_set_gate`）：新增可选诊断字段 `failure_breakdown: Mapping[str, int] | None = None`、`sample_notes: tuple[Mapping[str, Any], ...] = ()` 及序列化方法 `to_dict()`（构造期严格校验分类计数为非负整数、`sample_notes[i]['passed']` 为布尔值或 `None`）。
+- **`sanitize_verdict_markers`**（`tidaltolabs.agent_eval.leakage`）：清洗动态文本中的裁决敏感词（覆盖 snake/kebab/camel/Pascal/大小写/引号/JSON 键 18 种形态、防词内误杀如 `unrubricated`、合并重叠区间），若 `replacement` 自身命中敏感词则直接抛 `ValueError`。
+
+### 6.2 演进终态摘要同构与代表候选选取（`agent-evolve`）
+- **`EvolveResult.best_candidate_eval`**：无论 `KEEP_BASE` 或 `PROMOTE_CANDIDATE` 均保留当轮按 `(holdout, diag, regression)` 通过率选出的最佳候选 `ThreeSetEvaluation | None`（无已评估候选时为 `None`）。
+- **`eval_summary` 统一结构**：`KEEP_BASE` 与 `PROMOTE_CANDIDATE` 均统一产出包含 `baseline`、`best_candidate`、`outcomes`、`token_breakdown` 的 `eval_summary`（`KEEP_BASE` 顶层三集得分维持基线）；`build_archive_payloads()` 与 `summarize_proposal_outcome()` 使用 `(*DEFAULT_VERDICT_MARKERS, *extra_verdict_markers)` 清洗 `rationale`、`gate_verdict.reasons`、`failure_breakdown`、`sample_notes`、`validation_errors`、`eval_report.json` 与 `EVIDENCE.md`，且 `failure_breakdown` 清洗后键碰撞采用累加合并防丢计数。
+
+### 6.3 预算预检、幂等防双计与 4 Token 细项透传（`agent-llm` ↔ `agent-runtime-fastapi`）
+- **`EvolveBudgetGuard`**（`tidaltolabs.agent_llm.evolve_budget`）：
+  - 新增只读预检 `assert_within_budget() -> BudgetSnapshot`（到达上限或已熔断立即抛 `BudgetExceededError`，不突变累计计数、不锁存 `exceeded_dimension`）；
+  - `record(..., charge_id: str | None = None)` 使用 `threading.Lock` 保护原子累加与幂等去重（空白 `charge_id` 不误去重，熔断态重放仍抛 `BudgetExceededError`）；
+  - `BudgetSnapshot` 与累加逻辑贯通 4 项 Token 细项：`prompt_tokens`、`completion_tokens`、`cached_tokens`、`reasoning_tokens`。
+- **`WorkerRunEventBody` 与零 DDL 单调合并**（`tidaltolabs.agent_runtime_fastapi`）：
+  - `WorkerRunEventBody` 新增 4 项可选非负整数 Token 细项字段，`@field_validator(..., mode="before")` 显式拒绝 `bool`（返 HTTP **422**）；
+  - 复用既有 `agent_evolve_run.eval_summary_json`（**零 DDL 变更**）；`_merge_token_breakdown` 以既有摘要为基底保留合并（局部更新不再抹除 `baseline` 或已有 `token_breakdown`），同时识别 `token_breakdown` 与 `tokenBreakdown` 双键并执行单调 `max` 合并后统一收口为 `token_breakdown`（移除 `tokenBreakdown` 别名，无有效细项时不强加空键）。
+
+### 6.4 提案并发控制、共享诊断与 OpenAI 兼容客户端（`agent-evolve`）
+- **`EvolveConfig.proposal_concurrency: int = 2`**：校验 `>= 1` 且拒 `bool`；设为 `1` 时严格按 `INV -> DOM` 串行执行并直接传播异常，`>= 2` 时经 `asyncio.Semaphore` 并发执行。
+- **推理与编辑原语**（由 `tidaltolabs.agent_evolve` 导出）：
+  - `SharedDiagnosisProposalGenerator`：跨 `INV`/`DOM` 共享单次诊断挂账（首轮诊断抛错不缓存异常、无死锁）；
+  - `strip_think_blocks` / `extract_json_object` / `apply_surgical_prompt_edits`：线性抗 ReDoS 剥离 `<think>` 块、精确提取 JSON 对象（拒数组）与外科式局部提示词补丁应用；
+  - `OpenAiCompatEvolveClient`：`timeout_sec` 强制 `math.isfinite` 且 `> 0`；请求强制 `follow_redirects=False` + `assert_same_origin(base_origin, resp.url)` 阻断跨域 302；流式断流/超时或 HTTP `504` 降档重试时，通过 `_StreamAttemptError` 捕获局部 `usage`（含无换行残帧刷新），按 `f"{charge_id}:attempt{attempt_idx}"` 独立入账；`BudgetExceededError` 立即中断重试并上抛。
+
+### 6.5 样本池、确定性切分、回填保护与敏感键库（`agent-evolve`）
+- **`TracePoolStore`**（`trace_pool.py`）：`mkstemp` + `os.replace` 原子写、逐级祖先目录 symlink 拦截（仅豁免 macOS 系统顶层 `/var`/`/tmp`/`/etc`）与高信号淘汰。
+- **`split_three_sets`**：跨轮确定性且两两互斥的三集（`diag`/`regression`/`holdout`）切分，与输入顺序无关。
+- **`collect_with_backfill`**：冷启动历史回填阶段传 `persist_cursor=False`，保护 `FileTraceCursorStore` 增量游标不被旧游标回退覆盖。
+- **`ExperienceLibrary` 自愈防自锁**（`library.py`）：`rebuild_index()` 对 `INDEX.md` 全部插值字段统一 `_clean()` 并原子写；在 `sanitize_verdict_markers=True` 时逐行原子重写自愈 `entries.jsonl`、`human_reviews.jsonl` 与 `no_entry_log.jsonl`；`_load_checkpoint_domain_index()` 跳过 symlink 与非法目录名，仅信任通过校验的 `domain_dir.name`（`record_human_review()` 遇非法缓存域安全回落 `"general"`）。
+- **敏感轨迹键常量**（`trace_source.py`）：导出 `DEFAULT_SENSITIVE_TRACE_KEYS`（已增补 `client_secret`、`private_key`、`x_api_key`、`set_cookie`、`id_token`、`auth_token`、`session_id`、`dsn`、`raw_token`）与 `SQL_BI_FORBIDDEN_TRACE_KEYS`（默认 `forbidden_keys=()` 零破坏）。
+
+### 6.6 轨迹转离线回放夹具构建器（`agent-core` ↔ `agent-evolve`）
+- **`TraceToReplayFixtureBuilder`**：规范定义与导出于 `tidaltolabs.agent_core.checkpoint`（`replay_builder.py`），并由 `tidaltolabs.agent_evolve` 顶层再导出（保持 `agent-evolve` 无额外硬依赖）。
+- 区分 `allowed_tools=None`（不限制）与 `allowed_tools=[]`（录 0 条）；递归脱敏覆盖 JSON 字符串内嵌对象/数组（`{`/`[` 开头）并规范回写；防护 1200 层深嵌套与循环引用（`max_depth=32` + 活动栈 `seen`，返回 `"[DEPTH_LIMITED]"` / `"[CIRCULAR]"` 且放行共享 DAG）；`_truncate_output` 保证截断后长度严格 `<= max_output_chars`。
+
+### 6.7 前端强类型与零 DDL `reasoningTokens` 回落（`agent-web-core`）
+- **`@tidaltolabs/agent-client`**（`checkpoint-types.ts`）：新增导出 `EvalSampleNote`、`EvalSetSummaryView`、`EvolveOutcomeSummary`、`EvolveTokenBreakdown`；在 `CheckpointEvalSummary` 显式补齐 `tool_error_rate`、`avg_steps`、`tokensUsed`/`tokens_used`、`costUsd`/`cost_usd`、`gateVerdict`/`gate_verdict` 及可选 `baseline`/`bestCandidate`/`best_candidate`/`outcomes`/`tokenBreakdown`。
+- **`@tidaltolabs/agent-state`**（`checkpoint-series.ts`）：`normalizeCheckpointConvergencePoint` 支持零 DDL `reasoningTokens` 回落读取——顶层 `reasoningTokens`/`reasoning_tokens` 优先（`0` 与非法值不穿透回落）；仅在顶层缺失或为 `null`/`undefined` 时，按 `acceptSnakeCase` 兼容回落读取 `evalSummary.token_breakdown.reasoning_tokens`（含 `eval_summary`/`tokenBreakdown`/`reasoningTokens` 变体），继续执行非负整数严格校验。

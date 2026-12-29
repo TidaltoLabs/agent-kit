@@ -1,6 +1,36 @@
-# TidaltoLabs Agent Kit 接入选型与迁移指南（`v1.3-rc.1 -> rc.2` / `v1.2 -> v1.3` / `v1.1 -> v1.2` / `v1.0 -> v1.1`）
+# TidaltoLabs Agent Kit 接入选型与迁移指南（`v1.3 -> v1.3.1` / `v1.3-rc.1 -> rc.2` / `v1.2 -> v1.3` / `v1.1 -> v1.2` / `v1.0 -> v1.1`）
 
-本指南面向 `agent-kit` 系列宿主应用提供 **`v1.3.0-rc.1 -> v1.3.0-rc.2` 升级说明**（本地候选，已过 R09 盲审待发版）、**`v1.2.0 -> v1.3.0` 零破坏增量接入指南**、**`v1.1 -> v1.2` 零破坏演进指引**、静态兼容性检查 CLI 用法，并完整保留 **`v1.0.0 -> v1.1.0` 历史破坏性变更迁移清单**与**全 24 个多参构造器 `Ports × Config` 新基线对照表**。
+本指南面向 `agent-kit` 系列宿主应用提供 **`v1.3.0 -> v1.3.1` 零破坏升级说明**（已过 R10 三轮盲审待锁步发版）、**`v1.3.0-rc.1 -> v1.3.0-rc.2` 升级说明**、**`v1.2.0 -> v1.3.0` 零破坏增量接入指南**、**`v1.1 -> v1.2` 零破坏演进指引**、静态兼容性检查 CLI 用法，并完整保留 **`v1.0.0 -> v1.1.0` 历史破坏性变更迁移清单**与**全 24 个多参构造器 `Ports × Config` 新基线对照表**。
+
+---
+
+## 零-D、`v1.3.0 -> v1.3.1` 零破坏升级说明（R10 三轮盲审 PASS，待锁步发版）
+
+> [!NOTE]
+> **零破坏与零 DDL 声明**：`v1.3.1` 全部新增字段、参数与工具函数均为**可选且默认向后兼容** `v1.3.0` GA；**零数据库 DDL 变更**（Token 4 细项与评估摘要统一承载于既有 `agent_evolve_run.eval_summary_json` 列）。详细接缝契约见 [SEAMS.md §六](SEAMS.md)，审计证据见 [R10 报告](reviews/R10-v1-3-1-redteam-audit.md)。
+
+### 1. 推荐接入点（全部可选）
+
+| 能力领域 | 推荐新入口 / 参数 | 接入收益 |
+| --- | --- | --- |
+| **预算只读预检与幂等记账** | `EvolveBudgetGuard.assert_within_budget()`、`record(..., charge_id=...)` | 调用 LLM 前零副作用预检超限；并发/重试场景按 `charge_id` 幂等防双计，并自动累计 `prompt`/`completion`/`cached`/`reasoning` 4 项 Token |
+| **串行提案与共享诊断** | `EvolveConfig(proposal_concurrency=1)`、`SharedDiagnosisProposalGenerator` | 规避网关限流或便于复现时按 `INV -> DOM` 严格串行；单次共享诊断节省重复 Token 开销 |
+| **OpenAI 兼容推理客户端** | `OpenAiCompatEvolveClient`、`strip_think_blocks`、`extract_json_object`、`apply_surgical_prompt_edits` | 内建 `<think>` 剥离、抗 ReDoS JSON 提取、504 单次降档与流式 Token 细项解析 |
+| **样本池与增量回填保护** | `TracePoolStore`、`split_three_sets`、`collect_with_backfill` | 原子写与祖先目录防 symlink 淘汰高信号样本；确定性互斥三集切分；冷启动回填不回退增量游标 |
+| **经验库防自锁与敏感键库** | `ExperienceLibrary.rebuild_index()`、`DEFAULT_SENSITIVE_TRACE_KEYS`、`SQL_BI_FORBIDDEN_TRACE_KEYS` | 清洗 `INDEX.md` 并原地原子自愈存量脏 JSONL（防下轮 `LeakageTripwire` 自锁）；按需组合传入 `forbidden_keys` 拦截常见敏感键（默认 `()` 不破坏既有调用） |
+| **离线回放夹具构建** | `TraceToReplayFixtureBuilder`（`agent_core.checkpoint` 导出，`agent_evolve` 再导出） | 从脱敏生产轨迹一键导出兼容 `ToolRecordReplayInterceptor` 的夹具（支持嵌套 JSON 字符串脱敏、深度/循环引用防护与严格截断上限） |
+| **评测诊断细项与前端回落** | `EvalSetSummary.failure_breakdown` / `sample_notes` / `to_dict()`、`sanitize_verdict_markers`；TS `EvalSampleNote` / `EvalSetSummaryView` / `EvolveOutcomeSummary` / `EvolveTokenBreakdown` | `KEEP_BASE` 与 `PROMOTE_CANDIDATE` 统一输出完整 `eval_summary`；零 DDL 下 `normalizeCheckpointConvergencePoint` 自动从 `evalSummary.token_breakdown.reasoning_tokens` 回落读取 `reasoningTokens` |
+
+### 2. 两处安全语义收紧（升级前须知）
+
+1. **`OpenAiCompatEvolveClient` 重试按 attempt 独立记账与安全校验**：
+   - 首轮发生超时（如 `httpx.ReadTimeout`）或 HTTP `504` 并触发降档重试时，首轮已到达的局部 `usage` 与 1 次调用会先按 `f"{charge_id}:attempt{attempt_idx}"` 入账，次轮重试再单独记账（例如单次降档成功现在记 **`calls_used == 2`**，而非旧版的 `1`）。若宿主单测断言旧计次口径，请同步调整为按 attempt 计次；
+   - 触发 `BudgetExceededError` 时立即上抛中断后续重试；`timeout_sec` 拒绝 `NaN`/`Inf`/`<= 0`/`bool`；发送请求强制 `follow_redirects=False` 并阻断跨域 302 重定向。
+2. **`WorkerRunEventBody` 拒绝 `bool` Token 与局部摘要保留合并**：
+   - `prompt_tokens`、`completion_tokens`、`cached_tokens`、`reasoning_tokens` 传入布尔值（`true`/`false`）现显式返回 HTTP **422**（不再静默强转为 `1`/`0`）；
+   - 当 Worker 仅上报局部 `eval_summary`（如 `{"note": "partial"}`）且顶层 4 项均为 `None` 时，服务端不再裸覆盖抹除既有 `baseline` 与 `token_breakdown`，而是以既有摘要为基底保留合并；摘要内若同时出现 `tokenBreakdown` 与 `token_breakdown`，则按单调 `max` 合并后统一收口为 `token_breakdown` 并移除 `tokenBreakdown` 别名。
+
+> 附加防御性变更提示：`TraceToReplayFixtureBuilder` 现严格保证截断后总长度 `<= max_output_chars`（含截断标记本身），超深嵌套与循环引用输出 `"[DEPTH_LIMITED]"` / `"[CIRCULAR]"`；`ExperienceLibrary.rebuild_index()` 默认在 `sanitize_verdict_markers=True` 时原地原子自愈 3 份 JSONL 并仅信任校验后的 `domain_dir.name`。
 
 ---
 
