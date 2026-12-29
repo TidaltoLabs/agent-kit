@@ -3,14 +3,33 @@
 最后更新：2026-12-30
 
 本文档记录 `agent-kit` 各子仓库的演进基线、公开 PyPI / npm 包清单及跨仓依赖对齐状态：
-- **当前公网正式稳定基线**：**`v1.3.1` GA**（**9 子仓 / 13 公开包：10 PyPI + 3 npm**，npm `dist-tags.latest=1.3.1`，历史 `rc=1.3.0-rc.2`；协同 `markdown-kit@0.8.x`；详见下方「零」节）。
-- **上一公网正式稳定基线（历史留档）**：**`v1.3.0` GA**（9 子仓 / 13 公开包：10 PyPI + 3 npm）。
-- **更早正式稳定基线（历史留档）**：**`v1.2.0` GA**（8 子仓 / 12 公开包：9 PyPI + 3 npm）。
+- **当前公网正式稳定基线**：**`v1.3.2` GA**（**9 子仓 / 13 公开包：10 PyPI + 3 npm**，npm `dist-tags.latest=1.3.2`，历史 `rc=1.3.0-rc.2`；协同 `markdown-kit@0.8.x`；详见下方「零」节）。
+- **上一公网正式稳定基线（历史留档）**：**`v1.3.1` GA**（9 子仓 / 13 公开包：10 PyPI + 3 npm）。
+- **更早正式稳定基线（历史留档）**：**`v1.3.0` GA**（9 子仓 / 13 公开包） / **`v1.2.0` GA**（8 子仓 / 12 公开包）。
 - **上一公网预发布基线（历史留档）**：**`v1.3.0-rc.2`**（9 子仓 / 13 公开包：PyPI `1.3.0rc2` + npm `rc: 1.3.0-rc.2`）。
 
-跨包接缝契约总表见 [跨包接缝契约总表](SEAMS.md)，`v1.3.0 -> v1.3.1`、`v1.2 -> v1.3` / `v1.1 -> v1.2` 演进与 `v1.0 -> v1.1` 历史迁移对照见 [迁移指南](MIGRATION.md)。
+跨包接缝契约总表见 [跨包接缝契约总表](SEAMS.md)，`v1.3.1 -> v1.3.2`、`v1.3.0 -> v1.3.1`、`v1.2 -> v1.3` / `v1.1 -> v1.2` 演进与 `v1.0 -> v1.1` 历史迁移对照见 [迁移指南](MIGRATION.md)。
 
-## 零、`v1.3.1` GA 锁步正式版子仓库矩阵（✅ 已公网正式发布并纯稳定版终验全绿）
+## 零、`v1.3.2` GA 锁步正式版子仓库矩阵（✅ 已公网正式发布并纯稳定版终验全绿）
+
+> [!NOTE]
+> 基于生产类 K8s 宿主 `v1.3.1` 实机烟测反馈的 1 项 P0 确定性 Bug 修复 + 3 项 P1 高 ROI 工程增强（另顺手根治 `agent-web-demo` `m49` 归档下载测试的 `fake-timer`/异步 `CompressionStream` 偶发抖动），已在 4 个改动子仓落地并经 [R11 四轮独立只读红队盲审](reviews/R11-v1-3-2-redteam-audit.md) 取得 **`PASS (P0 = 0, P1 = 0, P2 = 1)`**（仅 1 项存量非阻塞 CPython `linecol()` 备注），通过 `scripts/e2e/test_v132_e2e.py` 4 场景零 Mock 闭环 E2E 与 `test_v131_e2e.py` 回归后，全部 9 个子仓已合入 `main`、锁步升版至 **`1.3.2`**、跨仓依赖统一对齐 `>=1.3.2,<2.0` / `^1.3.2`（`version-matrix.mjs --strict` **0 漂移**），按 `L0 -> L1 -> L2 -> agent-evolve -> Demo` 拓扑完成公网正式发布（8 个发包仓均推送附注正式 Tag `v1.3.2`；`agent-web-demo` 仅推 `main` 不打 Tag 且 CI 首跑全绿）。**npm 3 包 `dist-tags.latest` 均已切换至 `1.3.2`（历史 `rc` 保持 `1.3.0-rc.2`）。**
+
+| 子仓库 | 层级 | 运行时 | 已发布正式版 | Commit / Tag | 入 `.gitmodules` | 核心演进与发布验证 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `agent-protocol` | L0 | Python + Node | `1.3.2` / `1.3.2` | `477d890` / `v1.3.2` | 是 | 锁步对齐 `1.3.2`（无功能代码改动）；Actions `52589682240` `success` |
+| `agent-llm` | L0 | Python | `1.3.2` | `f1159b7` / `v1.3.2` | 是 | 锁步对齐 `1.3.2`（无功能代码改动）；Actions `52589707564` `success` |
+| `safe-sql` | L0 | Python | `1.3.2` | `6d2d146` / `v1.3.2` | 是 | 锁步对齐 `1.3.2`（无功能代码改动）；Actions `52589730446` `success` |
+| `agent-core` | L1 | Python | `1.3.2` | `61cde54` / `v1.3.2` | 是 | `ToolRecordReplayInterceptor.stats_dict()`、`TraceToReplayFixtureBuilder._rollback_cut_for_markers` 防切碎 `[REDACTED]` 等哨兵；保持顶层 `__all__ == 80`；Actions `52590346187` `success` |
+| `agent-web-core` | L1 | Node / TS | `1.3.2`（2 包） | `0831516` / `v1.3.2` | 是 | 根导出 `EvolveReplayStats`、`EvolveOutcomeSummary`/`CheckpointEvalSummary` 补齐 `replayStats`/`replay_stats`/`candidate`；Actions `52590370082` `success` |
+| `agent-runtime` | L1 | Python | `1.3.2`（3 包） | `98174bc` / `v1.3.2` | 是 | 锁步对齐 `1.3.2` 与依赖下界 `>=1.3.2,<2.0`（无功能代码改动）；Actions `52591262288` `success` |
+| `agent-plugins` | L2 | Python | `1.3.2`（2 包） | `9d0bcf9` / `v1.3.2` | 是 | 锁步对齐 `1.3.2` 与依赖下界 `>=1.3.2,<2.0`（无功能代码改动）；Actions `52591863081` `success` |
+| `agent-evolve` | L2 | Python | `1.3.2`（第 10 PyPI 包） | `579e048` / `v1.3.2` | 是 | P0-1 `<think>` 字面量防截断/线性抗 DoS/防 `RecursionError`/围栏配对、P1-1 `reasoning_content`/`finish_reason`/`service_tier`/JSON 回退、P1-2 `replay_stats` 递归冻结/白名单/`EVIDENCE.md`、P1-3 `NETWORK_PRIVACY_TRACE_KEYS`；`engine.py` 797 LOC、零 `uv.lock`；Actions `52592348004` `success` |
+| `agent-web-demo` | Demo | Node / Vue 3 | `1.3.2`（`private`） | `2d3e819` / 无 Tag | 是 | 锁步对齐 `^1.3.2`；根治 `m49` 归档下载测试 `fake-timer` + 异步 `CompressionStream` 抖动（真实 `setTimeout` 轮询）；CI `52591275649` `success`（首跑通过，仅推 `main`） |
+
+> 注：公网 PyPI **纯稳定版（不带 `--prerelease`、`--no-cache`）** 全 10 包 `==1.3.2` 隔离共存验证通过（`tidaltolabs.__file__ is None`、`R132_PUB_FULL_10_OK`），`tidaltolabs-agent-evolve==1.3.2` 最小隔离零加载 `sqlalchemy`/`fastapi`/`uvicorn`/`tidaltolabs.agent_runtime`/`tidaltolabs.safe_sql` 验证通过（`R132_PUB_MIN_EVOLVE_ISOLATION_OK`）；npm 3 包 `dist-tags` 均已核验 `latest="1.3.2"` 且 `rc="1.3.0-rc.2"`。
+
+## 零-A、`v1.3.1` GA 锁步正式版子仓库矩阵（历史留档）
 
 > [!NOTE]
 > 基于数据中台生产首轮实机冒烟反馈的 6 项向后兼容、零 DDL 生产调优需求，已在 6 个改动子仓落地并经 [R10 三轮独立只读红队盲审](reviews/R10-v1-3-1-redteam-audit.md) 取得 **`PASS (P0 = 0, P1 = 0, P2 = 0)`**（14 项发现全部独立实测清零），通过 `scripts/e2e/test_v131_e2e.py` 6 场景零 Mock 闭环 E2E 与 `test_v13_rc2_closed_loop_e2e.py` 回归后，全部 9 个子仓已合入 `main`、锁步升版至 **`1.3.1`**、跨仓依赖统一对齐 `>=1.3.1,<2.0` / `^1.3.1`（`version-matrix.mjs --strict` **0 漂移**），按 `L0 -> L1 -> L2 -> agent-evolve -> Demo` 拓扑完成公网正式发布（8 个发包仓均推送附注正式 Tag `v1.3.1`；`agent-web-demo` 仅推 `main` 不打 Tag）。**npm 3 包 `dist-tags.latest` 均已切换至 `1.3.1`（历史 `rc` 保持 `1.3.0-rc.2`）。**
@@ -29,7 +48,7 @@
 
 > 注：公网 PyPI **纯稳定版（不带 `--prerelease`、`--no-cache`）** 全 10 包 `==1.3.1` 隔离共存验证通过（`tidaltolabs.__file__ is None`、`R131_PUB_FULL_10_OK`），`tidaltolabs-agent-evolve==1.3.1` 最小隔离零加载 `sqlalchemy`/`fastapi`/`uvicorn`/`tidaltolabs.agent_runtime`/`tidaltolabs.safe_sql` 验证通过（`R131_PUB_MIN_EVOLVE_ISOLATION_OK`）；npm 3 包 `dist-tags` 均已核验 `latest="1.3.1"` 且 `rc="1.3.0-rc.2"`。
 
-## 零-A、`v1.3.0` GA 锁步正式版子仓库矩阵（历史留档）
+## 零-B、`v1.3.0` GA 锁步正式版子仓库矩阵（历史留档）
 
 > [!NOTE]
 > 基于 `v1.3.0-rc.2` 获两大真实业务宿主（数据中台与寰汐）双双签字 **`Go`**，并合入 10 项 GA 前零破坏细节修瑕（`feat/v1.3-ga-polish`，通过全量单测、静态门禁与全新隔离 venv 闭环 E2E 回归），全部 9 个子仓已合入 `main`、锁步切正至 **`1.3.0`**、跨仓依赖统一对齐 `>=1.3.0,<2.0` / `^1.3.0`（`version-matrix.mjs --strict` **0 漂移**），按 `L0 -> L1 -> L2 -> agent-evolve -> Demo` 拓扑完成公网正式发布（8 个发包仓均推送附注正式 Tag `v1.3.0`，`agent-evolve` 分类器升级为 `Development Status :: 5 - Production/Stable`；`agent-web-demo` 仅推 `main` 不打 Tag）。**npm 3 包 `dist-tags.latest` 均已切换至 `1.3.0`（历史 `rc` 保持 `1.3.0-rc.2`）。**
@@ -48,7 +67,7 @@
 
 > 注：公网 PyPI **纯稳定版（不带 `--prerelease`、`--no-cache`）** 全 10 包 `==1.3.0` 隔离共存验证通过（`tidaltolabs.__file__ is None`），`tidaltolabs-agent-evolve==1.3.0` 最小隔离零加载 `sqlalchemy`/`fastapi`/`uvicorn`/`tidaltolabs.agent_runtime`/`tidaltolabs.safe_sql` 验证通过；npm 3 包 `dist-tags` 均已核验 `latest="1.3.0"` 且 `rc="1.3.0-rc.2"`。
 
-## 零-B、`v1.3.0-rc.2` 锁步预发布子仓库矩阵（历史留档）
+## 零-C、`v1.3.0-rc.2` 锁步预发布子仓库矩阵（历史留档）
 
 > [!NOTE]
 > 基于 `v1.3.0-rc.1` 叠加真实宿主（寰汐管理后台与数据中台）联审校准，全部 9 个子仓已合入 `main`、锁步升版至 `1.3.0rc2` / `1.3.0-rc.2`、对齐跨仓依赖（`>=1.3.0rc2,<2.0` / `^1.3.0-rc.2`）并完成 `L0 -> L1 -> L2 -> agent-evolve -> Demo` 拓扑公网预发布（8 个发包仓均推送附注 Tag `v1.3.0-rc.2`；`agent-web-demo` 仅推 `main` 不打 Tag）。**npm 3 包 `dist-tags.latest` 仍安全保留 `1.2.0` GA，`rc` 已切换至 `1.3.0-rc.2`。**
@@ -67,7 +86,7 @@
 
 > 注：公网 PyPI 全 10 包 `==1.3.0rc2` 无缓存隔离共存验证通过（`tidaltolabs.__file__ is None`），`tidaltolabs-agent-evolve==1.3.0rc2` 最小隔离零加载 `sqlalchemy`/`fastapi`/`uvicorn`/`tidaltolabs.agent_runtime`/`tidaltolabs.safe_sql` 验证通过；npm 3 包 `dist-tags` 均已核验 `rc="1.3.0-rc.2"` 且 `latest="1.2.0"`；已通过 [R09 第二轮独立只读红队盲审](reviews/R09-v1-3-rc2-redteam-audit.md)（**`PASS · P0=0, P1=0`**）。
 
-## 零-C、`v1.3.0-rc.1` 锁步预发布子仓库矩阵（历史留档）
+## 零-D、`v1.3.0-rc.1` 锁步预发布子仓库矩阵（历史留档）
 
 > [!NOTE]
 > 上一预发布基线（已由上方 `v1.3.0-rc.2` 取代），第 9 独立仓 `TidaltoLabs/agent-evolve` 在本版首次建仓入 `.gitmodules` 并正式迁入 `scripts/repos.mjs`。
@@ -116,20 +135,20 @@
 | `agent-plugins` | L2 | Python | `1.1.0`（2 包） | `e0eb3f1` / `v1.1.0` | 插件分层、`entry_points`、11 构造器 `*Config` 收敛、`ThrottledCardStreamSink` 熔断态对齐、零 `agent-runtime` 渗漏；锁步切正 `1.1.0` |
 | `agent-web-demo` | Demo | Node / Vue 3 | `1.1.0`（`private`） | `908edb4`（仅 `main`） | 依赖对齐 `^1.1.0`、`mockFetch.ts` 对齐 `1.1.0`、`htmlSanitizer.ts` 注释节点修复；37/37 测试通过、远端 CI 绿灯 |
 
-## 三、公开 PyPI 包清单（10 包已正式发布 `1.3.1` GA，PEP 420 `tidaltolabs.*`）
+## 三、公开 PyPI 包清单（10 包已正式发布 `1.3.2` GA，PEP 420 `tidaltolabs.*`）
 
 | 所属仓库 | PyPI 分发名 | Import 命名空间 | 正式稳定线 (`GA`) | 历史 RC 线（`v1.3.0-rc.2`） | 上一正式版 |
 | --- | --- | --- | --- | --- | --- |
-| `agent-protocol` | `tidaltolabs-agent-protocol` | `tidaltolabs.agent_protocol` | `1.3.1` | `1.3.0rc2` | `1.3.0` |
-| `agent-llm` | `tidaltolabs-agent-llm` | `tidaltolabs.agent_llm` | `1.3.1` | `1.3.0rc2` | `1.3.0` |
-| `safe-sql` | `tidaltolabs-safe-sql` | `tidaltolabs.safe_sql` | `1.3.1` | `1.3.0rc2` | `1.3.0` |
-| `agent-core` | `tidaltolabs-agent-core` | `tidaltolabs.agent_core` | `1.3.1` | `1.3.0rc2` | `1.3.0` |
-| `agent-runtime` | `tidaltolabs-agent-runtime` | `tidaltolabs.agent_runtime` | `1.3.1` | `1.3.0rc2` | `1.3.0` |
-| `agent-runtime` | `tidaltolabs-agent-runtime-fastapi` | `tidaltolabs.agent_runtime_fastapi` | `1.3.1` | `1.3.0rc2` | `1.3.0` |
-| `agent-runtime` | `tidaltolabs-agent-runtime-sqlalchemy` | `tidaltolabs.agent_runtime_sqlalchemy` | `1.3.1` | `1.3.0rc2` | `1.3.0` |
-| `agent-plugins` | `tidaltolabs-agent-plugins` | `tidaltolabs.agent_plugins` | `1.3.1` | `1.3.0rc2` | `1.3.0` |
-| `agent-plugins` | `tidaltolabs-agent-eval` | `tidaltolabs.agent_eval` | `1.3.1` | `1.3.0rc2` | `1.3.0` |
-| `agent-evolve` | `tidaltolabs-agent-evolve` | `tidaltolabs.agent_evolve` | `1.3.1` | `1.3.0rc2` | `1.3.0` |
+| `agent-protocol` | `tidaltolabs-agent-protocol` | `tidaltolabs.agent_protocol` | `1.3.2` | `1.3.0rc2` | `1.3.1` |
+| `agent-llm` | `tidaltolabs-agent-llm` | `tidaltolabs.agent_llm` | `1.3.2` | `1.3.0rc2` | `1.3.1` |
+| `safe-sql` | `tidaltolabs-safe-sql` | `tidaltolabs.safe_sql` | `1.3.2` | `1.3.0rc2` | `1.3.1` |
+| `agent-core` | `tidaltolabs-agent-core` | `tidaltolabs.agent_core` | `1.3.2` | `1.3.0rc2` | `1.3.1` |
+| `agent-runtime` | `tidaltolabs-agent-runtime` | `tidaltolabs.agent_runtime` | `1.3.2` | `1.3.0rc2` | `1.3.1` |
+| `agent-runtime` | `tidaltolabs-agent-runtime-fastapi` | `tidaltolabs.agent_runtime_fastapi` | `1.3.2` | `1.3.0rc2` | `1.3.1` |
+| `agent-runtime` | `tidaltolabs-agent-runtime-sqlalchemy` | `tidaltolabs.agent_runtime_sqlalchemy` | `1.3.2` | `1.3.0rc2` | `1.3.1` |
+| `agent-plugins` | `tidaltolabs-agent-plugins` | `tidaltolabs.agent_plugins` | `1.3.2` | `1.3.0rc2` | `1.3.1` |
+| `agent-plugins` | `tidaltolabs-agent-eval` | `tidaltolabs.agent_eval` | `1.3.2` | `1.3.0rc2` | `1.3.1` |
+| `agent-evolve` | `tidaltolabs-agent-evolve` | `tidaltolabs.agent_evolve` | `1.3.2` | `1.3.0rc2` | `1.3.1` |
 
 协同 `markdown-kit` 公开包依赖维持：`tidaltolabs-markdown-echarts>=0.8.1,<1.0`、`tidaltolabs-markdown-mermaid>=0.8.1,<1.0`、`tidaltolabs-morphdoc>=0.8.1,<1.0`。
 
@@ -137,9 +156,9 @@
 
 | 所属仓库 | npm 包名 | `latest` 稳定线（已发布） | `rc` 历史线 | 更早 `rc` 历史线 |
 | --- | --- | --- | --- | --- |
-| `agent-protocol` | `@tidaltolabs/agent-protocol` | `1.3.1` | `1.3.0-rc.2` | `1.3.0-rc.1` / `1.2.0-rc.3` / `1.1.0-rc.3` |
-| `agent-web-core` | `@tidaltolabs/agent-client` | `1.3.1` | `1.3.0-rc.2` | `1.3.0-rc.1` / `1.2.0-rc.3` / `1.1.0-rc.3` |
-| `agent-web-core` | `@tidaltolabs/agent-state` | `1.3.1` | `1.3.0-rc.2` | `1.3.0-rc.1` / `1.2.0-rc.3` / `1.1.0-rc.3` |
+| `agent-protocol` | `@tidaltolabs/agent-protocol` | `1.3.2` | `1.3.0-rc.2` | `1.3.0-rc.1` / `1.2.0-rc.3` / `1.1.0-rc.3` |
+| `agent-web-core` | `@tidaltolabs/agent-client` | `1.3.2` | `1.3.0-rc.2` | `1.3.0-rc.1` / `1.2.0-rc.3` / `1.1.0-rc.3` |
+| `agent-web-core` | `@tidaltolabs/agent-state` | `1.3.2` | `1.3.0-rc.2` | `1.3.0-rc.1` / `1.2.0-rc.3` / `1.1.0-rc.3` |
 
 > 注：`agent-web-demo` 保持 `private: true`，不向 npm 发包。
 

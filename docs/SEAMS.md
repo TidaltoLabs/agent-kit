@@ -294,10 +294,10 @@ flowchart LR
 
 ---
 
-## 七、`v1.3.2` 生产反馈修复与 R11 复审加固接缝（`feat/v1.3.2`，待锁步发版）
+## 七、`v1.3.2` 生产反馈修复与 R11 复审加固接缝（✅ 已随 `v1.3.2` GA 正式发布）
 
 > [!NOTE]
-> 以下改动已在 4 个改动子仓本地分支 `feat/v1.3.2` 落地并通过 [R11 四轮独立红队盲审](reviews/R11-v1-3-2-redteam-audit.md)（**`PASS · P0=0, P1=0, P2=1`**，仅 1 项存量非阻塞 CPython `linecol()` 备注）；全部新增字段/参数均为可选默认兼容且**零新依赖、零 DDL 变更**。
+> 以下改动已在 4 个改动子仓合入 `main` 并经 [R11 四轮独立红队盲审](reviews/R11-v1-3-2-redteam-audit.md) 取得 **`PASS · P0=0, P1=0, P2=1`**（仅 1 项存量非阻塞 CPython `linecol()` 备注），已随全 9 仓 / 13 包 **`v1.3.2` GA** 锁步正式发布；全部新增字段/参数均为可选默认兼容且**零新依赖、零 DDL 变更**。
 
 ### 7.1 抗 `<think>` 截断与线性抗 DoS JSON 提取（`agent-evolve`）
 - **`strip_think_blocks(text, *, drop_unclosed=True)`**（`proposal_helpers.py`）：采用无回溯 `_THINK_START_RE` + 线性 `_find_think_tag`（跳过属性引号内 `>` 与 `</think>`，支持 `<think/>` 零宽透传、排除 `<think-box>` 误匹配）；`drop_unclosed=False` 时仅剥离成对闭合 `<think>...</think>`。
