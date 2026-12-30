@@ -1,6 +1,28 @@
-# TidaltoLabs Agent Kit 接入选型与迁移指南（`v1.4.1 -> v1.5.0` / `v1.4.0 -> v1.4.1` / `v1.3.2 -> v1.4.0` / `v1.3.1 -> v1.3.2` / `v1.3 -> v1.3.1` / `v1.3-rc.1 -> rc.2` / `v1.2 -> v1.3` / `v1.1 -> v1.2` / `v1.0 -> v1.1`）
+# TidaltoLabs Agent Kit 接入选型与迁移指南（`v1.5.0 -> v1.5.1` / `v1.4.1 -> v1.5.0` / `v1.4.0 -> v1.4.1` / `v1.3.2 -> v1.4.0` / `v1.3.1 -> v1.3.2` / `v1.3 -> v1.3.1` / `v1.3-rc.1 -> rc.2` / `v1.2 -> v1.3` / `v1.1 -> v1.2` / `v1.0 -> v1.1`）
 
-本指南面向 `agent-kit` 系列宿主应用提供 **`v1.4.1 -> v1.5.0` 零破坏升级、Epoch Guard 热更安全闸与 B 刀 P0/P1 接入指引**（已正式发布 GA）、**`v1.4.0 -> v1.4.1` 零破坏缺陷收口与 FastAPI 集成避坑说明**（已正式发布 GA）、**`v1.3.2 -> v1.4.0` 零破坏框架化内收与行为收紧说明**（已正式发布 GA）、**`v1.3.1 -> v1.3.2` 零破坏升级说明**（已正式发布 GA）、**`v1.3.0 -> v1.3.1` 零破坏升级说明**、**`v1.3.0-rc.1 -> v1.3.0-rc.2` 升级说明**、**`v1.2.0 -> v1.3.0` 零破坏增量接入指南**、**`v1.1 -> v1.2` 零破坏演进指引**、静态兼容性检查 CLI 用法，并完整保留 **`v1.0.0 -> v1.1.0` 历史破坏性变更迁移清单**与**全 24 个多参构造器 `Ports × Config` 新基线对照表**。
+本指南面向 `agent-kit` 系列宿主应用提供 **`v1.5.0 -> v1.5.1` 零破坏流取消加固、方言注册表与 B 刀 P2 窄端口接入指引**（已正式发布 GA）、**`v1.4.1 -> v1.5.0` 零破坏升级、Epoch Guard 热更安全闸与 B 刀 P0/P1 接入指引**（已正式发布 GA）、**`v1.4.0 -> v1.4.1` 零破坏缺陷收口与 FastAPI 集成避坑说明**（已正式发布 GA）、**`v1.3.2 -> v1.4.0` 零破坏框架化内收与行为收紧说明**（已正式发布 GA）、**`v1.3.1 -> v1.3.2` 零破坏升级说明**（已正式发布 GA）、**`v1.3.0 -> v1.3.1` 零破坏升级说明**、**`v1.3.0-rc.1 -> v1.3.0-rc.2` 升级说明**、**`v1.2.0 -> v1.3.0` 零破坏增量接入指南**、**`v1.1 -> v1.2` 零破坏演进指引**、静态兼容性检查 CLI 用法，并完整保留 **`v1.0.0 -> v1.1.0` 历史破坏性变更迁移清单**与**全 24 个多参构造器 `Ports × Config` 新基线对照表**。
+
+---
+
+## 零-I、`v1.5.0 -> v1.5.1` 升级与 B 刀 P2 窄端口接入指引（✅ 已正式发布 GA）
+
+> [!NOTE]
+> **零破坏、零新依赖与零强制 DDL 声明**：`v1.5.1` 修复了 `v1.5.0` 宿主接入实测的流取消与 `getHeaders` TS DX 微瑕，并完整收口 B 刀 P2（`safe-sql` `DialectSpec`/`DialectRegistry` + `SqlAstGuardHook`，`agent-plugins` `pdf`/`safety`/`excel` 与 `agent-eval` 四组窄端口）。详见 [SEAMS.md §十一](SEAMS.md)。
+
+### 1. `@tidaltolabs/agent-client` 流取消幂等安全与 `getHeaders` 类型 DX
+- 缺失 `body.cancel` 的精简 `ReadableStream` mock 或旧环境 polyfill 不再触发 `TypeError: resp.body?.cancel is not a function` 掩盖 `SseStreamInterruptedError`；原生 `resp.body` 与纯 `AsyncIterable` 两条路径均保证单次幂等取消并隔离同步/异步抛错。
+- `getHeaders` 现接受返回 `Record<string, string | undefined>`，可移除严格 TS 下空对象 `{}` 的显式返回类型标注；内部合并自动跳过 `undefined` 值键（不会删除已有同名头）。
+
+### 2. `tidaltolabs-safe-sql` 方言注册表与单趟 AST 守卫
+- 从 `tidaltolabs.safe_sql` 导出 `DialectSpec`、`DialectRegistry`、`DEFAULT_DIALECT_REGISTRY`（只读不可变）、`build_default_dialect_registry()`、`SqlAstGuardContext` 与 `SqlAstGuardHook`。
+- 局部定制方言时请使用 `reg = build_default_dialect_registry()` 再调用 `reg.register(spec)`，切勿向全局 `DEFAULT_DIALECT_REGISTRY` 写入（会抛 `TypeError`）。
+- `SafeSqlProfile(...)` 与 `check_query_static(...)` 均新增可选参数：`dialect_registry`、`extra_forbidden_function_prefixes`、`forbidden_schemas`、`custom_guards`、`strict_dialect`（默认 `False` 兼容旧透传，`True` 时未知方言报 `UNSUPPORTED_DIALECT`）。
+
+### 3. `tidaltolabs-agent-plugins` 与 `tidaltolabs-agent-eval` 四组窄端口
+- **`pdf`**：`PdfRendererPort`、`SimplePdfRenderRequest`、`InMemoryPdfRenderer`（`PdfExportExecutor`/`DeepReportExecutor` 无需 `morphdoc` 即可基于内存桩测试）。
+- **`safety`**：`LexicalSafetyMatcher`、`SemanticSafetyRecheckerPort`、`InMemoryLexicalMatcher`、`StubSemanticSafetyRechecker`（自定义外部复核器现支持 `ctx=None` 触发并接收 `context`；默认 `SemanticSafetyRechecker` 在 `ctx=None` 时仍维持既有 `stage="lexical"` 直拦）。
+- **`excel`**：`ExportArtifactMeta`、`TabularExportWriter`、`InMemoryTabularExportWriter`；`StreamingDualSheetWorkbookWriter` 新增 `write_row(row)` 与 `finalize(...) -> ExportArtifactMeta`（兼容 `close(...)`），`ExcelExportExecutor` 增可选 `writer_factory`。
+- **`agent-eval`**：`SingleTurnEvalOutcome`、`SingleTurnEvalTransport`、`RemoteSseSingleTurnTransport`、`InMemorySingleTurnEvalTransport`、`ReplyJudgeProtocol`、`StubReplyJudge`。
 
 ---
 

@@ -4,6 +4,18 @@
 
 > 说明：总仓采用「只聚合、不合并」治理范式，各子仓库独立的完整变更记录见对应 `repos/*/CHANGELOG.md`。
 
+## [1.5.1] - 2026-12-30
+
+### 实测流取消/TS DX 微瑕修复与 B 刀 P2 窄端口收口
+- **全 9 仓 / 13 公开包锁步正式版发布（`1.5.1`）**：PyPI 10 包 + npm 3 包（`latest: 1.5.1`，`rc` 保持 `1.3.0-rc.2`）+ `agent-web-demo`（仅推 `main`，不打 Tag），跨仓依赖统一对齐 `>=1.5.1,<2.0` / `^1.5.1`。
+- **核心修复与新能力**：
+  - **`@tidaltolabs/agent-client`**：`body.cancel` 存在性守卫与同步/异步异常隔离、`readSseStream` `sourceCancelled` 一次性守卫防双次 cancel 与锁泄露、401 裸 `AgentTransportPort` 取消异常隔离、`getHeaders` 放宽 `Record<string, string | undefined>`。
+  - **`tidaltolabs-safe-sql`**：零顶层 `sqlglot` 依赖 `dialects.py`（`DialectSpec` / `DialectRegistry` / 只读 `DEFAULT_DIALECT_REGISTRY` / 17 内置方言）收敛 4 处分散方言表；`SqlAstGuardHook` 单趟 AST 拷贝隔离与 `BaseException` Fail-Closed；新增 `CUSTOM_GUARD_VIOLATION`、`FORBIDDEN_SCHEMA`、`UNSUPPORTED_DIALECT` 稳定码（共 25 个）；`explain_prefix` 严格 ASCII 白名单正则；`SafeSqlProfile` 全面透传 `dialect_registry` / `forbidden_schemas` / `extra_forbidden_function_prefixes` / `custom_guards` / `strict_dialect`。
+  - **`tidaltolabs-agent-plugins` & `tidaltolabs-agent-eval`**：`pdf`（`PdfRendererPort` / `SimplePdfRenderRequest` / `InMemoryPdfRenderer` + 文件名 Bidi 过滤与回退）、`safety`（`LexicalSafetyMatcher` / `SemanticSafetyRecheckerPort` + 外部复核器无 `ctx` 触发）、`excel`（`ExportArtifactMeta` / `TabularExportWriter` / `write_row` / `finalize` / `writer_factory` / `abort()` 异常隔离 / 无 `tell`/`seek` 流兼容）、`agent-eval`（`SingleTurnEvalOutcome` / `SingleTurnEvalTransport` / `RemoteSseSingleTurnTransport` / `ReplyJudgeProtocol` + 消除私有属性穿透）。
+- **质量门禁与发布提交**：
+  - [R15 双轨两轮独立只读红队盲审](docs/reviews/R15-v1-5-1-redteam-audit.md) **`R15-WEB PASS (P0=0, P1=0, P2=0)` / `R15-PY PASS (P0=0, P1=0, P2=2)`**；跨仓 E2E 全绿。
+  - 子仓发版提交：`agent-protocol@c6604c9`、`agent-llm@efc7406`、`safe-sql@a5d372b`、`agent-core@1d3a6f0`、`agent-web-core@8bf2b2d`、`agent-runtime@6829335`、`agent-plugins@5f71eb2`、`agent-evolve@8dc5848`、`agent-web-demo@a4bc686`。
+
 ## [1.5.0] - 2026-12-30
 
 ### 全生态积木纯化（B 刀 P0/P1）与 `v1.4.1` 实机验收收口（G1–G4）

@@ -386,3 +386,23 @@ flowchart LR
 - **`agent-llm`**：新增 `ThinkingEncoder` / `ThinkingEncoderRegistry`（预注册 12 策略）、`BudgetLedgerStore` / `InMemoryBudgetLedgerStore`（`EvolveBudgetGuard(..., ledger_store=...)`）、`parse_config_dict(..., preset_registry=...)`、适配器 `ping` 钩子、`pool.py` `AsyncHttpClientLike`。
 - **`agent-runtime`**：新增 `JobDispatcherPort`（`InProcessAsyncJobDispatcher`、`WebhookJobDispatcher` 同源防 SSRF/DNS 固定/禁重定向、`CallableJobDispatcher`），`create_evolve_admin_router(..., job_dispatcher=...)` 自动对接触发/取消端点（`job_dispatcher` 模式下 `POST /evolve/runs` 返回 `JobDispatchRef.to_payload()`，即 `{ evolveRunId, jobId, status, backend, message, metadata }`，前端以 `TriggerEvolveRunResponse` 兼容）；顶层补导出 `WORKER_COMPLETION_EVOLVE_STAGES`；`CompositeAuditStore` 与 C7 纯规则（`runner/_pairing_rules.py`）上移主包，SA 包保持重导出；`ObjectStorageSqlArtifactStore` 因紧耦合 SQL 事务保持在 SA 包内。
 - **`agent-eval`**：新增 `HasThreeSetSummaries` 与 `ThreeSetGate.evaluate_three_sets(baseline, candidate)`。
+
+---
+
+## 十一、`v1.5.1` 流取消加固与 B 刀 P2 窄端口契约（✅ 已正式发布 GA）
+
+### 11.1 `@tidaltolabs/agent-client` 流取消幂等安全与 `getHeaders` DX
+- **传输响应取消安全**（`FetchAgentTransport` / `createCustomTransport`，内部 `wrapFetchResponse` 实现）：新增 `safeCancelReadableBody`，对 `body.cancel` 做 `typeof === "function"` 守卫并捕获同步/异步异常，配合一次性 `cancelled` 标志确保幂等单次取消（杜绝缺失 `body.cancel` 抛出 `TypeError` 掩盖 `SseStreamInterruptedError`）；当响应同时提供 `body` 与独立 `raw.cancel()` 时，运行中仅取消 `reader`（预取消分支调用 `resp.cancel()`）。
+- **`SseStreamRunner.consumeSseResponse` / `readSseStream`**：区分原生 `resp.body`（由 `readSseStream` 内部 `sourceCancelled` 一次性守卫唯一负责 `reader.cancel()`）与纯 `AsyncIterable`（单次调用 `asyncIter.return()` / `resp.cancel()`），根治双次 cancel 并隔离同步抛错、保证 `reader.releaseLock()`。
+- **`getHeaders` 类型**：`UnauthorizedMiddlewareOptions` / `AgentClientOptions`（及内部 `AgentHttpTransportOptions`）放宽为 `Record<string, string | undefined> | Promise<Record<string, string | undefined>>`，内部合并逻辑自动跳过 `undefined` 值键（**注意：跳过 `undefined` 不会删除既有同名头**）并保留原型污染防护。
+
+### 11.2 `safe-sql` 方言注册表与单趟 AST 守卫钩子
+- **`dialects.py`（零顶层 `sqlglot` 依赖）**：不可变 `DialectSpec` / `DialectLexFlags` 与线程安全 `DialectRegistry`（内置 17 个方言，导出只读 `DEFAULT_DIALECT_REGISTRY` 与可写 `build_default_dialect_registry()`），收敛 `lexer.py` / `template.py` / `_ast_utils.py` / `ast_guard.py` 4 处分散方言表；`explain_prefix` 采用严格 ASCII 白名单正则（仅允许 `EXPLAIN` / `EXPLAIN ANALYZE` / `EXPLAIN VERBOSE` / `EXPLAIN QUERY PLAN` / `EXPLAIN FORMAT=<IDENT>` 等安全形态，禁 `#`、分号、注释与非 ASCII 空白/控制符）。
+- **稳定错误码扩展**：`StaticCheckErrorCode` / `STATIC_CHECK_ERROR_CODES` 新增 `CUSTOM_GUARD_VIOLATION`、`FORBIDDEN_SCHEMA`、`UNSUPPORTED_DIALECT`（共 25 个）。
+- **单趟 AST 扩展**：新增 `SqlAstGuardContext` 与 `SqlAstGuardHook(Protocol)`；`check_query_static` 与 `SafeSqlProfile` 支持透传 `dialect_registry`、`extra_forbidden_function_prefixes`、`forbidden_schemas`、`custom_guards`、`strict_dialect`（钩子异常 Fail-Closed，非标准错误码归并至 `CUSTOM_GUARD_VIOLATION` 并保留 `details["guard_code"]`）。
+
+### 11.3 `agent-plugins` 与 `agent-eval` 四组 `@runtime_checkable` 窄端口
+- **`pdf`**：`PdfRendererPort`、`SimplePdfRenderRequest`（模块文件 `pdf/ports.py` 本体零 `morphdoc`/`httpx` 依赖；经包根 `pdf/__init__.py` 导入时仍会随 `client.py` 加载 `httpx`）与 `InMemoryPdfRenderer`；`PdfExportExecutor` / `PdfCapability` / `DeepReportExecutor` / `ReportExecutionConfig.pdf_client` 面向端口编程。
+- **`safety`**：`LexicalSafetyMatcher`（对齐 `scan_spans`）、`SemanticSafetyRecheckerPort`（含可选 `context` 与 `router=None`）、`InMemoryLexicalMatcher` 与 `StubSemanticSafetyRechecker`；默认复核器 `ctx=None` 保持既有 `stage="lexical"` 直拦，自定义外部复核器支持无 `ctx` 复核且不吞 `CancelledError`。
+- **`excel`**：`ExportArtifactMeta`、`TabularExportWriter`（`write_row`/`write_rows`/`finalize`/`abort`）与 `InMemoryTabularExportWriter`（零 `agent-runtime` 顶层导入）；`StreamingDualSheetWorkbookWriter` 支持 `BinaryIO`、`write_row` 与 `finalize`（兼容 `close`）；`ExcelExportExecutor` 开放可选 `writer_factory`。
+- **`agent-eval`**：`SingleTurnEvalOutcome`、`SingleTurnEvalTransport`、`RemoteSseSingleTurnTransport`、`InMemorySingleTurnEvalTransport`、`ReplyJudgeProtocol`（对齐 `evaluate_with_timeout(..., eval_model=None)`）与 `StubReplyJudge`；`RemoteSseEvalRunner` 与 `GoldenEvalRunner` 面向窄端口并保持 `1.x` 参数与零 `agent-runtime` 硬依赖兼容。
