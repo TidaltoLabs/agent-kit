@@ -1,6 +1,53 @@
-# TidaltoLabs Agent Kit 接入选型与迁移指南（`v1.3.2 -> v1.4.0` / `v1.3.1 -> v1.3.2` / `v1.3 -> v1.3.1` / `v1.3-rc.1 -> rc.2` / `v1.2 -> v1.3` / `v1.1 -> v1.2` / `v1.0 -> v1.1`）
+# TidaltoLabs Agent Kit 接入选型与迁移指南（`v1.4.0 -> v1.4.1` / `v1.3.2 -> v1.4.0` / `v1.3.1 -> v1.3.2` / `v1.3 -> v1.3.1` / `v1.3-rc.1 -> rc.2` / `v1.2 -> v1.3` / `v1.1 -> v1.2` / `v1.0 -> v1.1`）
 
-本指南面向 `agent-kit` 系列宿主应用提供 **`v1.3.2 -> v1.4.0` 零破坏框架化内收与行为收紧说明**（已正式发布 GA）、**`v1.3.1 -> v1.3.2` 零破坏升级说明**（已正式发布 GA）、**`v1.3.0 -> v1.3.1` 零破坏升级说明**、**`v1.3.0-rc.1 -> v1.3.0-rc.2` 升级说明**、**`v1.2.0 -> v1.3.0` 零破坏增量接入指南**、**`v1.1 -> v1.2` 零破坏演进指引**、静态兼容性检查 CLI 用法，并完整保留 **`v1.0.0 -> v1.1.0` 历史破坏性变更迁移清单**与**全 24 个多参构造器 `Ports × Config` 新基线对照表**。
+本指南面向 `agent-kit` 系列宿主应用提供 **`v1.4.0 -> v1.4.1` 零破坏缺陷收口与 FastAPI 集成避坑说明**（已正式发布 GA）、**`v1.3.2 -> v1.4.0` 零破坏框架化内收与行为收紧说明**（已正式发布 GA）、**`v1.3.1 -> v1.3.2` 零破坏升级说明**（已正式发布 GA）、**`v1.3.0 -> v1.3.1` 零破坏升级说明**、**`v1.3.0-rc.1 -> v1.3.0-rc.2` 升级说明**、**`v1.2.0 -> v1.3.0` 零破坏增量接入指南**、**`v1.1 -> v1.2` 零破坏演进指引**、静态兼容性检查 CLI 用法，并完整保留 **`v1.0.0 -> v1.1.0` 历史破坏性变更迁移清单**与**全 24 个多参构造器 `Ports × Config` 新基线对照表**。
+
+---
+
+## 零-G、`v1.4.0 -> v1.4.1` 缺陷收口与集成避坑说明（✅ 已正式发布 GA）
+
+> [!NOTE]
+> **零破坏、零新依赖与零 DDL 声明**：`v1.4.1` 针对 `big-data-project` 生产实机接入 `v1.4.0` 反馈的 6 项通用细节缺口（F1–F6）与 2 项 CI 稳定性问题进行收口，完整兼容 `v1.4.0` 全部接口与数据库表结构。详见 [SEAMS.md §九](SEAMS.md)。
+
+### 1. 宿主可直接移除的薄胶水与新行为要点
+
+| 领域 | 改动 / 新增入口 | 收益与升级说明 |
+| --- | --- | --- |
+| **前端诊断解析收紧（F1）** | `@tidaltolabs/agent-state`：`parseEvolveReplayStats`、`flattenThreeSetDiagnostics(diag, options?)`、`formatShortSha(sha, length = 8, fallback = "unknown")` | `hitRate` 越界（如 `1.5`、`-0.2`）归为 `null`；全空 `{}` 或全非法对象返回 `null`（部分有效仍返回对象且未传字段保真为 `null`）；`flattenThreeSetDiagnostics` 默认过滤 `count <= 0`（可通过 `{ includeZeroCounts: true }` 保留）；`formatShortSha` 支持自定义空值占位（如 `"-"`） |
+| **严守 `None != 0`（F2）** | `agent-eval`：`EvalSetSummary.pass_rate: float \| None`、`GateStatus = "reject_ungraded"`；`agent-evolve`：`OfflineThreeSetEvaluator`、`_summary_helpers.py` | `on_judge_error="ungraded"` 且 `graded_count == 0` 或空集时，`pass_rate` 严格为 `None`（不再伪造 `0.0`），`ThreeSetGate` Fail-Closed 返回 `reject_ungraded` 且 `deltas` 保持 `None`（`to_markdown()` 渲染 `"N/A"`） |
+| **槽位级采样参数与 `/v1` 去重（F3）** | `agent-evolve`：`normalize_openai_compat_url`、`StrongLlmSlotConfig` / `ProbeLlmSlotConfig`（`max_tokens`/`temperature`/`top_p` 及角色级 `*_max_tokens`）、`load_evolve_env_config` | 原生解析 `EVOLVE_{STRONG_LLM,DIAGNOSER,PROPOSER,JUDGE,PROBE}_MAX_TOKENS`、`EVOLVE_PROBE_TEMPERATURE`、`EVOLVE_PROBE_TOP_P`；`base_url` 带 `/v1` 后缀时自动去重避免 `/v1/v1/chat/completions`，宿主可删除自研 `split_openai_endpoint` |
+| **错误信封辨识与游标批写（F4）** | `agent-evolve`：`EvolveStateDecodeError`、`RestTraceSourceConfig.cursor_commit_every_pages: int = 1` | 服务端误把 `404` 降级为 HTTP `200` JSON 错误信封时抛出清晰 `EvolveStateDecodeError`（不再误报 `case_id 不能为空`）；冷回填期间可按页批量提交游标（`finally` 保证最后成功页落盘） |
+| **`awaiting_review` 耗时可观测（F5）** | `agent-runtime`：`WORKER_COMPLETION_EVOLVE_STAGES`、`EvolveWorkerService.ingest_run_event` | Worker 完成进入 `awaiting_review` 即记录 `finished_at`；后续人工审阅跃迁至 `promoted`/`rejected`/`cancelled` 时保留原 Worker `finished_at`（不被多天后审阅时间覆盖），零 DDL |
+| **确定性诊断综述纯数据（F6）** | `@tidaltolabs/agent-state`：`buildEvolveNarrativeFacts(diag, options?)` | 零 LLM、零 UI 文案硬编码输出结构化结论分类、三集 Δ、Top N 失分码、录播安全态与推理 Token 占比警示，供宿主薄渲染本地化综述 |
+
+### 2. 关键集成避坑：FastAPI 全局 `HTTPException` 处理器劫持（必读）
+
+> [!WARNING]
+> **`agent-runtime-fastapi` 业务错误响应体为 `dict`（而非 `str`）**：`agent-runtime-fastapi` 抛出 `HTTPException(status_code=..., detail={"code": "...", "message": "..."})`。若宿主的全局 `HTTPException` 异常处理器直接将 `exc.detail` 赋给要求 `message: str` 的响应模型（如 Pydantic `Result(code=..., message=exc.detail)`），会在处理 `404`/`412` 时触发 `ValidationError`（**它是 `ValueError` 的子类**）；若宿主同时注册了将 `ValueError` 转为业务 HTTP `200` 的全局处理器，最终会把 `404`/`412` 劫持成 **HTTP `200` 错误信封**，进而破坏 `RestEvolveStateStore` 的 `404 -> None` 与 `412 -> EvolveStateConflictError` 契约。
+
+推荐宿主全局 `HTTPException` 处理器参考写法：
+
+```python
+from fastapi import Request
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+
+async def http_exception_handler(request: Request, exc: StarletteHTTPException) -> JSONResponse:
+    if isinstance(exc.detail, dict):
+        code = exc.detail.get("code", exc.status_code)
+        message = str(exc.detail.get("message") or "")
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"code": code, "message": message, "data": None},
+            headers=getattr(exc, "headers", None),
+        )
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"code": exc.status_code, "message": str(exc.detail), "data": None},
+        headers=getattr(exc, "headers", None),
+    )
+```
 
 ---
 

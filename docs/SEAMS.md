@@ -347,3 +347,22 @@ flowchart LR
 - **`@tidaltolabs/agent-state`**：`evolve-diagnostics.ts` 导出 `parseEvolveTokenBreakdown`、`parseEvolveReplayStats`、`parseEvalReportDiagnostics`、`parseEvolveRunDiagnostics`、`flattenThreeSetDiagnostics`（严守 `C102`：`null` 保真、严格十进制/非负安全整数、防原型污染、`trim()` 撞键累加、IEEE 754 `1e-9` 容差、显式 `null` 不穿透、`bestCandidate -> best_candidate -> candidate` 跳过空对象）；`checkpoint-series.ts` 下沉 `detectOverfitWarnings`、`formatShortSha`、`toNullableNonNegativeFinite`、`isOverfitGapReached`。
 - **`@tidaltolabs/agent-client`**：`EvolveAdminTransport` 支持框架无关 `EvolveAdminRawResponse`（兼原生 `Response`、纯 JS RFC 3629 UTF-8 兜底解码、`304`/空体 `200`）；`resolveFetch().bind(globalThis)`；`mergeHeadersCaseInsensitive` 防原型污染 + 跨 realm `Headers`；`appendQuery` `#fragment` 还原与无 `URLSearchParams` 回退；`SessionStorageSeqStore` 构造期 `try/catch` + 配额失败 tombstone 防复活。
 - **`agent-web-demo`**：`src/types/checkpoint.ts` 从 `741` 行精简至 `253` 行，直接接入 `CheckpointAdminClient`（示范非 WHATWG `mockCheckpointTransport`）与 5 个新解析器；`htmlSanitizer.ts` 补齐原始 `attr.name`/`tagName` ASCII 白名单、`attributionsrc` 与 `<style>` 外带 URL 清洗。
+
+---
+
+## 九、`v1.4.1` 缺陷收口与跨包接缝校准（✅ 已正式发布 GA）
+
+### 9.1 跨包同名异常解耦说明：`EvolveStateConflictError`
+- 由于 `agent-evolve` 严守零 `agent-runtime` 硬依赖原则，`EvolveStateConflictError` 在以下两个包中**各自独立定义**（鸭子兼容，`status_code == 412`、`code == "STATE_ETAG_CONFLICT"`）：
+  - `tidaltolabs.agent_runtime.evolve_state_ports.EvolveStateConflictError`
+  - `tidaltolabs.agent_evolve.state_store.EvolveStateConflictError`
+- 在同时安装两包的集成测试或宿主代码中，**禁止跨包混用 `except`**（例如用 `agent_runtime` 的类去捕获 `agent_evolve` 抛出的实例）；应显式按所属包导入，或同时捕获两类。
+
+### 9.2 `v1.4.1` 新增 / 校准接缝
+- **严格 `None != 0` 门禁链路**（`agent-eval` ↔ `agent-evolve` ↔ `agent-runtime` ↔ `agent-web-core`）：
+  - `EvalSetSummary.pass_rate: float | None`（仅 `sample_size == 0` 或 `passed_count is None` 允许 `None`）；`GateStatus` 增 `"reject_ungraded"`，`ThreeSetGateVerdict.deltas` 允许 `None` 且 `to_markdown()` 渲染 `"N/A"`；
+  - `OfflineThreeSetEvaluator.evaluate_set` 在空集或 `graded_count == 0` 时严格产出 `pass_rate=None`；`pick_best_candidate_eval` 与 `_select_representative_verdict` 对 `None` 安全排序不抛 `TypeError`；`EvolveWorkerService.ingest_run_event` 与 `EvolveRunRecord` 严守 `None` 不伪造 `0.0`。
+- **Worker 完成耗时语义**（`agent-runtime`）：`WORKER_COMPLETION_EVOLVE_STAGES = TERMINAL_EVOLVE_STAGES | {"awaiting_review"}`；进入 `awaiting_review` 即落 `finished_at`，后续人工审阅跃迁至 `promoted`/`rejected`/`cancelled` 时保留原值不被覆盖；`TERMINAL_EVOLVE_STAGES` 维持不变。
+- **OpenAI 兼容 URL 归一化与槽位采样参数**（`agent-evolve`）：`normalize_openai_compat_url(base_url, endpoint_path)` 在 `httpx.URL` 规范化前阻断原始 `..` 与 `//`，自动对 `.../v1` + `/v1/...` 去重，并向外部注入带子路径 `httpx.AsyncClient` 传入归一化绝对 URL；`StrongLlmSlotConfig` / `ProbeLlmSlotConfig` 支持槽位/角色级 `max_tokens` 与 `temperature`/`top_p`（`EvolveLlmRouter.complete` 增可选 `top_p` 且不覆盖 `extra_body["top_p"]`）；`load_evolve_env_config` 与 `app._build_default_llm_router` 解析并透传全部 `*_MAX_TOKENS` 及 `EVOLVE_PROBE_TEMPERATURE`/`EVOLVE_PROBE_TOP_P`（仅向 `ProbeLlmSlotConfig` 透传温度/`top_p`，环境变量未对 `StrongLlmSlotConfig` 设对应覆盖）。
+- **状态解码错误防护与游标批写**（`agent-evolve`）：新增 `EvolveStateDecodeError(EvolveStateError)`（`STATE_PAYLOAD_DECODE_ERROR` / HTTP `502`）；`RestEvolveStateStore.get_state()` 拒收 `text/html`/`application/problem+json` 及缺预期键的错误信封；`StateStoreTracePoolStore._decode_jsonl()` 对坏 JSON、非对象或疑似错误信封抛出明确 `EvolveStateDecodeError`；`RestTraceSourceConfig.cursor_commit_every_pages`（默认 `1`）支持批量提交游标并在 `finally` 落盘最后成功页。
+- **前端契约收紧与确定性诊断综述纯数据**（`@tidaltolabs/agent-state`）：`parseEvolveReplayStats` 校验 `hitRate ∈ [0, 1]` 且全空/全非法返回 `null`；`flattenThreeSetDiagnostics(diag, { includeZeroCounts })` 默认过滤零计数；`formatShortSha(sha, length = 8, fallback = "unknown")`；新增 `buildEvolveNarrativeFacts(diag, options?)`（零 UI 文案硬编码）。
