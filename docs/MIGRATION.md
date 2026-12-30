@@ -1,6 +1,40 @@
-# TidaltoLabs Agent Kit 接入选型与迁移指南（`v1.4.0 -> v1.4.1` / `v1.3.2 -> v1.4.0` / `v1.3.1 -> v1.3.2` / `v1.3 -> v1.3.1` / `v1.3-rc.1 -> rc.2` / `v1.2 -> v1.3` / `v1.1 -> v1.2` / `v1.0 -> v1.1`）
+# TidaltoLabs Agent Kit 接入选型与迁移指南（`v1.4.1 -> v1.5.0` / `v1.4.0 -> v1.4.1` / `v1.3.2 -> v1.4.0` / `v1.3.1 -> v1.3.2` / `v1.3 -> v1.3.1` / `v1.3-rc.1 -> rc.2` / `v1.2 -> v1.3` / `v1.1 -> v1.2` / `v1.0 -> v1.1`）
 
-本指南面向 `agent-kit` 系列宿主应用提供 **`v1.4.0 -> v1.4.1` 零破坏缺陷收口与 FastAPI 集成避坑说明**（已正式发布 GA）、**`v1.3.2 -> v1.4.0` 零破坏框架化内收与行为收紧说明**（已正式发布 GA）、**`v1.3.1 -> v1.3.2` 零破坏升级说明**（已正式发布 GA）、**`v1.3.0 -> v1.3.1` 零破坏升级说明**、**`v1.3.0-rc.1 -> v1.3.0-rc.2` 升级说明**、**`v1.2.0 -> v1.3.0` 零破坏增量接入指南**、**`v1.1 -> v1.2` 零破坏演进指引**、静态兼容性检查 CLI 用法，并完整保留 **`v1.0.0 -> v1.1.0` 历史破坏性变更迁移清单**与**全 24 个多参构造器 `Ports × Config` 新基线对照表**。
+本指南面向 `agent-kit` 系列宿主应用提供 **`v1.4.1 -> v1.5.0` 零破坏升级、Epoch Guard 热更安全闸与 B 刀 P0/P1 接入指引**（已正式发布 GA）、**`v1.4.0 -> v1.4.1` 零破坏缺陷收口与 FastAPI 集成避坑说明**（已正式发布 GA）、**`v1.3.2 -> v1.4.0` 零破坏框架化内收与行为收紧说明**（已正式发布 GA）、**`v1.3.1 -> v1.3.2` 零破坏升级说明**（已正式发布 GA）、**`v1.3.0 -> v1.3.1` 零破坏升级说明**、**`v1.3.0-rc.1 -> v1.3.0-rc.2` 升级说明**、**`v1.2.0 -> v1.3.0` 零破坏增量接入指南**、**`v1.1 -> v1.2` 零破坏演进指引**、静态兼容性检查 CLI 用法，并完整保留 **`v1.0.0 -> v1.1.0` 历史破坏性变更迁移清单**与**全 24 个多参构造器 `Ports × Config` 新基线对照表**。
+
+---
+
+## 零-H、`v1.4.1 -> v1.5.0` 升级与 B 刀 P0/P1 接入指引（✅ 已正式发布 GA）
+
+> [!NOTE]
+> **零破坏、零新依赖与零强制 DDL 声明**：`v1.5.0` 合并了 `v1.4.1` 实机验收回传的 **G1–G4** 与既定 **`v1.5.0` B 刀 P0/P1**，完整兼容 `v1.4.1` 全部 API 与数据库表结构；B 刀 P2（`safe-sql` `DialectSpec` 与 `agent-plugins` 窄端口）顺延至 `v1.5.1`。详见 [SEAMS.md §十](SEAMS.md)。
+
+### 1. [G1 · P0] 开启发版世代熔断守卫（Epoch Guard，开放超管灰测前置条件）
+
+- **运行时入口**：向 `DefaultCheckpointResolver(...)` 传入当前运行镜像的 `current_app_base_commit` 与/或 `current_app_version`（默认 `epoch_mismatch_policy="fallback"`，`allow_cross_epoch_explicit=False`）。
+  - 一旦路由中的 `active` 或 `canary`（或超管 `explicit_id`）与当前 Serving 世代不一致，直接熔断回落 `builtin_fallback`，并在 `PinnedCheckpointRef` 中暴露 `fallback_reason="epoch_mismatch"` 与 `stale_epoch_checkpoint_id`。
+- **管理后台**：向 `create_evolve_admin_router(...)` / `CheckpointAdminService(...)` 传入相同的 `current_app_base_commit` / `current_app_version`。
+  - `GET /checkpoints`、`GET /checkpoints/{id}` 与 `GET /routing` 自动计算并返回非持久化字段 `epochCompatible` / `staleEpoch`；
+  - `PUT /routing` 默认拦截跨世代激活（HTTP **409** `CHECKPOINT_STALE_EPOCH`），仅在显式 `forceOverride: true` 且附非空 `reason` 时放行（缺 `reason` 返 **422**）。
+
+### 2. [B 刀 P0] 前端统一迁移至 `AgentTransportPort`（瘦身 300+ 行传输层胶水）
+
+- 从 `@tidaltolabs/agent-client` 引入 `createCustomTransport` 与 `withUnauthorizedSingleFlight` 封装宿主自有 Axios / 小程序 / Electron IPC 单例（支持 `arraybuffer`、响应头大小写归一化、并发 401 单飞刷新重放与 `refreshEpoch` 防二次刷新）。
+- 将同一个 `AgentTransportPort` 实例同时传入 `new AgentClient({ transport })` 与 `new CheckpointAdminClient({ transport })`（旧 `fetchImpl` 与旧 `EvolveAdminTransport` 100% 保留兼容）。**注意：401 单飞刷新须二选一**——若已用 `withUnauthorizedSingleFlight` 包装 `transport`，请将动态 `getHeaders` 传给中间件（仅在 401 重放前再次调用）并勿同时向 `AgentClient` 传 `onUnauthorized`，避免叠用导致双层刷新。
+- `SeqCheckpointStore` 现支持异步 `T | Promise<T>` 返回值（可无缝接入 IndexedDB / 小程序 Storage）。
+- `@tidaltolabs/agent-state` 控制器已解耦为最小结构接口 `TurnClientPort` / `ConversationSessionClientPort` / `TaskBoardClientPort`，并透传 `frameBatcherOptions`。
+
+### 3. [G2 / G3 / G4] 评测指标对齐、便捷导出与 3 级槽位继承
+
+- **`eval_report.json` & `eval_summary`**：`v1.5.0` 起统一在顶层写入 `diag_score` / `regression_score` / `holdout_score` / `tool_error_rate` / `avg_steps` / `prompt_chars`（按 `always_on_keys` 计算；未评严格 `None`）。
+- **前端兼容历史归档**：改用 `mergeEvalReportDiagnostics(evalReport, evalSummary, { surfaceFiles })`（或 `parseEvalReportDiagnostics(evalReport, { fallbackSummary: evalSummary, surfaceFiles })`）完成字段级互补合并，保留既有 2 参签名不变。
+- **`buildEvolveNarrativeFacts`**：新增只读 `durationMs: number | null`（基于 `startedAt`/`finishedAt` 计算非负毫秒差；若下游存在严格 `toEqual` 快照断言须同步包含 `durationMs`）。
+- **Python 人体工学**：`from tidaltolabs.agent_runtime import WORKER_COMPLETION_EVOLVE_STAGES, CompositeAuditStore, JobDispatcherPort, InProcessAsyncJobDispatcher, WebhookJobDispatcher, CallableJobDispatcher, is_checkpoint_epoch_compatible`；`ThreeSetGate.evaluate_three_sets(baseline, candidate)`；`StrongLlmSlotConfig.for_role(role)` 中 `max_tokens` 按 `override -> role_max -> parent` 三级继承，`temperature`/`top_p` 按 `override -> self` 两级继承。
+
+### 4. [B 刀 P1] 可插拔账本、思考编码器与任务派发器
+
+- **`agent-llm`**：`EvolveBudgetGuard(..., ledger_store=shared_store)` 支持共享可插拔 `BudgetLedgerStore`（默认有界 `InMemoryBudgetLedgerStore`）；`register_thinking_encoder(name, encoder)` 支持扩展自定义思考参数策略；`parse_config_dict(..., preset_registry=...)` 支持注入自定义预设表。
+- **`agent-runtime`**：`create_evolve_admin_router(..., job_dispatcher=...)` 支持标准 `JobDispatcherPort`（内置 `InProcessAsyncJobDispatcher`、`WebhookJobDispatcher`、`CallableJobDispatcher`，显式 `trigger_evolve_run`/`cancel_evolve_run` 回调仍优先）。
 
 ---
 

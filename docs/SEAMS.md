@@ -366,3 +366,23 @@ flowchart LR
 - **OpenAI 兼容 URL 归一化与槽位采样参数**（`agent-evolve`）：`normalize_openai_compat_url(base_url, endpoint_path)` 在 `httpx.URL` 规范化前阻断原始 `..` 与 `//`，自动对 `.../v1` + `/v1/...` 去重，并向外部注入带子路径 `httpx.AsyncClient` 传入归一化绝对 URL；`StrongLlmSlotConfig` / `ProbeLlmSlotConfig` 支持槽位/角色级 `max_tokens` 与 `temperature`/`top_p`（`EvolveLlmRouter.complete` 增可选 `top_p` 且不覆盖 `extra_body["top_p"]`）；`load_evolve_env_config` 与 `app._build_default_llm_router` 解析并透传全部 `*_MAX_TOKENS` 及 `EVOLVE_PROBE_TEMPERATURE`/`EVOLVE_PROBE_TOP_P`（仅向 `ProbeLlmSlotConfig` 透传温度/`top_p`，环境变量未对 `StrongLlmSlotConfig` 设对应覆盖）。
 - **状态解码错误防护与游标批写**（`agent-evolve`）：新增 `EvolveStateDecodeError(EvolveStateError)`（`STATE_PAYLOAD_DECODE_ERROR` / HTTP `502`）；`RestEvolveStateStore.get_state()` 拒收 `text/html`/`application/problem+json` 及缺预期键的错误信封；`StateStoreTracePoolStore._decode_jsonl()` 对坏 JSON、非对象或疑似错误信封抛出明确 `EvolveStateDecodeError`；`RestTraceSourceConfig.cursor_commit_every_pages`（默认 `1`）支持批量提交游标并在 `finally` 落盘最后成功页。
 - **前端契约收紧与确定性诊断综述纯数据**（`@tidaltolabs/agent-state`）：`parseEvolveReplayStats` 校验 `hitRate ∈ [0, 1]` 且全空/全非法返回 `null`；`flattenThreeSetDiagnostics(diag, { includeZeroCounts })` 默认过滤零计数；`formatShortSha(sha, length = 8, fallback = "unknown")`；新增 `buildEvolveNarrativeFacts(diag, options?)`（零 UI 文案硬编码）。
+
+---
+
+## 十、`v1.5.0` G1–G4 与 B 刀 P0/P1 跨包接缝契约（✅ 已正式发布 GA）
+
+### 10.1 Epoch Guard 发版世代熔断守卫（`agent-runtime` 3 包 ↔ `agent-web-core`）
+- **核心纯函数**：`tidaltolabs.agent_runtime.is_checkpoint_epoch_compatible(record, *, current_app_base_commit=None, current_app_version=None) -> bool | None`（未配返 `None`；单配比对对应字段且空串 Fail-Closed 判 `False`；双配须同时匹配）。
+- **运行时入口**：`DefaultCheckpointResolver` 支持 `current_app_base_commit` / `current_app_version` / `epoch_mismatch_policy`（`"fallback" | "allow" | "error"`）/ `allow_cross_epoch_explicit=False`；`PinnedCheckpointRef` 新增 `fallback_reason` 与 `stale_epoch_checkpoint_id`（`to_metadata_dict()` 维持原 3 键 `dict[str, str]` 零 diff）；命中过期 `canary` 直接熔断 `builtin_fallback` 不退回未校验 `active`；`verify_pinned_checkpoint(..., check_epoch=False)` 默认不误杀滚动发版在途 HITL。
+- **管理面与前端**：`CheckpointRecord` / `CheckpointDetailResponse` / `RuntimeRoutingPolicy` 新增非持久化可选 `epochCompatible` / `staleEpoch`；`PUT /routing`（`UpdateRoutingBody` 增 `forceOverride`/`reason`）跨世代默认返 HTTP `409` `CHECKPOINT_STALE_EPOCH`，`forceOverride=True` 缺 `reason` 返 `422`。
+- **`CheckpointResolver` 公开接口**：补齐 `is_superadmin(ctx) -> bool` 与 `lease(runtime_key, checkpoint_id, *, tenant_scope="global")` 消除跨模块私有探测。
+
+### 10.2 `eval_report.json` / `eval_summary` 顶层 6 指标对齐与前端字段级合并（`agent-evolve` ↔ `@tidaltolabs/agent-state`）
+- **产出端**：新增 `compute_always_on_prompt_chars(bundle, surface_spec=None)`；`build_unified_eval_summary` 与 `build_archive_payloads` 统一写入顶层 `diag_score` / `regression_score` / `holdout_score` / `tool_error_rate` / `avg_steps` / `prompt_chars`（未评严格 `None`）。
+- **消费端**：`EvolveDiagnosticsParseOptions` 新增 `fallbackSummary` 与 `surfaceFiles`（保留 `parseEvalReportDiagnostics(raw, options?)` 签名零破坏），并导出便捷函数 `mergeEvalReportDiagnostics(evalReport, fallbackSummary?, options?)`；`EvolveNarrativeFacts` 新增 `durationMs: number | null`。
+
+### 10.3 `AgentTransportPort`、`ThinkingEncoderRegistry`、`BudgetLedgerStore` 与 `JobDispatcherPort`
+- **`@tidaltolabs/agent-client`**：新增 `AgentTransportPort`、`FetchAgentTransport`、`createCustomTransport`、`withUnauthorizedSingleFlight`；`AgentClient` 与 `CheckpointAdminClient` 可共享同一 `AgentTransportPort`；`SeqCheckpointStore` 支持异步 `T | Promise<T>`；`@tidaltolabs/agent-state` 控制器改用 `TurnClientPort` / `ConversationSessionClientPort` / `TaskBoardClientPort` 并透传 `frameBatcherOptions`。
+- **`agent-llm`**：新增 `ThinkingEncoder` / `ThinkingEncoderRegistry`（预注册 12 策略）、`BudgetLedgerStore` / `InMemoryBudgetLedgerStore`（`EvolveBudgetGuard(..., ledger_store=...)`）、`parse_config_dict(..., preset_registry=...)`、适配器 `ping` 钩子、`pool.py` `AsyncHttpClientLike`。
+- **`agent-runtime`**：新增 `JobDispatcherPort`（`InProcessAsyncJobDispatcher`、`WebhookJobDispatcher` 同源防 SSRF/DNS 固定/禁重定向、`CallableJobDispatcher`），`create_evolve_admin_router(..., job_dispatcher=...)` 自动对接触发/取消端点（`job_dispatcher` 模式下 `POST /evolve/runs` 返回 `JobDispatchRef.to_payload()`，即 `{ evolveRunId, jobId, status, backend, message, metadata }`，前端以 `TriggerEvolveRunResponse` 兼容）；顶层补导出 `WORKER_COMPLETION_EVOLVE_STAGES`；`CompositeAuditStore` 与 C7 纯规则（`runner/_pairing_rules.py`）上移主包，SA 包保持重导出；`ObjectStorageSqlArtifactStore` 因紧耦合 SQL 事务保持在 SA 包内。
+- **`agent-eval`**：新增 `HasThreeSetSummaries` 与 `ThreeSetGate.evaluate_three_sets(baseline, candidate)`。

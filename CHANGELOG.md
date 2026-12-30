@@ -4,6 +4,23 @@
 
 > 说明：总仓采用「只聚合、不合并」治理范式，各子仓库独立的完整变更记录见对应 `repos/*/CHANGELOG.md`。
 
+## [1.5.0] - 2026-12-30
+
+### 全生态积木纯化（B 刀 P0/P1）与 `v1.4.1` 实机验收收口（G1–G4）
+- **全 9 仓 / 13 公开包锁步正式版发布（`1.5.0`）**：
+  - PyPI 10 包：`tidaltolabs-agent-protocol`、`tidaltolabs-agent-llm`、`tidaltolabs-safe-sql`、`tidaltolabs-agent-core`、`tidaltolabs-agent-runtime`、`tidaltolabs-agent-runtime-fastapi`、`tidaltolabs-agent-runtime-sqlalchemy`、`tidaltolabs-agent-plugins`、`tidaltolabs-agent-eval`、`tidaltolabs-agent-evolve`。
+  - npm 3 包（`latest` dist-tag，`rc` 保持 `1.3.0-rc.2`）：`@tidaltolabs/agent-protocol`、`@tidaltolabs/agent-client`、`@tidaltolabs/agent-state`。
+  - 参考样板 `agent-web-demo`（`private: true`）对齐 `@tidaltolabs/agent-*@^1.5.0`（不打 Tag）。
+  - 跨仓依赖统一对齐 `>=1.5.0,<2.0` / `^1.5.0`（B 刀 P2 `safe-sql` `DialectSpec` 与 `agent-plugins`/`agent-eval` 窄端口顺延至 `v1.5.1`）。
+- **核心能力与缺陷修复**：
+  - **G1 [P0] Epoch Guard 发版世代熔断守卫**（`agent-runtime` 3 包 / `agent-web-core`）：`is_checkpoint_epoch_compatible`、`DefaultCheckpointResolver` 跨世代回落/报错策略、`allow_cross_epoch_explicit`、管理面 `epochCompatible`/`staleEpoch`、`PUT /routing` `409 CHECKPOINT_STALE_EPOCH` 与 `forceOverride`+`reason` 结构化 `WARNING` 审计日志。
+  - **G2 / G3 / G4**（`agent-evolve` / `agent-eval` / `agent-runtime` / `agent-web-core`）：`eval_report.json` 与 `eval_summary` 统一写入 6 项顶层汇总指标（空样本/零步数严格 `None != 0`）、`build_unified_eval_summary(..., surface_spec=...)`、`mergeEvalReportDiagnostics` 字段级互补合并、`EvolveNarrativeFacts.durationMs`（严格 ISO 8601 + UTC 分量回读校验）、顶层导出 `WORKER_COMPLETION_EVOLVE_STAGES`、`ThreeSetGate.evaluate_three_sets`、`StrongLlmSlotConfig.for_role` 继承与 `_timing_budget_ms`。
+  - **B 刀 P0**（`agent-web-core`）：平台无关 `AgentTransportPort`、`FetchAgentTransport`、`createCustomTransport`、`withUnauthorizedSingleFlight`（防双层刷新）、异步 `SeqCheckpointStore`、控制器结构端口与 `frameBatcherOptions`。
+  - **B 刀 P1**（`agent-llm` / `agent-runtime`）：`ThinkingEncoderRegistry`（12 内置策略）、`BudgetLedgerStore`/`InMemoryBudgetLedgerStore`（`record_on_exceed` 纳入 Protocol、守卫实例级 `_latched_dimension` 隔离）、`preset_registry`、adapter `ping`、`AsyncHttpClientLike`、`JobDispatcherPort`（`InProcessAsyncJobDispatcher`/`WebhookJobDispatcher`/`CallableJobDispatcher`）、`CompositeAuditStore` 与 `runner/_pairing_rules.py` 上移主包、`CheckpointResolver.is_superadmin`/`lease`。
+- **质量门禁与发布提交**：
+  - [R14 双轨两轮独立只读红队盲审](docs/reviews/R14-v1-5-0-redteam-audit.md) **`PASS (P0=0, P1=0, P2=0)`**；跨仓 E2E（`test_v150_e2e.py` 5/5、`test_v141_e2e.py` 5/5、`test_v140_e2e.py` scenario 1–3、`test_v132_e2e.py`、`test_v131_e2e.py`）全绿。
+  - 子仓发版提交：`agent-protocol@ff3ee7b`、`agent-llm@0382faf`、`safe-sql@11dd6cd`、`agent-core@6635a1a`、`agent-web-core@b645f3b`、`agent-runtime@463b52a`、`agent-plugins@de797cf`、`agent-evolve@3dab05d`、`agent-web-demo@dbcce86`。
+
 ## [1.0.0] - 2026-12-19
 
 ### 正式版 GA 里程碑

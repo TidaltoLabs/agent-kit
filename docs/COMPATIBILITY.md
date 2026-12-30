@@ -3,14 +3,31 @@
 最后更新：2026-12-30
 
 本文档记录 `agent-kit` 各子仓库的演进基线、公开 PyPI / npm 包清单及跨仓依赖对齐状态：
-- **当前公网正式稳定基线**：**`v1.4.1` GA**（**9 子仓 / 13 公开包：10 PyPI + 3 npm**，npm `dist-tags.latest=1.4.1`，历史 `rc=1.3.0-rc.2`；协同 `markdown-kit@0.9.2`；详见下方「零」节）。
-- **上一公网正式稳定基线（历史留档）**：**`v1.4.0` GA** / **`v1.3.2` GA**（9 子仓 / 13 公开包：10 PyPI + 3 npm）。
+- **当前公网正式稳定基线**：**`v1.5.0` GA**（**9 子仓 / 13 公开包：10 PyPI + 3 npm**，npm `dist-tags.latest=1.5.0`，历史 `rc=1.3.0-rc.2`；协同 `markdown-kit@0.9.2`；详见下方「零」节）。
+- **上一公网正式稳定基线（历史留档）**：**`v1.4.1` GA** / **`v1.4.0` GA** / **`v1.3.2` GA**（9 子仓 / 13 公开包：10 PyPI + 3 npm）。
 - **更早正式稳定基线（历史留档）**：**`v1.3.1` GA** / **`v1.3.0` GA**（9 子仓 / 13 公开包） / **`v1.2.0` GA**（8 子仓 / 12 公开包）。
 - **上一公网预发布基线（历史留档）**：**`v1.3.0-rc.2`**（9 子仓 / 13 公开包：PyPI `1.3.0rc2` + npm `rc: 1.3.0-rc.2`）。
 
 跨包接缝契约总表见 [跨包接缝契约总表](SEAMS.md)，`v1.4.0 -> v1.4.1`、`v1.3.2 -> v1.4.0`、`v1.3.1 -> v1.3.2`、`v1.3.0 -> v1.3.1`、`v1.2 -> v1.3` / `v1.1 -> v1.2` 演进与 `v1.0 -> v1.1` 历史迁移对照见 [迁移指南](MIGRATION.md)。
 
-## 零、`v1.4.1` GA 锁步正式版子仓库矩阵（✅ 已公网正式发布）
+## 零、`v1.5.0` GA 锁步正式版子仓库矩阵（✅ 已公网正式发布）
+
+> [!NOTE]
+> 基于 **`v1.4.1` 实机验收回传的 G1–G4** 与既定 **`v1.5.0` B 刀 P0/P1 全生态积木纯化**（零破坏、零新依赖、零 DDL；B 刀 P2 顺延至 `v1.5.1`），已在 5 个改动子仓落地并经 [R14 双轨两轮独立只读红队盲审](reviews/R14-v1-5-0-redteam-audit.md) 取得 **`PASS (P0 = 0, P1 = 0, P2 = 0)`**，通过 `scripts/e2e/test_v150_e2e.py`（5/5）、`test_v141_e2e.py`（5/5）、`test_v140_e2e.py`（scenario 1–3）、`test_v132_e2e.py` 与 `test_v131_e2e.py` 后，全部 9 个子仓已锁步升版至 **`1.5.0`**、跨仓依赖统一对齐 `>=1.5.0,<2.0` / `^1.5.0` 并完成 `L0 -> L1 -> L2 -> Demo` 拓扑公网正式发布（8 个发包仓均推送正式 Tag `v1.5.0`；`agent-web-demo` 仅推 `main` 不打 Tag）。**npm 3 包 `dist-tags.latest` 均已切换至 `1.5.0`（`rc` 保持 `1.3.0-rc.2`）。**
+
+| 子仓库 | 层级 | 运行时 | 已发布正式版 | Commit / Tag | 入 `.gitmodules` | 核心演进与发布验证 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `agent-protocol` | L0 | Python + Node | `1.5.0` / `1.5.0` | `ff3ee7b` / `v1.5.0` | 是 | 锁步对齐 `1.5.0`（无功能代码改动）；Release Actions `52723581506` `success`（PyPI + npm `latest`） |
+| `agent-llm` | L0 | Python | `1.5.0` | `0382faf` / `v1.5.0` | 是 | B-P1 `ThinkingEncoderRegistry`（12 内置策略）、`BudgetLedgerStore`/`InMemoryBudgetLedgerStore`（`record_on_exceed` 纳入 Protocol、守卫实例级 `_latched_dimension` 隔离）、`preset_registry`、adapter `ping`、`AsyncHttpClientLike` 及 `' ZAI '` 归一化；Release Actions `52723552754` `success` |
+| `safe-sql` | L0 | Python | `1.5.0` | `11dd6cd` / `v1.5.0` | 是 | 锁步对齐 `1.5.0`（`DialectSpec` 顺延至 `v1.5.1`）；Release Actions `52723522721` `success` |
+| `agent-core` | L1 | Python | `1.5.0` | `6635a1a` / `v1.5.0` | 是 | 锁步对齐 `1.5.0` 与 L0 依赖 `>=1.5.0,<2.0`（保持 `__all__ == 80`）；Release Actions `52724183909` `success` |
+| `agent-web-core` | L1 | Node / TS | `1.5.0`（2 包） | `b645f3b` / `v1.5.0` | 是 | B-P0 `AgentTransportPort`/`FetchAgentTransport`/`createCustomTransport`/`withUnauthorizedSingleFlight`（防双层刷新）、异步 `SeqCheckpointStore`、结构端口与 `frameBatcherOptions`；G1/G2/G4（`mergeEvalReportDiagnostics`、`durationMs` 严格 ISO）；R14 修复静默 SSE abort、异步 resume 竞态、`seqStore` 隔离、`TriggerEvolveRunResponse`、`304` 语义统一、`surfaceFiles` 去重与纯 JS UTF-8 兜底；Release Actions `52724288232` `success` |
+| `agent-runtime` | L1 | Python | `1.5.0`（3 包） | `463b52a` / `v1.5.0` | 是 | G1 Epoch Guard（`is_checkpoint_epoch_compatible`、`DefaultCheckpointResolver`、`409 CHECKPOINT_STALE_EPOCH` + `forceOverride`/`reason` 审计日志）；G3 顶层导出 `WORKER_COMPLETION_EVOLVE_STAGES`；B-P1 `JobDispatcherPort`（`InProcessAsync`/`Webhook` 加固 SSRF 与路径穿越防护/`Callable`）、`CompositeAuditStore` 与 `runner/_pairing_rules.py` 上移主包、`CheckpointResolver.is_superadmin`/`lease`；Release Actions `52724903068` `success` |
+| `agent-plugins` | L2 | Python | `1.5.0`（2 包） | `de797cf` / `v1.5.0` | 是 | G3 `HasThreeSetSummaries` 与 `ThreeSetGate.evaluate_three_sets` 及锁步依赖对齐；Release Actions `52725578678` `success` |
+| `agent-evolve` | L2 | Python | `1.5.0`（第 10 PyPI 包） | `3dab05d` / `v1.5.0` | 是 | G2 `compute_always_on_prompt_chars`、顶层 6 指标与 `build_unified_eval_summary(..., surface_spec=...)`；G4 `StrongLlmSlotConfig.for_role` 继承与 `_timing_budget_ms`；R14 空样本/零步数严格 `None != 0`（零 `uv.lock`）；Release Actions `52726209378` `success` |
+| `agent-web-demo` | Demo | Node / Vue 3 | `1.5.0`（`private`） | `dbcce86` / 无 Tag | 是 | 锁步对齐 `@tidaltolabs/agent-*@^1.5.0`；CI `52725068106` `success`（仅推 `main`） |
+
+## 零-1、`v1.4.1` GA 锁步正式版子仓库矩阵（历史留档）
 
 > [!NOTE]
 > 基于 `big-data-project` 对 `v1.4.0` 生产实机接入回传的 **6 项向后兼容精细缺口（F1–F6）**与 **2 项 CI 稳定性问题**（零破坏、零新依赖、零 DDL），已在 4 个改动子仓落地并经 [R13 双路独立只读红队盲审](reviews/R13-v1-4-1-redteam-audit.md) 取得 **`PASS (P0 = 0, P1 = 0)`**（累计核销 5 P1 / 11 P2），通过 `scripts/e2e/test_v141_e2e.py`（5/5，含真实 Python → Node `@tidaltolabs/agent-state` 联调）、`test_v140_e2e.py`（场景 1–3）、`test_v132_e2e.py` 与 `test_v131_e2e.py` 后，全部 9 个子仓已锁步升版至 **`1.4.1`**、跨仓依赖统一对齐 `>=1.4.1,<2.0` / `^1.4.1` 并完成 `L0 -> L1 -> L2 -> agent-evolve -> Demo` 拓扑公网正式发布（8 个发包仓均推送附注正式 Tag `v1.4.1`；`agent-web-demo` 仅推 `main` 不打 Tag）。**npm 3 包 `dist-tags.latest` 均已切换至 `1.4.1`。**
