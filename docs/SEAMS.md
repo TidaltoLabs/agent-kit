@@ -316,3 +316,34 @@ flowchart LR
 ### 7.4 哨兵防切碎截断与网络隐私键预设（`agent-core` / `agent-evolve`）
 - **`TraceToReplayFixtureBuilder._truncate_output`**（`agent_core.checkpoint.replay_builder`）：新增 `_rollback_cut_for_markers`，在截断位置落入 `self._redaction_placeholder`、`[DEPTH_LIMITED]` 或 `[CIRCULAR]` 内部时回退至最早哨兵起始位置，确保永不切碎哨兵且严格满足 `len(out) <= max_output_chars`。
 - **`NETWORK_PRIVACY_TRACE_KEYS`**（`agent_evolve.trace_source` / `__init__.py`）：新增导出 `("ip", "client_ip", "remote_addr", "x_forwarded_for", "user_agent")`，不修改既有 `DEFAULT_SENSITIVE_TRACE_KEYS` 与 `SQL_BI_FORBIDDEN_TRACE_KEYS`。
+
+---
+
+## 八、`v1.4.0` Harness² 框架化内收、存储无关窄端口与方案 1 A 刀接缝（✅ 已随 `v1.4.0` GA 正式发布）
+
+> [!NOTE]
+> 以下接缝已在 6 个改动子仓合入 `main` 并经 [R12 四轮独立红队盲审](reviews/R12-v1-4-0-redteam-audit.md)（全票 **`PASS · P0=0, P1=0`**）后随全 9 仓 / 13 包 **`v1.4.0` GA** 锁步正式发布，全部新增能力均保持零新三方依赖、`1.x` 兼容且不强制指定任何存储形态。
+
+### 8.1 只读回放桩与夹具克隆隔离（`agent-core`）
+- **`tidaltolabs.agent_core.checkpoint.readonly_stub`**（**不改顶层 `__all__ == 80`**）：导出 `ReadonlyStubInvocationError(RuntimeError)`（保存 `tool_name`）与 `build_readonly_stub_registry(tool_names, *, descriptions=None) -> ToolRegistry`（固定 `ToolRiskLevel.READ`，handler 零 I/O 且触达即抛错）。
+- **`ToolReplayFixture.clone()`**：共享深度冻结的 `_raw_args`（`freeze_json_value`）与不可变条目，分配全新空 `_consumed: set[int]`，杜绝 `INV`/`DOM` 双维 FIFO 串扰与外部输入突变。
+
+### 8.2 对象存储协议上移、归档流化、领域服务下沉与 `EvolveStateStore`（`agent-runtime` 3 包）
+- **A 刀 #4（协议单一源）**：`ObjectStorageBackend`、`StreamingObjectStorageBackend` 及 5 个公共键/体积校验函数上移至 `tidaltolabs.agent_runtime.artifacts.protocol` 并由主包导出；`agent-runtime-sqlalchemy/adapters/artifact.py` 同源重导出；`ObjectStorageCheckpointArchiveAdapter` 消除 `_try_method` 反射探测。
+- **A 刀 #1（纯内存/流式归档）**：`CheckpointArchiver` 新增 `pack_bytes`、`verify_bytes`、`verify_stream`（基于 `_StrictGzipStream` 校验单成员 gzip CRC32/ISIZE/EOF、无尾随垃圾与 tar EOF 后非零走私，拦截深度 `> 64` 嵌套与 UTF-8 `> 1024B` 或控制字符路径）；`ArchivePackResult.archive_path` 改型 `Path | None`。
+- **A 刀 #3（领域控制下沉主包 + 消除旧 `handlers.py` 分叉）**：主包新增零 Web/ORM 依赖、零 `getattr` 的 `CheckpointInspector`（单遍解压、`read_archive_text_entries` 补全路径/链接/体积校验）、`CheckpointAdminService` 与 `EvolveWorkerService`（归档键纳入 `tenant_scope`：`{rk}/{ts}/{cid}.tar.gz`）；FastAPI `evolve_admin_handlers.py`、`evolve_worker_handlers.py` 与旧 `handlers.py` 全量薄委托，消除 `/tmp` 临时文件与审批/路由安全分叉。
+- **`EvolveStateStore` 窄端口与可选 REST/SQL 第 4 表**：主包导出 `EvolveStateStore`、`EvolveStateObject`、`VALID_STATE_NAMESPACES`（5 个）、严格 CAS 解析（`parse_strict_if_match` / `parse_if_none_match` / `parse_strict_expected_etag`）、`InMemoryEvolveStateStore`、`ObjectStorageEvolveStateAdapter`（始终重算 `computed_etag`）；FastAPI `create_evolve_worker_router` 新增可选 `evolve_state_store`（默认 `None` 不挂载 fail-closed），挂载时提供 `GET/PUT/DELETE /internal/evolve/state/{namespace}`（强 HMAC、命名空间/标识符校验 422、体积上限默认 4MiB/硬顶 16MiB 返 413、字节级+JSON Unicode 转义防泄密 422、严格 `If-Match`/`If-None-Match` 412、原子 `require_exists` 与 `put_state_with_status`）；SQLAlchemy 新增独立可选第 4 表 `build_evolve_state_table`（`agent_evolve_state`）与 `SqlAlchemyEvolveStateStore` / `MappedSqlEvolveStateStore`。
+
+### 8.3 `RunMarkStore` 存储无关化（`agent-eval`）
+- **`runmark.py` + `_runmark_io.py`**：导出 `@runtime_checkable class RunMarkStore(Protocol)`、`FileRunMarkStore`（逐段校验全部祖先软链、POSIX `O_DIRECTORY | O_NOFOLLOW` `dir_fd` 锚定原子写、兼容 macOS `ENOTDIR -> ELOOP`、目录读取返 `None`）、`InMemoryRunMarkStore`（深拷贝隔离零磁盘 IO）、`try_resume_from_store` / `persist_runmark_to_store`；`GoldenEvalRunner`、`RemoteEvalConfig`、`RemoteSseEvalRunner`、`AsyncMultiTurnEvalRunner` 均新增可选 `runmark_store`（优先于 `runmark_path`）。
+
+### 8.4 存储无关两层窄端口、7 大高内聚内收与 CLI（`agent-evolve`）
+- **第一层领域窄端口（`_maybe_await` 兼容同步/异步）**：`TraceCursorStore`、`TracePoolPort`、`TraceSourcePort`、`ExperienceLibraryPort`（含 `render_index_markdown()`）、`ReviewSyncStatePort`、`CheckpointPublisher`、`ReviewFeedbackSyncer`、`ArchiveStorePort`、`EvidenceReader`（`EvidenceSnapshot` / `DirectoryEvidenceReader`）、`EpochStatePort`、`EpochWorkspacePort`（`InMemoryEpochWorkspace` / `EpochGitWorkspace`）。`EvolveEngine` 瘦身至 `729 LOC` 且不再直读本地 `INDEX.md` 或穿透 `workspace.*_dir`。
+- **第二层通用 KV+CAS 与平权适配器（`state_store.py`）**：`EvolveStateStore`、`InMemoryEvolveStateStore`、`FileEvolveStateStore`、`RestEvolveStateStore`（`follow_redirects=False` + 同源校验 + `DELETE` 对齐）、`ObjectStorageEvolveStateStore`（鸭子工厂）、5 个零落盘内存桥接适配器（遇 412 并集去重重试 `<= 3` 次，`epoch_meta` 冲突直抛；`StateStoreExperienceLibrary` 默认清洗评判标记词防自锁）及 `copy_evolve_state`。
+- **高内聚底座与装配模块**：`env_config.py`（禁键零值回显 + 拒绝 `nan/inf`）、`llm_router.py`（面向 `EvolveLlmClient` Protocol、`OpenAiCompatEvolveClient` + `AgentLlmRouterEvolveAdapter`、400 单次剥离/429 退避/504 降档并保留 `partial_usage`、`probe` 0 成本、轮次/指纹 `charge_id` 防漏计与防双计）、`probe_runner.py`（`OfflineReplayProbeRunner` / `BaseOfflineEvolveTarget`）、`evaluator.py`（3 条内置硬规则短路、中性包装、`on_judge_error="ungraded"` 严守 `None != 0`）、`surgical_proposer.py`（`replace_blocks` 同步触发校验 + 边界正则）、`app.py`（`HostEvolveAdapter`、`EvolveWorkerApp` 默认 `multipart`、`run_evolve_worker_cli` 退出码 `0/1/2/3/4`）。
+- **防泄密与解析加固**：`_scan_helpers.py` 严格 `O(n)` `str.find("\\u")` 扫描（拦截 BOM + 多层 JSON `\u` 转义、8 轮未收敛 fail-closed）；`_json_scan_helpers.py` + `_json_fence_index.py` 单遍 `O(n)` 状态机与线段树索引；`_archive_gzip.py` 校验单成员 gzip 与 64KB 零输出块上限；全 `src/` 单文件 `< 800 LOC`，无 `uv.lock`，零反向依赖。
+
+### 8.5 前端 5 大纯函数解析器与跨环境传输加固（`agent-web-core` / `agent-web-demo`）
+- **`@tidaltolabs/agent-state`**：`evolve-diagnostics.ts` 导出 `parseEvolveTokenBreakdown`、`parseEvolveReplayStats`、`parseEvalReportDiagnostics`、`parseEvolveRunDiagnostics`、`flattenThreeSetDiagnostics`（严守 `C102`：`null` 保真、严格十进制/非负安全整数、防原型污染、`trim()` 撞键累加、IEEE 754 `1e-9` 容差、显式 `null` 不穿透、`bestCandidate -> best_candidate -> candidate` 跳过空对象）；`checkpoint-series.ts` 下沉 `detectOverfitWarnings`、`formatShortSha`、`toNullableNonNegativeFinite`、`isOverfitGapReached`。
+- **`@tidaltolabs/agent-client`**：`EvolveAdminTransport` 支持框架无关 `EvolveAdminRawResponse`（兼原生 `Response`、纯 JS RFC 3629 UTF-8 兜底解码、`304`/空体 `200`）；`resolveFetch().bind(globalThis)`；`mergeHeadersCaseInsensitive` 防原型污染 + 跨 realm `Headers`；`appendQuery` `#fragment` 还原与无 `URLSearchParams` 回退；`SessionStorageSeqStore` 构造期 `try/catch` + 配额失败 tombstone 防复活。
+- **`agent-web-demo`**：`src/types/checkpoint.ts` 从 `741` 行精简至 `253` 行，直接接入 `CheckpointAdminClient`（示范非 WHATWG `mockCheckpointTransport`）与 5 个新解析器；`htmlSanitizer.ts` 补齐原始 `attr.name`/`tagName` ASCII 白名单、`attributionsrc` 与 `<style>` 外带 URL 清洗。

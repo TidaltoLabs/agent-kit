@@ -1,6 +1,34 @@
-# TidaltoLabs Agent Kit 接入选型与迁移指南（`v1.3.1 -> v1.3.2` / `v1.3 -> v1.3.1` / `v1.3-rc.1 -> rc.2` / `v1.2 -> v1.3` / `v1.1 -> v1.2` / `v1.0 -> v1.1`）
+# TidaltoLabs Agent Kit 接入选型与迁移指南（`v1.3.2 -> v1.4.0` / `v1.3.1 -> v1.3.2` / `v1.3 -> v1.3.1` / `v1.3-rc.1 -> rc.2` / `v1.2 -> v1.3` / `v1.1 -> v1.2` / `v1.0 -> v1.1`）
 
-本指南面向 `agent-kit` 系列宿主应用提供 **`v1.3.1 -> v1.3.2` 零破坏升级说明**（已正式发布 GA）、**`v1.3.0 -> v1.3.1` 零破坏升级说明**、**`v1.3.0-rc.1 -> v1.3.0-rc.2` 升级说明**、**`v1.2.0 -> v1.3.0` 零破坏增量接入指南**、**`v1.1 -> v1.2` 零破坏演进指引**、静态兼容性检查 CLI 用法，并完整保留 **`v1.0.0 -> v1.1.0` 历史破坏性变更迁移清单**与**全 24 个多参构造器 `Ports × Config` 新基线对照表**。
+本指南面向 `agent-kit` 系列宿主应用提供 **`v1.3.2 -> v1.4.0` 零破坏框架化内收与行为收紧说明**（已正式发布 GA）、**`v1.3.1 -> v1.3.2` 零破坏升级说明**（已正式发布 GA）、**`v1.3.0 -> v1.3.1` 零破坏升级说明**、**`v1.3.0-rc.1 -> v1.3.0-rc.2` 升级说明**、**`v1.2.0 -> v1.3.0` 零破坏增量接入指南**、**`v1.1 -> v1.2` 零破坏演进指引**、静态兼容性检查 CLI 用法，并完整保留 **`v1.0.0 -> v1.1.0` 历史破坏性变更迁移清单**与**全 24 个多参构造器 `Ports × Config` 新基线对照表**。
+
+---
+
+## 零-F、`v1.3.2 -> v1.4.0` 框架化内收与存储无关化升级说明（✅ 已正式发布 GA）
+
+> [!NOTE]
+> **1.x 兼容与存储无关声明**：`v1.4.0` 完整保留 `v1.3.x` 全部低层原语（`EvolveEngine`、`EvolveWorker`、`RestTraceSource`、`OpenAiCompatEvolveClient`、`FileTraceCursorStore`、`TracePoolStore`、`ExperienceLibrary` 等），零新增三方运行依赖，**不强制指定任何存储形态**（PVC、本地盘、REST 代理、SQL 第 4 表、对象存储、内存均属消费方平权可选）。完整接缝见 [SEAMS.md §八](SEAMS.md)，审计报告见 [R12 报告](reviews/R12-v1-4-0-redteam-audit.md)。
+
+### 1. 宿主可大幅删除的胶水与推荐接入点（`~3,300+ -> <= 500 LOC`）
+
+| 领域 | 新增推荐入口 | 可替换掉的宿主自研胶水 |
+| --- | --- | --- |
+| **双槽位 LLM 与凭据隔离** | `agent_evolve`：`EvolveLlmRouter`、`StrongLlmSlotConfig`、`ProbeLlmSlotConfig`、`assert_no_forbidden_env`、`load_evolve_env_config`、`AgentLlmRouterEvolveAdapter` | 多角色模型配置、USD 计价、400 剥离/429 退避/504 降档、环境变量黑名单检查 |
+| **只读回放桩与防串扰** | `agent_core.checkpoint`：`build_readonly_stub_registry`、`ReadonlyStubInvocationError`、`ToolReplayFixture.clone()`；`agent_evolve`：`OfflineReplayProbeRunner`、`BaseOfflineEvolveTarget` | 空 `ToolRegistry()` 导致 `hits=0` 陷阱、手工克隆 FIFO 防 `INV`/`DOM` 串扰 |
+| **三集离线评估与提案** | `agent_evolve`：`OfflineThreeSetEvaluator`、`HardRule`、`LlmSurgicalProposalGenerator`、`EvolveWorkerApp`、`run_evolve_worker_cli` | 并发探针、空/截断硬规则、中性 Judge 管道、手术式提示词编辑、CLI 与退出码 `0/1/2/3/4`（详见 [minimal_host_evolve_adapter.py](../examples/minimal_host_evolve_adapter.py)，190 行） |
+| **存储无关两层窄端口** | `agent_evolve`：`EvolveStateStore`（`InMemory`/`File`/`Rest`/`ObjectStorage`）+ 5 个零落盘内存桥接 + `copy_evolve_state`；`agent_runtime`：可选 `GET/PUT/DELETE /internal/evolve/state/{namespace}` + `SqlAlchemyEvolveStateStore` / `ObjectStorageEvolveStateAdapter`；`agent_eval`：`RunMarkStore`（`File`/`InMemory`） | 强绑 PVC / `emptyDir` 落盘镜像 / 手写 REST 状态同步与 412 并集重试 |
+| **归档纯内存/流化与领域服务下沉** | `CheckpointArchiver.pack_bytes` / `verify_bytes` / `verify_stream`；`agent_runtime`：`CheckpointInspector`、`CheckpointAdminService`、`EvolveWorkerService`、`ObjectStorageBackend` 上移主包 | FastAPI `/tmp` 临时文件落盘、非 FastAPI 宿主重复实现审批门禁/检视/单调状态机 |
+| **前端诊断解析与框架无关传输** | `@tidaltolabs/agent-state`：5 个纯函数解析器 + `detectOverfitWarnings` + `formatShortSha`；`@tidaltolabs/agent-client`：`EvolveAdminRawResponse` | 500–950 行手写 `camel`/`snake` 诊断解析胶水、Axios 单例伪造 WHATWG `Response` |
+
+### 2. 需留意的安全与语义收紧
+
+1. **旧 `AgentRuntimeHandlers.download_checkpoint_archive` Fail-Closed**：当宿主未挂载 `archive_storage` 且未传 `archive_base_dir` 时，不再裸读本地磁盘路径，统一返回 HTTP **404**（`ARCHIVE_STORAGE_DISABLED`）；`review_checkpoint` 与 `update_routing` 已统一委托 `CheckpointAdminService`（默认 `approve -> approved`，门禁失败必检 `forceOverride + reason`，禁激活 `draft`/`rejected`）。
+2. **严格 RFC 9110 条件写（`If-Match` / `If-None-Match`）**：`expected_etag` / `If-Match` 传入空串、纯空白、空引号 `""` 或 `W/` 弱 ETag 时一律 fail-closed 返回 **412**（仅字面 `None` 表示无条件写/删）。
+3. **归档键纳入 `tenant_scope`**：`EvolveWorkerService.register_checkpoint` 新写入归档键变更为 `{runtime_key}/{tenant_scope}/{checkpoint_id}.tar.gz`（存量已入库记录仍按其已保存 `archive_uri` 读取）。
+4. **`EvolveWorkerApp` 小样本池禁止跨集回退**：当 `split.diag` 为空时直接返回 `status="skipped"`（`diag_split_empty`），不再回退使用 `pool_cases` 污染 `holdout`/`regression`。
+5. **`toNullableNonNegativeInt` 与 `toNullableFiniteScore` 收紧**：前端解析器现拒收进制字符串（`0x`/`0b`/`0o`）、科学计数法与小数计数（如 `0.4`、`"42.6"`、`128.6` 均返回 `null`，防静默归 `0`）；负分 `diag`/`regression`/`holdout` 统一归一为 `null`；顶层显式 `null` 不再穿透回落嵌套 `evalSummary`。
+6. **`EvolveStateStore` 泄密与 `CheckpointArchiver` 校验收紧**：非法 UTF-8 字节、UTF-8 BOM + 多层 JSON `\u` 转义、8 轮未收敛转义序列、单成员 gzip 尾随垃圾/多成员拼接均 fail-closed 拒收。
+7. **`ControlPlaneClientConfig.default_upload_mode`**：低层默认保持 `"base64"`（`1.x` 零破坏）；高层 `EvolveWorkerApp` 默认 `"multipart"`。
 
 ---
 

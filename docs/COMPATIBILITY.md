@@ -3,14 +3,33 @@
 最后更新：2026-12-30
 
 本文档记录 `agent-kit` 各子仓库的演进基线、公开 PyPI / npm 包清单及跨仓依赖对齐状态：
-- **当前公网正式稳定基线**：**`v1.3.2` GA**（**9 子仓 / 13 公开包：10 PyPI + 3 npm**，npm `dist-tags.latest=1.3.2`，历史 `rc=1.3.0-rc.2`；协同 `markdown-kit@0.8.x`；详见下方「零」节）。
-- **上一公网正式稳定基线（历史留档）**：**`v1.3.1` GA**（9 子仓 / 13 公开包：10 PyPI + 3 npm）。
-- **更早正式稳定基线（历史留档）**：**`v1.3.0` GA**（9 子仓 / 13 公开包） / **`v1.2.0` GA**（8 子仓 / 12 公开包）。
+- **当前公网正式稳定基线**：**`v1.4.0` GA**（**9 子仓 / 13 公开包：10 PyPI + 3 npm**，npm `dist-tags.latest=1.4.0`，历史 `rc=1.3.0-rc.2`；协同 `markdown-kit@0.9.2`；详见下方「零」节）。
+- **上一公网正式稳定基线（历史留档）**：**`v1.3.2` GA**（9 子仓 / 13 公开包：10 PyPI + 3 npm）。
+- **更早正式稳定基线（历史留档）**：**`v1.3.1` GA** / **`v1.3.0` GA**（9 子仓 / 13 公开包） / **`v1.2.0` GA**（8 子仓 / 12 公开包）。
 - **上一公网预发布基线（历史留档）**：**`v1.3.0-rc.2`**（9 子仓 / 13 公开包：PyPI `1.3.0rc2` + npm `rc: 1.3.0-rc.2`）。
 
-跨包接缝契约总表见 [跨包接缝契约总表](SEAMS.md)，`v1.3.1 -> v1.3.2`、`v1.3.0 -> v1.3.1`、`v1.2 -> v1.3` / `v1.1 -> v1.2` 演进与 `v1.0 -> v1.1` 历史迁移对照见 [迁移指南](MIGRATION.md)。
+跨包接缝契约总表见 [跨包接缝契约总表](SEAMS.md)，`v1.3.2 -> v1.4.0`、`v1.3.1 -> v1.3.2`、`v1.3.0 -> v1.3.1`、`v1.2 -> v1.3` / `v1.1 -> v1.2` 演进与 `v1.0 -> v1.1` 历史迁移对照见 [迁移指南](MIGRATION.md)。
 
-## 零、`v1.3.2` GA 锁步正式版子仓库矩阵（✅ 已公网正式发布并纯稳定版终验全绿）
+## 零、`v1.4.0` GA 锁步正式版子仓库矩阵（✅ 已公网正式发布）
+
+> [!NOTE]
+> 基于 [A13](architecture/A13-v1-4-harness-framework-consolidation.md) 与方案 1 **A 刀全部 6 项硬耦合解耦**（另顺手收口 `P2-R4-1` 与 Demo `htmlSanitizer.ts` 畸形属性名 mXSS 隐患），经 [R12 四轮独立只读红队盲审](reviews/R12-v1-4-0-redteam-audit.md) 取得全票 **`PASS (P0 = 0, P1 = 0)`**（累计核销 3 P0 / 21 P1 / 27+ P2），通过 `scripts/e2e/test_v140_e2e.py`（6/6）、`test_v131_e2e.py`（6/6）与 `test_v132_e2e.py`（4/4）零 Mock 闭环 E2E 后，全部 9 个子仓已合入 `main`、锁步升版至 **`1.4.0`**、跨仓依赖统一对齐 `>=1.4.0,<2.0` / `^1.4.0`，按 `L0 -> L1 -> L2 -> agent-evolve -> Demo` 拓扑完成公网正式发布（8 个发包仓均推送附注正式 Tag `v1.4.0`；`agent-web-demo` 仅推 `main` 不打 Tag 且 CI 首跑全绿）。**npm 3 包 `dist-tags.latest` 均已切换至 `1.4.0`。**
+
+| 子仓库 | 层级 | 运行时 | 已发布正式版 | Commit / Tag | 入 `.gitmodules` | 核心演进与发布验证 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `agent-protocol` | L0 | Python + Node | `1.4.0` / `1.4.0` | `aa2be6b` / `v1.4.0` | 是 | 锁步对齐 `1.4.0`（无功能代码改动）；Release Actions `52675825897` `success`（PyPI + npm `latest`） |
+| `agent-llm` | L0 | Python | `1.4.0` | `27df472` / `v1.4.0` | 是 | 锁步对齐 `1.4.0`（无功能代码改动，保留多模型预配置定位）；Release Actions `52675837087` `success` |
+| `safe-sql` | L0 | Python | `1.4.0` | `a50fcfd` / `v1.4.0` | 是 | 锁步对齐 `1.4.0`（无功能代码改动）；Release Actions `52675832776` `success` |
+| `agent-core` | L1 | Python | `1.4.0` | `7290c93` / `v1.4.0` | 是 | `ReadonlyStubInvocationError` / `build_readonly_stub_registry`、`ToolReplayFixture.clone()` 与 `_raw_args` 深度冻结 `freeze_json_value`；顶层 `__all__ == 80`；Release Actions `52676315013` `success` |
+| `agent-web-core` | L1 | Node / TS | `1.4.0`（2 包） | `a9187da` / `v1.4.0` | 是 | 5 大纯函数诊断解析器 + `detectOverfitWarnings`/`formatShortSha`、框架无关 `EvolveAdminRawResponse`、跨环境 `fetch`/`Headers`/`URLSearchParams`/`sessionStorage` 加固与 `R12` 全部修复；Release Actions `52676270437` `success` |
+| `agent-runtime` | L1 | Python | `1.4.0`（3 包） | `1748ab2` / `v1.4.0` | 是 | A 刀 #4 `ObjectStorageBackend` 上移主包、A 刀 #1 归档纯内存/流化+严格单成员 gzip、A 刀 #3 领域控制下沉主包消除旧 `handlers.py` 分叉、`EvolveStateStore` + 可选 `GET/PUT/DELETE /internal/evolve/state/{ns}` + SQL 第 4 表、严格 RFC 9110 CAS 与租户归档键隔离；Release Actions `52677609286` `success`（`1748ab2` 含 5 测试文件 `mypy` 修复） |
+| `agent-plugins` | L2 | Python | `1.4.0`（2 包） | `3c5e4ff` / `v1.4.0` | 是 | A 刀 #5 `agent-eval` 抽 `RunMarkStore` Protocol + `FileRunMarkStore`/`InMemoryRunMarkStore`（逐段祖先防软链、POSIX `dir_fd`/`O_NOFOLLOW` 原子写、目录读返 `None`）；Release Actions `52678178968` `success` |
+| `agent-evolve` | L2 | Python | `1.4.0`（第 10 PyPI 包） | `9956aa2` / `v1.4.0` | 是 | 存储无关两层窄端口、A 刀 #1/#2 解耦、7 大高内聚内收模块、严格 `O(n)` JSON/围栏线段树/防泄密 `\u` 扫描、单成员 gzip 严格校验、`engine.py 729 LOC`、零 `uv.lock`；Release Actions `52679077394` `success` |
+| `agent-web-demo` | Demo | Node / Vue 3 | `1.4.0`（`private`） | `58c9415` / 无 Tag | 是 | 锁步对齐 `^1.4.0`；`src/types/checkpoint.ts` 741→253 行、示范非 WHATWG `mockCheckpointTransport`、`htmlSanitizer.ts` 原始属性名 ASCII 白名单与 `<style>` 外带 URL 清洗；CI `52677214255` `success`（仅推 `main`） |
+
+> 注：跨仓存量非回归 CI 观察项：① `agent-protocol` / `agent-core` / `agent-runtime` / `agent-plugins` 的 `Test (Python 3.10)` 因既有测试/检查脚本无条件 `import tomllib` 失败（与 `v1.3.2` 同源）；② `agent-evolve` `main` CI `52679069380` 在 `Python 3.10/3.11/3.13` 命中 `test_r12_r2_p1_1` 深层 JSON 递归限值与 3.11 耗时阈值抖动（Python 3.12 与 Release 全绿，留待小版本跟进）。
+
+## 零-0、`v1.3.2` GA 锁步正式版子仓库矩阵（历史留档）
 
 > [!NOTE]
 > 基于生产类 K8s 宿主 `v1.3.1` 实机烟测反馈的 1 项 P0 确定性 Bug 修复 + 3 项 P1 高 ROI 工程增强（另顺手根治 `agent-web-demo` `m49` 归档下载测试的 `fake-timer`/异步 `CompressionStream` 偶发抖动），已在 4 个改动子仓落地并经 [R11 四轮独立只读红队盲审](reviews/R11-v1-3-2-redteam-audit.md) 取得 **`PASS (P0 = 0, P1 = 0, P2 = 1)`**（仅 1 项存量非阻塞 CPython `linecol()` 备注），通过 `scripts/e2e/test_v132_e2e.py` 4 场景零 Mock 闭环 E2E 与 `test_v131_e2e.py` 回归后，全部 9 个子仓已合入 `main`、锁步升版至 **`1.3.2`**、跨仓依赖统一对齐 `>=1.3.2,<2.0` / `^1.3.2`（`version-matrix.mjs --strict` **0 漂移**），按 `L0 -> L1 -> L2 -> agent-evolve -> Demo` 拓扑完成公网正式发布（8 个发包仓均推送附注正式 Tag `v1.3.2`；`agent-web-demo` 仅推 `main` 不打 Tag 且 CI 首跑全绿）。**npm 3 包 `dist-tags.latest` 均已切换至 `1.3.2`（历史 `rc` 保持 `1.3.0-rc.2`）。**

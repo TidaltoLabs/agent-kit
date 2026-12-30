@@ -35,6 +35,8 @@ updated: 2026-12-30
 | **`v1.3.0-rc.1 ~ rc.2` / `v1.3.0` GA** | **可存储 Checkpoint、无表演进微内核与 Harness² 离线自进化体系（`A12` / `D47`–`D52` / `M44`–`M50`）**：新增第 9 独立子仓 `TidaltoLabs/agent-evolve`（第 10 个 PyPI 包，分类器升级为 `Production/Stable`）；经 [R08](docs/reviews/R08-v1-3-redteam-audit.md) 与 [R09](docs/reviews/R09-v1-3-rc2-redteam-audit.md) 双轮红队盲审 **`PASS（0 P0 / 0 P1）`**、两大真实宿主（数据中台与寰汐）联合签字 **`Go`**，并合入 10 项 GA 前零破坏细节修瑕（`*Page` 分页头、`JSONResponse` 保留头、全声明式 `surfaceDiff`、服务端提取 `reviewed_by_name`、`upload_mode="multipart"` + HMAC、`deny_predicate` 空串拦截、`risk_ceiling`/`role_extractor` 等）后锁步切正发布 | PyPI `1.3.0`（全 10 包 OIDC 稳定版，PEP 420 共存 OK）<br>npm `latest` `1.3.0`（全 3 包，`rc` 历史 `1.3.0-rc.2`）<br>`agent-web-demo` `1.3.0`（仅 `main`，CI 通过）<br>总仓 Tag `v1.3.0` | ✅ 已正式发布 GA |
 | **`v1.3.1`** | **6 项生产调优与 R10 三轮盲审加固（零破坏、零 DDL）**：预算只读预检/`charge_id` 防双计与 4 Token 细项透传、`eval_summary` 同构与裁决敏感词清洗、`proposal_concurrency`/共享诊断/OpenAI 兼容推理客户端、`TracePoolStore`/互斥切分/回填保护、`ExperienceLibrary` 防自锁自愈与敏感键库、`TraceToReplayFixtureBuilder` 递归脱敏与硬上限截断、TS 评测/Token 细项类型与 `reasoningTokens` 零 DDL 回落 | PyPI `1.3.1`（全 10 包 OIDC 稳定版，PEP 420 共存 OK）<br>npm `latest` `1.3.1`（全 3 包，`rc` 历史 `1.3.0-rc.2`）<br>`agent-web-demo` `1.3.1`（仅 `main`，CI 通过）<br>总仓 Tag `v1.3.1` | ✅ 已正式发布 GA |
 | **`v1.3.2`** | **实机反馈 1 P0 + 3 P1 修复增强与 R11 四轮盲审加固（零破坏、零新依赖、零 DDL）**：`<think>` 字面量防截断与抗 DoS/防 `RecursionError` 线性 JSON 解析、`OpenAiCompatEvolveClient` `reasoning_content`/`finish_reason`/`service_tier`/JSON 回退、`replay_stats` 递归冻结与白名单/`EVIDENCE.md` 全链路透传、`[REDACTED]` 防切碎截断、`NETWORK_PRIVACY_TRACE_KEYS`、TS `EvolveReplayStats`/`candidate` 与 Demo `m49` 归档测试墙钟轮询修复 | PyPI `1.3.2`（全 10 包 OIDC 稳定版，PEP 420 共存 OK）<br>npm `latest` `1.3.2`（全 3 包，`rc` 历史 `1.3.0-rc.2`）<br>`agent-web-demo` `1.3.2`（仅 `main`，CI 首跑通过）<br>总仓 Tag `v1.3.2` | ✅ 已正式发布 GA |
+| **`v1.4.0`** | **Harness² 框架化能力内收、存储无关窄端口与方案 1 A 刀 6 项硬耦合清零（[A13](docs/architecture/A13-v1-4-harness-framework-consolidation.md) / `M51`–`M56`）**：内收双槽位 `EvolveLlmRouter`、`OfflineReplayProbeRunner`、只读回放桩与 `clone()`、`OfflineThreeSetEvaluator`、`LlmSurgicalProposalGenerator`、`EvolveWorkerApp`+CLI、前端 5 大纯函数诊断解析器；两层存储无关窄端口（含可选 PG 表 4 / 对象存储 / REST / 内存 / 文件平权适配）；A 刀 6 项（归档纯内存/流化、`agent-evolve` 4 处耦合抽端口、FastAPI 领域逻辑下沉主包消除分叉、`ObjectStorageBackend` 上移、`agent-eval` `RunMarkStore`、`agent-web-core` 传输加固与 Demo 副本清零） | PyPI `1.4.0`（全 10 包 OIDC 稳定版，PEP 420 共存 OK）<br>npm `latest` `1.4.0`（全 3 包，`rc` 历史 `1.3.0-rc.2`）<br>`agent-web-demo` `1.4.0`（仅 `main`，CI 通过）<br>总仓 Tag `v1.4.0` | ✅ 已正式发布 GA |
+| **`v1.5.0`** | **全生态积木纯化（B 刀）**：待 `v1.4.0` 项目接入并回收反馈文档后推进。重点收敛 `agent-llm`（**保留多模型预配置定位以减轻消费方适配心智，仅消除重复 `if/elif` 堆叠为声明式/注册表驱动**）、`agent-runtime`、`agent-plugins`/`agent-eval`、`agent-web-core` 与 `safe-sql` 剩余硬耦合（见下方 B 刀清单） | 规划中 | 📋 规划中 |
 
 > 覆盖率门禁与代码规范以总仓及各子仓 [AGENTS.md](AGENTS.md) 为唯一权威标准，本路线图不重复定义数字阈值。
 
@@ -155,6 +157,13 @@ updated: 2026-12-30
 | [M48](docs/milestones/M48-agent-evolve-engine-epoch-git-library-and-diff-image.md) | `tidaltolabs-agent-evolve` 引擎、按代归零 Git、跨代经验库与差分镜像模板 | `1.3.0rc1` | `agent-evolve`（第 9 独立子仓） | `M44`–`M47` | **1.3 · Wave 3B** | 新增第 9 个独立子仓 `repos/agent-evolve`（第 10 个 PyPI 包，PEP 420，与 `M47` 无同仓冲突）：`RestTraceSource`、`EpochGitWorkspace`、`ExperienceLibrary`、`INV×DOM` 引擎、`EvolveWorker` 与 `Dockerfile.evolve` | 🧪 本地候选已收口（R08 PASS，待建远端仓） |
 | [M49](docs/milestones/M49-demo-observability-poc-probes-and-tooling-alignment.md) | Demo 可观测样板、真实宿主 PoC 探针（`Q1`–`Q4`）与总仓治理对齐 | `1.3.0-rc.1` | `agent-web-demo`<br>`agent-kit` | `M44`–`M48` | **1.3 · Wave 4A** | 超管切换栏与三线收敛曲线样板、9 子仓 / 13 包协同脚本/接缝文档升级及 `Q1`–`Q4` 脱敏实测回填 | 🧪 样板与工具链已就绪（待确认 `Q1`–`Q4` PoC） |
 | [M50](docs/milestones/M50-v1-3-e2e-redteam-r08-and-rc1-closure.md) | 真跨仓 E2E、9 子仓 / 13 包隔离共存、`R08` 红队盲审与 `v1.3.0-rc.1` 收口 | `v1.3.0-rc.1` | 全 9 仓 + `agent-kit` | `M44`–`M49` | **1.3 · Wave 4B** | 零 `mockFetch` Evolve 闭环 E2E、9 子仓 / 13 包隔离共存与导入哨兵、4 路红队 `R08`（0 P0/0 P1）并就绪待发版 | 🧪 本地收口完成（R08 PASS，待用户拍板发版） |
+| **M51** | `agent-core` 只读回放桩与 `ToolReplayFixture.clone()` | `1.4.0` | `agent-core` | `v1.3.2` (`A13`) | **1.4 · Wave 1** | 实现 `ReadonlyStubInvocationError`/`build_readonly_stub_registry` 与 `clone()` 独立 FIFO，维持顶层 `__all__ == 80` | ✅ 已正式发布（`7290c93`） |
+| **M52** | `agent-runtime` 3 包存储无关 `EvolveStateStore`、对象存储协议上移、归档流化与 FastAPI 领域控制下沉 | `1.4.0` | `agent-runtime`（3 包） | `v1.3.2` (`A13`) | **1.4 · Wave 1** | A 刀 #1/#3/#4 + `EvolveStateStore` + 可选 REST/SQL 第 4 表 + 消除旧 `handlers.py` 安全分叉 | ✅ 已正式发布（`1748ab2`） |
+| **M52b** | `agent-eval` `RunMarkStore` 存储无关化 | `1.4.0` | `agent-plugins`（`packages/agent-eval`） | `v1.3.2` (`A13`) | **1.4 · Wave 1** | A 刀 #5：`RunMarkStore` Protocol + 内存/文件适配，兼容旧 `runmark_path` | ✅ 已正式发布（`3c5e4ff`） |
+| **M53** | `agent-web-core` 5 个诊断解析纯函数与跨环境传输加固 | `1.4.0` | `agent-web-core` | `v1.3.2` (`A13`) | **1.4 · Wave 1** | `evolve-diagnostics.ts`、`detectOverfitWarnings`/`formatShortSha`、框架无关 `EvolveAdminTransport` 与 3 处全局守卫 | ✅ 已正式发布（`a9187da`） |
+| **M54** | `agent-evolve` 存储无关两层窄端口、A 刀 #1/#2 与 7 大内收模块 | `1.4.0` | `agent-evolve` | `M51`, `M52`, `M52b` | **1.4 · Wave 2** | `M54a -> M54b`：两层窄端口、归档/证据树/控制面/LLM 协议解耦、`env_config`/`llm_router`/`probe_runner`/`evaluator`/`surgical_proposer`/`app` 与 `P2-R4-1` 修复 | ✅ 已正式发布（`9956aa2`） |
+| **M55** | Demo 副本清零、最小宿主样板与 `v1.4.0` 跨仓 E2E | `1.4.0` | `agent-web-demo`<br>`agent-kit` | `M51`–`M54` | **1.4 · Wave 3** | 删除 Demo 741 行 Checkpoint 副本、修 `fast-check` 偶发用例、落地 `<= 200 LOC` 样板与 `test_v140_e2e.py` | ✅ 已正式发布（`58c9415` + `test_v140_e2e.py`） |
+| **M56** | `R12` 多轮独立红队盲审、文档校准与 `v1.4.0` 锁步发版 | `v1.4.0` | 全 9 仓 + `agent-kit` | `M55` | **1.4 · Wave 4** | 独立盲审达 `0 P0 / 0 P1` 后完成全 9 仓 / 13 公开包锁步发布与公网共存冒烟 | ✅ 已正式发布 GA |
 
 ---
 
@@ -283,3 +292,17 @@ flowchart LR
 | **O4** | ~~其余子仓属性模糊测试扩面~~ | ✅ **已于 `v1.2.0-rc.1` 扩面覆盖 7/8 仓**（新增 `agent-protocol` Py/TS、`agent-llm` `hypothesis` 与 `agent-core` `12×12` 全跃迁+随机序列 `hypothesis` 属性测试） | `M38`/`M39` 全量验证通过 | 已闭合 |
 | **O5** | ~~`agent-web-demo` `dangerousUrlArb` 断言微收紧~~ | ✅ **已于 `v1.1.0-rc.2` 顺手闭合**（`tests/sanitizer.property.test.ts` 已收紧为 `expect(sanitized).toBe("")`） | 已验证通过 | 已闭合 |
 | **O6** | ~~存量适配器兼容开关与契约测试成对约束~~ | ✅ **已于 `v1.2.0-rc.1` 制度化落地**（总仓与 4 个高接缝子仓均已落盘 `.github/PULL_REQUEST_TEMPLATE.md` 并写入总仓 `AGENTS.md` 第 5 节验证清单） | 长期生效 | 已闭合（持续执行） |
+
+---
+
+## 六、`v1.5.0` 规划清单（B 刀 · 全生态积木纯化）
+
+> 触发前提：**先完成 `v1.4.0` 发版并接入真实业务项目，汇总反馈文档后再启动 `v1.5.0`**。原则上不强抽 ROI 倒挂的抽象（如 `agent-protocol`、`safe-sql` 的 `sqlglot`、`agent-llm` 的 `httpx`），仅收敛真实的重复分支与隐式实现硬绑。
+
+| 子仓 | B 刀候选改造项 | 设计约束 |
+| --- | --- | --- |
+| **`agent-llm`** | `ThinkingEncoder(Protocol)` 注册表消除 3 处重复 `if/elif`；`EvolveBudgetGuard` 抽 `BudgetLedgerStore(Protocol)` + 默认有界 `InMemoryBudgetLedgerStore`；`parse_config_dict` 透传自定义 `preset_registry`；`_ping_pair` 供应商探活下沉适配器钩子；`pool.py` 放宽 `isinstance(..., httpx.AsyncClient)` | **保留多模型预配置定位以减轻消费方适配心智**；不推翻 `presets.json` / `capabilities.json` 预设体系，仅消除重复 `if/elif` 堆叠 |
+| **`agent-runtime` / `agent-core`** | `CheckpointResolver` 补公开 `is_superadmin()` / `lease()` 消除私有探测；`AsyncJobManager` 抽 `JobDispatcherPort`（默认进程内 `BackgroundTaskPool`）；将 C7 配对规则、`CompositeAuditStore`、`IndexedObjectArtifactStore` 从 SA 包上移主包；提炼常规会话/任务无 Web 依赖应用服务 | 严守主包零 `getattr`、零 ORM/Web 依赖与 `1.x` 向后兼容 |
+| **`agent-plugins` / `agent-eval`** | `pdf`/`report` 抽 `PdfRendererPort` + 纯 DTO 解耦 `morphdoc`；`safety` 抽 `LexicalSafetyMatcher` + `SemanticSafetyRecheckerPort`；`excel` 抽 `TabularExportWriter`；`agent-eval` 抽 `SingleTurnEvalTransport` 与 `ReplyJudgeProtocol` | 保留既有默认实现与零 `agent-runtime` 隔离红线 |
+| **`agent-web-core`** | 抽平台无关 `AgentTransportPort`（`AsyncIterable<Uint8Array | string>`）支持 Axios/小程序/Electron IPC；外置 `parseError`/`isUnauthorized`；`SeqCheckpointStore` 支持异步 `T | Promise<T>`；`agent-state` 控制器改用最小结构接口取代具体类 `AgentClient` 并透传 `FrameBatcherOptions` | 保持纯无头框架无关与零破坏 |
+| **`safe-sql`** | 4 处分散方言 `frozenset` 收敛为可注册 `DialectSpec`；开放 `extra_forbidden_function_prefixes` 与自定义 AST 校验钩子 | 保持 `sqlglot` 收敛于 `[ast]` 可选 extra，不造自研 AST 抽象 |

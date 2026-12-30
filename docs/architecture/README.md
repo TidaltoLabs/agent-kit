@@ -2,12 +2,12 @@
 title: 架构文档索引
 type: architecture-index
 status: active
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # 架构文档索引
 
-本目录沉淀 `TidaltoLabs/agent-kit` 的全局架构规格与跨包强制约束（`A01`–`A12` 与 `C01`–`C94` 编号体系），供各子仓演进及工程里程碑（`M01`–`M50`）直接引用校验。
+本目录沉淀 `TidaltoLabs/agent-kit` 的全局架构规格与跨包强制约束（`A01`–`A13` 与 `C01`–`C102` 编号体系），供各子仓演进及工程里程碑（`M01`–`M56`）直接引用校验。
 
 ---
 
@@ -27,6 +27,7 @@ updated: 2026-12-29
 | **A10** | `v1.1.0-rc.1` 契约加固、上帝文件瘦身与跨仓 E2E 规格（方案 B） | 如何在发版前一次性清零 `R03` 全部 7 项跨仓 P0 断链、Top 10 低价值代码/上帝文件、脆弱抽象契约与多 Pod 生产红线，并落地真跨仓 `test:e2e` 门禁 | `active` | [A10-v1-1-contract-hardening-and-slimming.md](A10-v1-1-contract-hardening-and-slimming.md) |
 | **A11** | `v1.2.0` 架构纯化、横切 Profile、结构化占位与 DX 规格 | 如何在零破坏下引入 `ToolResultKind`、拦截器/路由池、`LocaleProfile`/`SafeSqlProfile`/`AgentKitProfile`、统一 Hydrator 与随包夹具 | `active` | [A11-v1-2-dx-and-hardening.md](A11-v1-2-dx-and-hardening.md) |
 | **A12** | `v1.3.0` 可存储 Checkpoint、无表演进微内核与 Harness² 离线自进化架构规格 | 如何划分 Code Spine 与纯声明式 Checkpoint、构建无表窄端口与差分镜像 Worker、实现 0 历史工作 Git 换代与跨代经验库、三集防过拟合门禁与一键下载闭环 | `draft-v1` | [A12-v1-3-harness-checkpoint-and-evolve-architecture.md](A12-v1-3-harness-checkpoint-and-evolve-architecture.md) |
+| **A13** | `v1.4.0` Harness² 框架化能力内收、六大薄契约与存储无关状态窄端口架构规格 | 如何将 7 大高内聚通用闭环与 A 刀 6 项硬耦合解耦（归档流化、FastAPI 领域逻辑下沉、`ObjectStorageBackend` 上移、`RunMarkStore`、传输加固与 Demo 副本清零）内收至框架、外置 6 个薄扩展契约并压至 <= 500 行（样板 <= 200 行） | `active` | [A13-v1-4-harness-framework-consolidation.md](A13-v1-4-harness-framework-consolidation.md) |
 
 > 历史底层分包规格同步保留在 [docs/specs/](../specs/01-agent-protocol.md) 与 [docs/SEAMS.md](../SEAMS.md)（其中 `03-agent-core.md` 含早期归档设计说明，最新权威以 `A01`–`A10`、`SEAMS.md` 与 `MIGRATION.md` 为准）。
 
@@ -55,7 +56,7 @@ flowchart LR
 
 ---
 
-## 三、全局约束索引（`C01`–`C94`）
+## 三、全局约束索引（`C01`–`C102`）
 
 > 规则：`C<NN>` 一旦分配不得改变语义；下游里程碑引用约束号时以此表及 `A01` 为唯一权威。
 
@@ -155,3 +156,11 @@ flowchart LR
 | `C92` | **自包含可下载 Checkpoint 归档与防路径穿越**：`CheckpointArchiver` 产出固定 6 项 `.tar.gz`，防 TarSlip，过 `LeakageTripwire` 与 SHA-256 并支持 `git apply` | 工程 | `D52` + `A12` |
 | `C93` | **独立子仓库边界与零反向污染**：`tidaltolabs-agent-evolve` 归属第 9 个独立子仓库 `TidaltoLabs/agent-evolve`（`repos/agent-evolve`，第 10 个 PyPI 包，PEP 420；全生态 9 子仓 / 13 公开包），最小生产包顶层导入零加载 `agent_evolve`/`agent_eval` | 客观 | `D51` + `C01` + `A12` |
 | `C94` | **差分镜像同源部署、预算熔断与全链路可观测**：`FROM <base-app-image>` 增量构建、独立 Worker + 受鉴权 REST、`EvolveBudgetGuard` 硬上限与 `EvolveRunStore` 追踪 | 工程 | `D49` + `D52` + `A12` |
+| `C95` | **`1.x` 零破坏、零新依赖与包隔离红线**：保留 `v1.3.x` 低层原语、零新三方依赖、`agent-core` `__all__ == 80`、`agent-evolve` 零反向依赖、`agent-runtime` 零 `getattr` 与 `engine.py < 800 LOC` | 客观 | `C01` + `C85` + `C93` + `A13` |
+| `C96` | **只读回放桩 Fail-Closed 双重熔断**：`build_readonly_stub_registry` 固定 `ToolRiskLevel.READ` 且触达即抛 `ReadonlyStubInvocationError`，配合 `order=0/1` 拦截确保 `real_handler_calls == 0` | 客观 | `C90` + `A13` |
+| `C97` | **探针夹具隔离防串扰**：`ToolReplayFixture.clone()` 提供独立 FIFO 消费集合，`OfflineReplayProbeRunner` 每轮克隆并自动挂只读桩杜绝 `INV`/`DOM` 串扰与 `hits == 0` | 工程 | `R11` + `A13` |
+| `C98` | **凭据隔离哨兵与双槽位预算隔离**：`assert_no_forbidden_env` 仅报键名禁回显值；`EvolveLlmRouter` 分离强模型与零成本探针槽位并加锁原子计账 | 客观 | `C94` + `A13` |
+| `C99` | **中性离线评估与确定性硬规则短路**：禁注入诱导元术语、内置 3 条空/截断硬规则并短路跳过 Judge、异常默认 `None != 0` 且动态文本经裁决词清洗 | 工程 | `C89` + `A13` |
+| `C100` | **存储无关的跨轮状态窄端口、隔离、CAS 与防泄密**：框架严禁指定任何存储形态（PVC/本地盘/SQL/对象存储/REST 均属消费方对接形态）；经两层窄端口（领域端口 + `EvolveStateStore`）与 `_maybe_await` 解耦本地文件读写，按 `(runtime_key, tenant_scope, namespace)` 强隔离，可选 REST 端点默认关闭、强 HMAC、4/16 MiB 上限、`If-Match` 412 与写前 `LeakageTripwire` 422 | 客观 | `C87` + `C88` + `C94` + `A13` |
+| `C101` | **零宿主业务硬编码与极简接入体量**：仅通过 6 个薄扩展契约注入业务差异，`examples/minimal_host_evolve_adapter.py` 纯业务声明 `<= 200 LOC` | 工程 | `AGENTS.md` + `A13` |
+| `C102` | **前端诊断解析纯函数零 UI 耦合**：`@tidaltolabs/agent-state` 5 个解析器兼容双命名风格、零 DDL `reasoning_tokens` 回落、`null` 保真与 `bestCandidate -> best_candidate -> candidate` 优先级链 | 工程 | `C89` + `A13` |
